@@ -7,10 +7,12 @@ import { getStoryAnalyzer } from "@/lib/analysis";
 import { requireUser } from "@/lib/auth";
 import { saveAnalysisResult } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
+import { requireOwnedProject } from "@/lib/project-access";
 import {
   CharacterConceptInputSchema,
   ManuscriptInputSchema,
   ProjectInputSchema,
+  RelationshipMapSchema,
   formDataToObject,
 } from "@/lib/validation";
 import { parseWordDocument } from "@/lib/word-import";
@@ -19,11 +21,20 @@ const IdSchema = z.string().min(1);
 const SaveWritingManuscriptSchema = ManuscriptInputSchema.extend({
   manuscriptId: z.string().min(1).optional().nullable(),
 });
+const SaveRelationshipMapSchema = z.object({
+  projectId: IdSchema,
+  mapJson: z.string(),
+});
 
 export async function createProject(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const data = ProjectInputSchema.parse(formDataToObject(formData));
-  const project = await prisma.project.create({ data });
+  const project = await prisma.project.create({
+    data: {
+      ...data,
+      ownerId: user.sub,
+    },
+  });
 
   revalidatePath("/");
   revalidatePath("/dashboard");
@@ -31,10 +42,10 @@ export async function createProject(formData: FormData) {
 }
 
 export async function updateProject(formData: FormData) {
-  await requireUser();
   const projectId = IdSchema.parse(formData.get("projectId"));
   const data = ProjectInputSchema.parse(formDataToObject(formData));
 
+  await requireOwnedProject(projectId);
   await prisma.project.update({
     where: { id: projectId },
     data,
@@ -46,20 +57,22 @@ export async function updateProject(formData: FormData) {
 }
 
 export async function deleteProject(formData: FormData) {
-  await requireUser();
   const projectId = IdSchema.parse(formData.get("projectId"));
 
+  await requireOwnedProject(projectId);
   await prisma.project.delete({
     where: { id: projectId },
   });
 
   revalidatePath("/");
-  redirect("/");
+  revalidatePath("/dashboard");
+  redirect("/dashboard");
 }
 
 export async function createManuscript(formData: FormData) {
-  await requireUser();
   const data = ManuscriptInputSchema.parse(formDataToObject(formData));
+
+  await requireOwnedProject(data.projectId);
   const manuscript = await prisma.manuscript.create({ data });
 
   revalidatePath(`/projects/${data.projectId}`);
@@ -68,10 +81,16 @@ export async function createManuscript(formData: FormData) {
 }
 
 export async function updateManuscript(formData: FormData) {
-  await requireUser();
   const manuscriptId = IdSchema.parse(formData.get("manuscriptId"));
   const data = ManuscriptInputSchema.parse(formDataToObject(formData));
 
+  await requireOwnedProject(data.projectId);
+  await prisma.manuscript.findFirstOrThrow({
+    where: {
+      id: manuscriptId,
+      projectId: data.projectId,
+    },
+  });
   await prisma.manuscript.update({
     where: { id: manuscriptId },
     data: {
@@ -89,10 +108,16 @@ export async function updateManuscript(formData: FormData) {
 }
 
 export async function deleteManuscript(formData: FormData) {
-  await requireUser();
   const projectId = IdSchema.parse(formData.get("projectId"));
   const manuscriptId = IdSchema.parse(formData.get("manuscriptId"));
 
+  await requireOwnedProject(projectId);
+  await prisma.manuscript.findFirstOrThrow({
+    where: {
+      id: manuscriptId,
+      projectId,
+    },
+  });
   await prisma.manuscript.delete({
     where: { id: manuscriptId },
   });
@@ -103,8 +128,9 @@ export async function deleteManuscript(formData: FormData) {
 }
 
 export async function analyzeProject(formData: FormData) {
-  await requireUser();
   const projectId = IdSchema.parse(formData.get("projectId"));
+
+  await requireOwnedProject(projectId);
   await runProjectAnalysis(projectId);
 
   revalidateProject(projectId);
@@ -112,9 +138,10 @@ export async function analyzeProject(formData: FormData) {
 }
 
 export async function analyzeChapter(formData: FormData) {
-  await requireUser();
   const projectId = IdSchema.parse(formData.get("projectId"));
   const manuscriptId = IdSchema.parse(formData.get("manuscriptId"));
+
+  await requireOwnedProject(projectId);
   await runChapterAnalysis(projectId, manuscriptId);
 
   revalidateProject(projectId);
@@ -122,8 +149,9 @@ export async function analyzeChapter(formData: FormData) {
 }
 
 export async function createBlankManuscript(projectIdInput: string) {
-  await requireUser();
   const projectId = IdSchema.parse(projectIdInput);
+
+  await requireOwnedProject(projectId);
   const latest = await prisma.manuscript.findFirst({
     where: { projectId },
     orderBy: { chapterNumber: "desc" },
@@ -146,7 +174,6 @@ export async function createBlankManuscript(projectIdInput: string) {
 }
 
 export async function importWordManuscript(formData: FormData) {
-  await requireUser();
   const projectId = IdSchema.parse(formData.get("projectId"));
   const file = formData.get("file");
 
@@ -155,7 +182,7 @@ export async function importWordManuscript(formData: FormData) {
   }
 
   try {
-    await prisma.project.findUniqueOrThrow({ where: { id: projectId } });
+    await requireOwnedProject(projectId);
 
     const imported = await parseWordDocument(file);
     const latest = await prisma.manuscript.findFirst({
@@ -191,10 +218,10 @@ export async function importWordManuscript(formData: FormData) {
 }
 
 export async function saveWritingManuscript(input: unknown) {
-  await requireUser();
   const data = SaveWritingManuscriptSchema.parse(input);
   const manuscriptId = data.manuscriptId ?? null;
 
+  await requireOwnedProject(data.projectId);
   if (manuscriptId) {
     await prisma.manuscript.findFirstOrThrow({
       where: {
@@ -243,10 +270,10 @@ export async function deleteWritingManuscript(input: {
   projectId: string;
   manuscriptId: string;
 }) {
-  await requireUser();
   const projectId = IdSchema.parse(input.projectId);
   const manuscriptId = IdSchema.parse(input.manuscriptId);
 
+  await requireOwnedProject(projectId);
   await prisma.manuscript.deleteMany({
     where: {
       id: manuscriptId,
@@ -266,8 +293,9 @@ export async function deleteWritingManuscript(input: {
 }
 
 export async function analyzeProjectFromWorkspace(projectIdInput: string) {
-  await requireUser();
   const projectId = IdSchema.parse(projectIdInput);
+
+  await requireOwnedProject(projectId);
   await runProjectAnalysis(projectId);
   revalidateProject(projectId);
 
@@ -278,9 +306,10 @@ export async function analyzeChapterFromWorkspace(input: {
   projectId: string;
   manuscriptId: string;
 }) {
-  await requireUser();
   const projectId = IdSchema.parse(input.projectId);
   const manuscriptId = IdSchema.parse(input.manuscriptId);
+
+  await requireOwnedProject(projectId);
   await runChapterAnalysis(projectId, manuscriptId);
   revalidateProject(projectId);
 
@@ -288,8 +317,9 @@ export async function analyzeChapterFromWorkspace(input: {
 }
 
 export async function createCharacterConcept(projectIdInput: string) {
-  await requireUser();
   const projectId = IdSchema.parse(projectIdInput);
+
+  await requireOwnedProject(projectId);
   const count = await prisma.characterConcept.count({ where: { projectId } });
   const concept = await prisma.characterConcept.create({
     data: {
@@ -307,7 +337,6 @@ export async function createCharacterConcept(projectIdInput: string) {
 }
 
 export async function saveCharacterConcept(formData: FormData) {
-  await requireUser();
   const data = CharacterConceptInputSchema.parse(formDataToObject(formData));
   const tagsJson = JSON.stringify(parseHashTags(data.tags));
   const payload = {
@@ -336,9 +365,13 @@ export async function saveCharacterConcept(formData: FormData) {
     plotFunction: data.plotFunction,
   };
 
+  await requireOwnedProject(data.projectId);
   if (data.conceptId) {
-    await prisma.characterConcept.update({
-      where: { id: data.conceptId },
+    await prisma.characterConcept.updateMany({
+      where: {
+        id: data.conceptId,
+        projectId: data.projectId,
+      },
       data: payload,
     });
   } else {
@@ -372,10 +405,10 @@ export async function deleteCharacterConcept(input: {
   conceptId: string;
   projectId: string;
 }) {
-  await requireUser();
   const projectId = IdSchema.parse(input.projectId);
   const conceptId = IdSchema.parse(input.conceptId);
 
+  await requireOwnedProject(projectId);
   await prisma.characterConcept.deleteMany({
     where: {
       id: conceptId,
@@ -391,9 +424,10 @@ export async function importAnalyzedCharacterAsConcept(input: {
   characterId: string;
   projectId: string;
 }) {
-  await requireUser();
   const projectId = IdSchema.parse(input.projectId);
   const characterId = IdSchema.parse(input.characterId);
+
+  await requireOwnedProject(projectId);
   const character = await prisma.characterProfile.findFirstOrThrow({
     where: {
       id: characterId,
@@ -421,6 +455,32 @@ export async function importAnalyzedCharacterAsConcept(input: {
 
   revalidateProject(projectId);
   return { conceptId: concept.id };
+}
+
+export async function saveRelationshipMap(input: {
+  mapJson: string;
+  projectId: string;
+}) {
+  const data = SaveRelationshipMapSchema.parse(input);
+  let parsed: z.infer<typeof RelationshipMapSchema>;
+
+  try {
+    parsed = RelationshipMapSchema.parse(JSON.parse(data.mapJson));
+  } catch {
+    return {
+      error: "인물 관계도 데이터 형식이 올바르지 않습니다.",
+      ok: false,
+    };
+  }
+
+  await requireOwnedProject(data.projectId);
+  await prisma.project.update({
+    where: { id: data.projectId },
+    data: { relationshipMapJson: JSON.stringify(parsed) },
+  });
+
+  revalidatePath(`/projects/${data.projectId}/relationships`);
+  return { ok: true };
 }
 
 async function runProjectAnalysis(projectId: string) {
@@ -504,6 +564,7 @@ function revalidateProject(projectId: string) {
   revalidatePath(`/projects/${projectId}/storyline`);
   revalidatePath(`/projects/${projectId}/timeline`);
   revalidatePath(`/projects/${projectId}/characters`);
+  revalidatePath(`/projects/${projectId}/relationships`);
   revalidatePath(`/projects/${projectId}/event-weights`);
   revalidatePath(`/projects/${projectId}/issues`);
 }

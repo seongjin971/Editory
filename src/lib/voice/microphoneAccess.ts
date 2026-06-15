@@ -1,3 +1,8 @@
+import {
+  buildAudioConstraints,
+  type MicrophoneSettings,
+} from "@/lib/voice/microphoneSettings";
+
 const MIC_HANDOFF_DELAY_MS = 250;
 
 export async function queryMicrophonePermissionState() {
@@ -16,7 +21,7 @@ export async function queryMicrophonePermissionState() {
   }
 }
 
-export async function ensureMicrophonePermission() {
+export async function ensureMicrophonePermission(settings?: MicrophoneSettings) {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     return { ok: true as const, openedMic: false };
   }
@@ -36,7 +41,9 @@ export async function ensureMicrophonePermission() {
   }
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia(
+      settings ? buildAudioConstraints(settings) : { audio: true },
+    );
     stream.getTracks().forEach((track) => track.stop());
     await delay(MIC_HANDOFF_DELAY_MS);
 

@@ -10,12 +10,14 @@ import {
   LayoutDashboard,
   PencilLine,
   Settings,
+  Share2,
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { Fragment } from "react";
+import { FOCUS_MVP } from "@/lib/feature-flags";
 
 const navGroups = [
   {
@@ -25,6 +27,7 @@ const navGroups = [
       { label: "개요", href: "", icon: LayoutDashboard },
       { label: "원고", href: "/manuscripts", icon: FileText },
       { label: "캐릭터 설계", href: "/characters", icon: Users },
+      { label: "인물 관계도", href: "/relationships", icon: Share2 },
     ],
   },
   {
@@ -46,6 +49,8 @@ const navGroups = [
   },
 ] as const;
 
+const focusMvpAnalysisHrefs = new Set(["/analysis", "/issues"]);
+
 export function WorkspaceNav({
   compact = false,
   projectId,
@@ -54,6 +59,7 @@ export function WorkspaceNav({
   projectId: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const base = `/projects/${projectId}`;
 
   return (
@@ -81,8 +87,11 @@ export function WorkspaceNav({
             />
           ) : null}
 
-          {group.links.map((link) => {
-            const href = "global" in link && link.global ? link.href : `${base}${link.href}`;
+          {visibleLinks(group).map((link) => {
+            const href =
+              "global" in link && link.global
+                ? `${link.href}?returnTo=${encodeURIComponent(pathname)}`
+                : `${base}${link.href}`;
             const active =
               "global" in link && link.global
                 ? pathname === link.href || pathname.startsWith(`${link.href}/`)
@@ -90,6 +99,11 @@ export function WorkspaceNav({
                   ? pathname === base
                   : pathname === href || pathname.startsWith(`${href}/`);
             const Icon = link.icon;
+            const prefetch = () => {
+              if (!("global" in link && link.global)) {
+                router.prefetch(href);
+              }
+            };
 
             return (
               <Link
@@ -102,6 +116,9 @@ export function WorkspaceNav({
                 )}
                 href={href}
                 key={href}
+                onFocus={prefetch}
+                onMouseEnter={prefetch}
+                onTouchStart={prefetch}
                 title={link.label}
               >
                 <Icon aria-hidden="true" className="h-4 w-4" />
@@ -113,4 +130,12 @@ export function WorkspaceNav({
       ))}
     </nav>
   );
+}
+
+function visibleLinks(group: (typeof navGroups)[number]) {
+  if (FOCUS_MVP && group.title === "AI 분석") {
+    return group.links.filter((link) => focusMvpAnalysisHrefs.has(link.href));
+  }
+
+  return group.links;
 }

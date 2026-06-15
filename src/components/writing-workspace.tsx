@@ -3,32 +3,28 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Editor } from "@tiptap/react";
 import {
+  AlertTriangle,
   ArrowLeftRight,
   BarChart3,
   BookOpen,
   ChevronDown,
-  Clock3,
   FilePlus2,
   FileUp,
   Focus,
-  GitBranch,
-  Mic,
   PanelLeft,
   PanelRight,
   Save,
   Sparkles,
-  Settings2,
-  StickyNote,
   Trash2,
-  Users,
-  Volume2,
-  Wand2,
+  Upload,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type {
   ChangeEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
   ReactNode,
-  RefObject,
 } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
@@ -61,6 +57,7 @@ import {
   parseEditorSettings,
   type EditorSettings,
 } from "@/lib/editor-settings";
+import { FOCUS_MVP } from "@/lib/feature-flags";
 import { countCharacters, formatNumber } from "@/lib/format";
 import { roleLabels } from "@/lib/labels";
 
@@ -86,6 +83,11 @@ type Draft = {
   title: string;
 };
 
+type EditorSeed = {
+  content: JSONContent | string;
+  key: string;
+};
+
 type BusyState = null | "save" | "new" | "delete" | "chapter" | "project" | "import";
 type LayoutMode = "draft" | "splitLeft" | "splitRight";
 type CompanionView =
@@ -97,15 +99,16 @@ type CompanionView =
   | "insight"
   | "settings"
   | "memo"
+  | "image"
+  | "relationships"
   | "assistant"
   | "voice"
   | "reader";
-type CommandMenu = null | "chapters" | "materials" | "tools" | "view" | "analysis";
+type CommandMenu = null | "view" | "analysis";
 
-const layoutLabels: Record<LayoutMode, string> = {
-  draft: "원고 집중",
-  splitLeft: "보조창 왼쪽",
-  splitRight: "보조창 오른쪽",
+type ImageReference = {
+  memo: string;
+  url: string;
 };
 
 const companionLabels: Record<CompanionView, string> = {
@@ -117,6 +120,8 @@ const companionLabels: Record<CompanionView, string> = {
   insight: "AI 인사이트",
   settings: "문서 설정",
   memo: "메모",
+  image: "이미지 참고",
+  relationships: "관계도",
   assistant: "집필 점검",
   voice: "음성 입력",
   reader: "읽어주기",
@@ -126,15 +131,25 @@ const companionSectionLabels: Record<CompanionView, string> = {
   chapters: "작가 자료",
   memo: "작가 자료",
   settings: "작가 자료",
+  image: "작가 자료",
   timeline: "분석 자료",
   storyline: "분석 자료",
   characters: "분석 자료",
   plot: "분석 자료",
   insight: "분석 자료",
+  relationships: "분석 자료",
   assistant: "집필 도구",
   voice: "집필 도구",
   reader: "집필 도구",
 };
+
+const focusMvpCompanionViews = new Set<CompanionView>([
+  "chapters",
+  "memo",
+  "settings",
+  "assistant",
+  "insight",
+]);
 
 type WritingWorkspaceProps = {
   initialManuscriptId: string | null;
@@ -159,9 +174,11 @@ export function WritingWorkspace({
       : manuscripts[0]?.id ?? null;
   const initialManuscript =
     manuscripts.find((item) => item.id === initialSelectedId) ?? null;
+  const initialDraft = makeDraft(initialManuscript, nextChapterNumber);
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
-  const [draft, setDraft] = useState<Draft>(() =>
-    makeDraft(initialManuscript, nextChapterNumber),
+  const [draft, setDraft] = useState<Draft>(() => initialDraft);
+  const [editorSeed, setEditorSeed] = useState<EditorSeed>(() =>
+    makeEditorSeed(initialDraft),
   );
   const [settings, setSettings] = useState<EditorSettings>(() =>
     parseEditorSettings(initialManuscript?.editorSettings),
@@ -173,9 +190,11 @@ export function WritingWorkspace({
   const editorSnapshotRef = useRef<RichEditorSnapshot | null>(null);
   const wordInputRef = useRef<HTMLInputElement | null>(null);
   const splitRef = useRef<HTMLDivElement | null>(null);
-  const splitHandleRef = useRef<HTMLDivElement | null>(null);
-  const splitDragCleanupRef = useRef<(() => void) | null>(null);
+  const activeSplitPointerIdRef = useRef<number | null>(null);
+  const previousCursorRef = useRef("");
+  const previousUserSelectRef = useRef("");
   const storageLoadedRef = useRef(false);
+  const imageReferenceLoadedKeyRef = useRef<string | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [layoutMode, setLayoutModeState] = useState<LayoutMode>("splitLeft");
   const [companionView, setCompanionViewState] =
@@ -185,6 +204,10 @@ export function WritingWorkspace({
   const [openMenu, setOpenMenu] = useState<CommandMenu>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [imageReference, setImageReference] = useState<ImageReference>({
+    memo: "",
+    url: "",
+  });
 
   const selectedManuscript = useMemo(
     () => manuscripts.find((manuscript) => manuscript.id === selectedId) ?? null,
@@ -196,8 +219,9 @@ export function WritingWorkspace({
     .map((paragraph) => paragraph.trim())
     .filter(Boolean).length;
   const saveStatus = busy === "save" ? "saving" : dirty ? "dirty" : "saved";
-  const initialContent = getInitialEditorContent(draft);
   const showCompanion = layoutMode !== "draft";
+  const imageStorageKey = `editory:image-reference:${projectId}`;
+  const initialContent = editorSeed.content;
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -216,7 +240,9 @@ export function WritingWorkspace({
       }
 
       if (isCompanionView(storedCompanionView)) {
-        setCompanionViewState(storedCompanionView);
+        setCompanionViewState(
+          isVisibleCompanionView(storedCompanionView) ? storedCompanionView : "chapters",
+        );
       }
 
       if (Number.isFinite(storedPercent)) {
@@ -257,119 +283,126 @@ export function WritingWorkspace({
   }, [companionPercent, projectId]);
 
   useEffect(() => {
-    return () => {
-      splitDragCleanupRef.current?.();
+    imageReferenceLoadedKeyRef.current = null;
+    const stored = window.localStorage.getItem(imageStorageKey);
+    let cancelled = false;
+    let nextReference: ImageReference = { memo: "", url: "" };
+    const applyLoadedReference = () => {
+      if (cancelled) {
+        return;
+      }
+
+      setImageReference(nextReference);
+      imageReferenceLoadedKeyRef.current = imageStorageKey;
     };
-  }, []);
+
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored) as Partial<ImageReference>;
+        nextReference = {
+          memo: typeof parsed.memo === "string" ? parsed.memo : "",
+          url: typeof parsed.url === "string" ? parsed.url : "",
+        };
+      } catch {
+        nextReference = { memo: "", url: "" };
+      }
+    }
+
+    queueMicrotask(applyLoadedReference);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [imageStorageKey]);
 
   useEffect(() => {
-    const handle = splitHandleRef.current;
-
-    if (!handle || !showCompanion) {
+    if (imageReferenceLoadedKeyRef.current !== imageStorageKey) {
       return;
     }
 
-    function updateSplitPercentFromClientX(clientX: number) {
-      const rect = splitRef.current?.getBoundingClientRect();
-
-      if (!rect || rect.width <= 0) {
-        return;
-      }
-
-      const rawPercent =
-        layoutMode === "splitRight"
-          ? ((rect.right - clientX) / rect.width) * 100
-          : ((clientX - rect.left) / rect.width) * 100;
-      setCompanionPercent(clamp(rawPercent, 24, 56));
+    if (!imageReference.url && !imageReference.memo) {
+      window.localStorage.removeItem(imageStorageKey);
+      return;
     }
 
-    function endDrag(
-      previousCursor: string,
-      previousUserSelect: string,
-      move: (event: Event) => void,
-      stop: () => void,
-    ) {
-      setDraggingSplit(false);
-      document.body.style.cursor = previousCursor;
-      document.body.style.userSelect = previousUserSelect;
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("touchmove", move);
-      window.removeEventListener("mouseup", stop);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-      window.removeEventListener("touchend", stop);
-      window.removeEventListener("touchcancel", stop);
-      splitDragCleanupRef.current = null;
-    }
+    window.localStorage.setItem(imageStorageKey, JSON.stringify(imageReference));
+  }, [imageReference, imageStorageKey]);
 
-    function start(event: Event) {
-      const startX = readClientX(event);
-
-      if (startX === null || splitDragCleanupRef.current) {
-        return;
-      }
-
-      const dragStartX = startX;
-      event.preventDefault();
-      setDraggingSplit(true);
-      updateSplitPercentFromClientX(dragStartX);
-
-      const previousCursor = document.body.style.cursor;
-      const previousUserSelect = document.body.style.userSelect;
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
-
-      function move(moveEvent: Event) {
-        const clientX = readClientX(moveEvent);
-
-        if (clientX === null) {
-          return;
-        }
-
-        moveEvent.preventDefault();
-        updateSplitPercentFromClientX(clientX);
-      }
-
-      function stop() {
-        endDrag(previousCursor, previousUserSelect, move, stop);
-      }
-
-      window.addEventListener("mousemove", move);
-      window.addEventListener("pointermove", move);
-      window.addEventListener("touchmove", move, { passive: false });
-      window.addEventListener("mouseup", stop);
-      window.addEventListener("pointerup", stop);
-      window.addEventListener("pointercancel", stop);
-      window.addEventListener("touchend", stop);
-      window.addEventListener("touchcancel", stop);
-      splitDragCleanupRef.current = stop;
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-        return;
-      }
-
-      event.preventDefault();
-      const direction = event.key === "ArrowRight" ? 1 : -1;
-      const signedStep = layoutMode === "splitRight" ? -direction * 4 : direction * 4;
-      setCompanionPercent((current) => clamp(current + signedStep, 24, 56));
-    }
-
-    handle.addEventListener("mousedown", start);
-    handle.addEventListener("pointerdown", start);
-    handle.addEventListener("touchstart", start, { passive: false });
-    handle.addEventListener("keydown", handleKeyDown);
-
+  useEffect(() => {
     return () => {
-      splitDragCleanupRef.current?.();
-      handle.removeEventListener("mousedown", start);
-      handle.removeEventListener("pointerdown", start);
-      handle.removeEventListener("touchstart", start);
-      handle.removeEventListener("keydown", handleKeyDown);
+      document.body.style.cursor = previousCursorRef.current;
+      document.body.style.userSelect = previousUserSelectRef.current;
     };
-  }, [layoutMode, showCompanion]);
+  }, []);
+
+  function updateSplitPercentFromClientX(clientX: number) {
+    const rect = splitRef.current?.getBoundingClientRect();
+
+    if (!rect || rect.width <= 0) {
+      return;
+    }
+
+    const rawPercent =
+      layoutMode === "splitRight"
+        ? ((rect.right - clientX) / rect.width) * 100
+        : ((clientX - rect.left) / rect.width) * 100;
+    setCompanionPercent(clamp(rawPercent, 24, 56));
+  }
+
+  function beginSplitDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!showCompanion || (event.pointerType === "mouse" && event.button !== 0)) {
+      return;
+    }
+
+    event.preventDefault();
+    activeSplitPointerIdRef.current = event.pointerId;
+    previousCursorRef.current = document.body.style.cursor;
+    previousUserSelectRef.current = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+
+    setDraggingSplit(true);
+    updateSplitPercentFromClientX(event.clientX);
+  }
+
+  function moveSplitDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (activeSplitPointerIdRef.current !== event.pointerId) {
+      return;
+    }
+
+    event.preventDefault();
+    updateSplitPercentFromClientX(event.clientX);
+  }
+
+  function endSplitDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (activeSplitPointerIdRef.current !== event.pointerId) {
+      return;
+    }
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    activeSplitPointerIdRef.current = null;
+    setDraggingSplit(false);
+    document.body.style.cursor = previousCursorRef.current;
+    document.body.style.userSelect = previousUserSelectRef.current;
+  }
+
+  function handleSplitKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+      return;
+    }
+
+    event.preventDefault();
+    const direction = event.key === "ArrowRight" ? 1 : -1;
+    const signedStep = layoutMode === "splitRight" ? -direction * 4 : direction * 4;
+    setCompanionPercent((current) => clamp(current + signedStep, 24, 56));
+  }
 
   function setLayoutMode(nextMode: LayoutMode) {
     setLayoutModeState(nextMode);
@@ -377,7 +410,7 @@ export function WritingWorkspace({
   }
 
   function setCompanionView(nextView: CompanionView) {
-    setCompanionViewState(nextView);
+    setCompanionViewState(isVisibleCompanionView(nextView) ? nextView : "chapters");
 
     if (layoutMode === "draft") {
       setLayoutModeState("splitLeft");
@@ -480,8 +513,10 @@ export function WritingWorkspace({
       return;
     }
 
+    const nextDraft = makeDraft(manuscript, nextChapterNumber);
     setSelectedId(manuscriptId);
-    setDraft(makeDraft(manuscript, nextChapterNumber));
+    setDraft(nextDraft);
+    setEditorSeed(makeEditorSeed(nextDraft));
     setSettings(parseEditorSettings(manuscript.editorSettings));
     setDirty(false);
     setEditor(null);
@@ -705,161 +740,11 @@ export function WritingWorkspace({
           </h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
             {draft.chapterNumber}장 · {formatNumber(characterCount)}자 ·{" "}
-            {formatNumber(paragraphCount)}문단 · {layoutLabels[layoutMode]}
-            {showCompanion ? ` · 보조 창: ${companionLabels[companionView]}` : ""} ·{" "}
-            {dirty ? "변경사항 있음" : "저장됨"}
+            {formatNumber(paragraphCount)}문단 · {dirty ? "변경사항 있음" : "저장됨"}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <CommandMenuButton
-            label="챕터"
-            menu="chapters"
-            onToggle={setOpenMenu}
-            openMenu={openMenu}
-          >
-            <MenuItem
-              icon={<PanelLeft aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => {
-                setCompanionView("chapters");
-                setLayoutModeState("splitLeft");
-                setOpenMenu(null);
-              }}
-            >
-              챕터 패널 열기
-            </MenuItem>
-            {manuscripts.map((chapter) => (
-              <MenuItem
-                active={chapter.id === selectedId}
-                key={chapter.id}
-                onClick={() => {
-                  selectManuscript(chapter.id);
-                  setOpenMenu(null);
-                }}
-              >
-                {chapter.chapterNumber}장 · {chapter.title}
-              </MenuItem>
-            ))}
-            <MenuDivider />
-            <MenuItem
-              icon={<FilePlus2 aria-hidden="true" className="h-4 w-4" />}
-              onClick={handleCreateChapter}
-            >
-              새 챕터 만들기
-            </MenuItem>
-            <MenuItem
-              disabled={busy !== null}
-              icon={<FileUp aria-hidden="true" className="h-4 w-4" />}
-              onClick={handleOpenWordImport}
-            >
-              Word 문서 가져오기
-            </MenuItem>
-            <MenuItem
-              danger
-              disabled={!draft.manuscriptId}
-              icon={<Trash2 aria-hidden="true" className="h-4 w-4" />}
-              onClick={handleDeleteChapter}
-            >
-              현재 챕터 삭제
-            </MenuItem>
-          </CommandMenuButton>
-
-          <CommandMenuButton
-            label="자료"
-            menu="materials"
-            onToggle={setOpenMenu}
-            openMenu={openMenu}
-          >
-            <MenuGroupLabel>작가 자료</MenuGroupLabel>
-            <MenuItem
-              active={companionView === "chapters"}
-              icon={<BookOpen aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("chapters")}
-            >
-              챕터 목록
-            </MenuItem>
-            <MenuItem
-              active={companionView === "memo"}
-              icon={<StickyNote aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("memo")}
-            >
-              현재 챕터 메모
-            </MenuItem>
-            <MenuItem
-              active={companionView === "settings"}
-              icon={<Settings2 aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("settings")}
-            >
-              문서 설정
-            </MenuItem>
-            <MenuDivider />
-            <MenuGroupLabel>분석 자료</MenuGroupLabel>
-            <MenuItem
-              active={companionView === "timeline"}
-              icon={<Clock3 aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("timeline")}
-            >
-              타임라인
-            </MenuItem>
-            <MenuItem
-              active={companionView === "storyline"}
-              icon={<GitBranch aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("storyline")}
-            >
-              스토리라인
-            </MenuItem>
-            <MenuItem
-              active={companionView === "characters"}
-              icon={<Users aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("characters")}
-            >
-              등장인물
-            </MenuItem>
-            <MenuItem
-              active={companionView === "plot"}
-              icon={<BarChart3 aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("plot")}
-            >
-              플롯
-            </MenuItem>
-            <MenuItem
-              active={companionView === "insight"}
-              icon={<Sparkles aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("insight")}
-            >
-              AI 인사이트
-            </MenuItem>
-          </CommandMenuButton>
-
-          <CommandMenuButton
-            label="도구"
-            menu="tools"
-            onToggle={setOpenMenu}
-            openMenu={openMenu}
-          >
-            <MenuItem
-              active={companionView === "assistant"}
-              icon={<Wand2 aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("assistant")}
-            >
-              집필 점검
-            </MenuItem>
-            <MenuItem
-              active={companionView === "voice"}
-              icon={<Mic aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("voice")}
-            >
-              음성 입력
-            </MenuItem>
-            <MenuItem
-              active={companionView === "reader"}
-              icon={<Volume2 aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => setCompanionView("reader")}
-            >
-              읽어주기
-            </MenuItem>
-          </CommandMenuButton>
-
           <CommandMenuButton
             label="보기"
             menu="view"
@@ -878,14 +763,14 @@ export function WritingWorkspace({
               icon={<PanelLeft aria-hidden="true" className="h-4 w-4" />}
               onClick={() => setLayoutMode("splitLeft")}
             >
-              왼쪽 자료 + 원고
+              왼쪽 보조창 + 원고
             </MenuItem>
             <MenuItem
               active={layoutMode === "splitRight"}
               icon={<PanelRight aria-hidden="true" className="h-4 w-4" />}
               onClick={() => setLayoutMode("splitRight")}
             >
-              원고 + 오른쪽 자료
+              원고 + 오른쪽 보조창
             </MenuItem>
             <MenuDivider />
             <MenuItem
@@ -897,31 +782,26 @@ export function WritingWorkspace({
             >
               1:1로 나누기
             </MenuItem>
-            <MenuItem
-              icon={<Focus aria-hidden="true" className="h-4 w-4" />}
-              onClick={() => {
-                setFocusMode(true);
-                setOpenMenu(null);
-              }}
-            >
-              집중 모드
-            </MenuItem>
           </CommandMenuButton>
 
           <CommandMenuButton
-            label="분석"
+            label="API 분석"
             menu="analysis"
             onToggle={setOpenMenu}
             openMenu={openMenu}
-            primary
+            tone="cost"
           >
             <MenuItem
+              cost
+              description="저장 후 현재 챕터만 OpenAI로 분석합니다."
               icon={<Sparkles aria-hidden="true" className="h-4 w-4" />}
               onClick={handleAnalyzeChapter}
             >
               현재 챕터 분석
             </MenuItem>
             <MenuItem
+              cost
+              description="원고 전체를 보내므로 챕터 분석보다 비용이 더 들 수 있습니다."
               icon={<BarChart3 aria-hidden="true" className="h-4 w-4" />}
               onClick={handleAnalyzeProject}
             >
@@ -932,6 +812,15 @@ export function WritingWorkspace({
               최신 리포트 보기
             </MenuItem>
           </CommandMenuButton>
+
+          <button
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
+            onClick={() => setFocusMode(true)}
+            type="button"
+          >
+            <Focus aria-hidden="true" className="h-4 w-4" />
+            포커스
+          </button>
 
           <button
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
@@ -945,6 +834,20 @@ export function WritingWorkspace({
         </div>
       </div>
     </header>
+  );
+
+  const manuscriptEditor = (
+    <div className={settings.typewriterMode ? "story-typewriter-mode" : ""}>
+      <RichManuscriptEditor
+        initialContent={initialContent}
+        key={editorSeed.key}
+        onChange={handleEditorChange}
+        onEditorReady={handleEditorReady}
+        onEscapeFocusMode={() => setFocusMode(false)}
+        onSaveShortcut={handleSave}
+        settings={settings}
+      />
+    </div>
   );
 
   const editorPanel = (
@@ -966,17 +869,7 @@ export function WritingWorkspace({
         </div>
       </div>
 
-      <div className={settings.typewriterMode ? "story-typewriter-mode" : ""}>
-        <RichManuscriptEditor
-          initialContent={initialContent}
-          key={draft.manuscriptId ?? "new"}
-          onChange={handleEditorChange}
-          onEditorReady={handleEditorReady}
-          onEscapeFocusMode={() => setFocusMode(false)}
-          onSaveShortcut={handleSave}
-          settings={settings}
-        />
-      </div>
+      {manuscriptEditor}
 
       <WritingStatsBar
         characterCount={characterCount}
@@ -989,7 +882,9 @@ export function WritingWorkspace({
   if (focusMode) {
     return (
       <VoiceMicProvider>
-        <FocusModeShell onExit={() => setFocusMode(false)}>{editorPanel}</FocusModeShell>
+        <FocusModeShell onExit={() => setFocusMode(false)}>
+          {manuscriptEditor}
+        </FocusModeShell>
       </VoiceMicProvider>
     );
   }
@@ -1014,10 +909,12 @@ export function WritingWorkspace({
       onViewChange={setCompanionView}
       getFullEditorText={getFullEditorText}
       getSelectedEditorText={getSelectedEditorText}
+      imageReference={imageReference}
       paragraphCount={paragraphCount}
       selectedId={selectedId}
       selectedManuscript={selectedManuscript}
       settings={settings}
+      onImageReferenceChange={setImageReference}
     />
   ) : null;
   const companionStyle = { flex: `0 0 ${companionPercent}%` };
@@ -1027,7 +924,12 @@ export function WritingWorkspace({
   const splitHandle = showCompanion ? (
     <SplitHandle
       dragging={draggingSplit}
-      handleRef={splitHandleRef}
+      onKeyDown={handleSplitKeyDown}
+      onPointerCancel={endSplitDrag}
+      onPointerDown={beginSplitDrag}
+      onPointerMove={moveSplitDrag}
+      onPointerUp={endSplitDrag}
+      value={companionPercent}
     />
   ) : null;
 
@@ -1057,7 +959,10 @@ export function WritingWorkspace({
         ref={splitRef}
       >
         {layoutMode === "splitLeft" && companionPanel ? (
-          <div className="min-w-0 md:min-w-[280px]" style={companionStyle}>
+          <div
+            className="min-w-0 md:sticky md:top-4 md:self-start md:min-w-[280px]"
+            style={companionStyle}
+          >
             {companionPanel}
           </div>
         ) : null}
@@ -1071,7 +976,10 @@ export function WritingWorkspace({
         {layoutMode === "splitRight" ? splitHandle : null}
 
         {layoutMode === "splitRight" && companionPanel ? (
-          <div className="min-w-0 md:min-w-[280px]" style={companionStyle}>
+          <div
+            className="min-w-0 md:sticky md:top-4 md:self-start md:min-w-[280px]"
+            style={companionStyle}
+          >
             {companionPanel}
           </div>
         ) : null}
@@ -1082,11 +990,21 @@ export function WritingWorkspace({
 }
 
 function SplitHandle({
-  handleRef,
   dragging,
+  onKeyDown,
+  onPointerCancel,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  value,
 }: {
   dragging: boolean;
-  handleRef: RefObject<HTMLDivElement | null>;
+  onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
+  onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  value: number;
 }) {
   return (
     <div
@@ -1094,18 +1012,24 @@ function SplitHandle({
       aria-orientation="vertical"
       aria-valuemax={56}
       aria-valuemin={24}
+      aria-valuenow={Math.round(value)}
       className={clsx(
-        "group hidden w-2 shrink-0 touch-none select-none cursor-col-resize items-center justify-center rounded-full transition md:flex",
+        "group hidden w-3 shrink-0 touch-none select-none cursor-col-resize items-center justify-center rounded-full transition md:flex",
         dragging ? "bg-[var(--panel-soft)]" : "hover:bg-[var(--panel-soft)]",
       )}
-      ref={handleRef}
+      onKeyDown={onKeyDown}
+      onLostPointerCapture={onPointerCancel}
+      onPointerCancel={onPointerCancel}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
       role="separator"
       tabIndex={0}
       title="드래그해서 자료 창과 원고 창의 폭을 조절"
     >
       <span
         className={clsx(
-          "h-20 w-1 rounded-full transition",
+          "h-20 w-1.5 rounded-full transition",
           dragging ? "bg-[var(--accent)]" : "bg-[var(--line)] group-hover:bg-[var(--accent)]",
         )}
       />
@@ -1121,11 +1045,13 @@ function CompanionPanel({
   draft,
   getFullEditorText,
   getSelectedEditorText,
+  imageReference,
   insight,
   lastSavedAt,
   manuscripts,
   onCreateChapter,
   onDeleteChapter,
+  onImageReferenceChange,
   onImportWord,
   onInsertVoiceText,
   onMemoChange,
@@ -1144,11 +1070,13 @@ function CompanionPanel({
   draft: Draft;
   getFullEditorText: () => string;
   getSelectedEditorText: () => string;
+  imageReference: ImageReference;
   insight: StoryInsightData | null;
   lastSavedAt: string | null;
   manuscripts: WritingManuscript[];
   onCreateChapter: () => void;
   onDeleteChapter: () => void;
+  onImageReferenceChange: (reference: ImageReference) => void;
   onImportWord: () => void;
   onInsertVoiceText: (text: string) => void;
   onMemoChange: (memo: string) => void;
@@ -1161,8 +1089,8 @@ function CompanionPanel({
   settings: EditorSettings;
 }) {
   return (
-    <aside className="h-full min-h-[720px] overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm">
-      <div className="border-b border-[var(--line)] p-4">
+    <aside className="flex h-full min-h-[720px] flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm md:h-[calc(100vh-2rem)] md:min-h-0">
+      <div className="shrink-0 border-b border-[var(--line)] p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-[var(--accent)]">
           {companionSectionLabels[companionView]}
         </p>
@@ -1170,7 +1098,7 @@ function CompanionPanel({
         <CompanionTabs activeView={companionView} onViewChange={onViewChange} />
       </div>
 
-      <div className="max-h-[calc(100vh-190px)] overflow-auto p-4">
+      <div className="min-h-0 flex-1 overflow-auto p-4">
         {companionView === "timeline" ? (
           <TimelineReferencePanel insight={insight} />
         ) : companionView === "storyline" ? (
@@ -1179,6 +1107,8 @@ function CompanionPanel({
           <CharacterReferencePanel insight={insight} />
         ) : companionView === "plot" ? (
           <PlotReferencePanel insight={insight} />
+        ) : companionView === "relationships" ? (
+          <RelationshipMapPanel insight={insight} />
         ) : companionView === "chapters" ? (
           <ChapterReferencePanel
             busy={busy !== null}
@@ -1187,6 +1117,11 @@ function CompanionPanel({
             onImportWord={onImportWord}
             onSelectChapter={onSelectChapter}
             selectedId={selectedId}
+          />
+        ) : companionView === "image" ? (
+          <ImageReferencePanel
+            reference={imageReference}
+            onChange={onImageReferenceChange}
           />
         ) : companionView === "insight" ? (
           <StoryInsightPanel insight={insight} />
@@ -1239,6 +1174,7 @@ function CompanionTabs({
       views: [
         { label: "챕터", value: "chapters" },
         { label: "메모", value: "memo" },
+        { label: "이미지", value: "image" },
         { label: "설정", value: "settings" },
       ],
     },
@@ -1246,25 +1182,36 @@ function CompanionTabs({
       label: "분석 자료",
       views: [
         { label: "타임라인", value: "timeline" },
-        { label: "스토리", value: "storyline" },
+        { label: "스토리라인", value: "storyline" },
         { label: "인물", value: "characters" },
+        { label: "관계도", value: "relationships" },
         { label: "플롯", value: "plot" },
-        { label: "AI", value: "insight" },
+        { label: "AI 인사이트", value: "insight" },
       ],
     },
     {
       label: "집필 도구",
       views: [
-        { label: "점검", value: "assistant" },
+        { label: "문장 점검", value: "assistant" },
         { label: "음성", value: "voice" },
-        { label: "낭독", value: "reader" },
+        { label: "읽어주기", value: "reader" },
       ],
     },
   ];
+  const visibleGroups = FOCUS_MVP
+    ? groups
+        .map((group) => ({
+          ...group,
+          views: group.views.filter((view) =>
+            focusMvpCompanionViews.has(view.value),
+          ),
+        }))
+        .filter((group) => group.views.length > 0)
+    : groups;
 
   return (
     <div className="mt-4 space-y-3">
-      {groups.map((group) => (
+      {visibleGroups.map((group) => (
         <div key={group.label}>
           <p className="mb-1.5 text-[11px] font-bold text-[var(--muted)]">
             {group.label}
@@ -1412,6 +1359,177 @@ function PlotReferencePanel({ insight }: { insight: StoryInsightData | null }) {
   );
 }
 
+function RelationshipMapPanel({ insight }: { insight: StoryInsightData | null }) {
+  if (!insight || insight.characters.length === 0) {
+    return <ReferenceEmptyState message="분석 후 인물 관계도가 여기에 표시됩니다." />;
+  }
+
+  const map = buildRelationshipMap(insight);
+
+  if (map.nodes.length === 0) {
+    return <ReferenceEmptyState message="관계도를 그릴 인물 정보가 아직 부족합니다." />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-3 text-sm leading-6 text-[var(--muted)]">
+        타임라인에서 함께 등장한 인물을 기준으로 연결 강도를 추정합니다.
+      </div>
+      <div className="rounded-xl border border-[var(--line)] bg-white p-3">
+        <svg
+          aria-label="등장인물 관계도"
+          className="h-[320px] w-full"
+          role="img"
+          viewBox="0 0 360 320"
+        >
+          {map.edges.map((edge) => (
+            <line
+              key={`${edge.source.id}-${edge.target.id}`}
+              stroke="#9cc2bc"
+              strokeLinecap="round"
+              strokeOpacity={0.35 + Math.min(0.45, edge.weight * 0.12)}
+              strokeWidth={Math.min(7, 1.5 + edge.weight)}
+              x1={edge.source.x}
+              x2={edge.target.x}
+              y1={edge.source.y}
+              y2={edge.target.y}
+            />
+          ))}
+          {map.nodes.map((node) => (
+            <g key={node.id}>
+              <circle
+                cx={node.x}
+                cy={node.y}
+                fill={node.isPrimary ? "var(--accent)" : "#eef2ef"}
+                r={node.isPrimary ? 28 : 23}
+                stroke="#9cc2bc"
+                strokeWidth="1.5"
+              />
+              <text
+                fill={node.isPrimary ? "#fff" : "#25302b"}
+                fontSize="12"
+                fontWeight="700"
+                textAnchor="middle"
+                x={node.x}
+                y={node.y + 4}
+              >
+                {truncateName(node.name)}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </div>
+      <div className="space-y-2">
+        {map.nodes.map((node) => (
+          <div
+            className="rounded-lg border border-[var(--line)] bg-white p-3 text-sm"
+            key={node.id}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">{node.name}</span>
+              <span className="rounded-full bg-[#eef2ef] px-2 py-1 text-xs font-semibold text-[#58615c]">
+                {node.connectionCount}개 연결
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              {roleLabels[node.role] ?? node.role} · 중요도 {node.importanceScore}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ImageReferencePanel({
+  onChange,
+  reference,
+}: {
+  onChange: (reference: ImageReference) => void;
+  reference: ImageReference;
+}) {
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+
+    if (!file) {
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      onChange({
+        ...reference,
+        url: typeof reader.result === "string" ? reader.result : reference.url,
+      });
+    });
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-3 text-sm leading-6 text-[var(--muted)]">
+        장면 분위기, 인물 콘셉트, 장소 자료 이미지를 원고 옆에 띄워두는 공간입니다.
+      </div>
+
+      <label className="block space-y-2">
+        <span className="text-sm font-bold">이미지 URL</span>
+        <input
+          className="field-input"
+          onChange={(event) => onChange({ ...reference, url: event.target.value })}
+          placeholder="https://..."
+          value={reference.url.startsWith("data:") ? "" : reference.url}
+        />
+      </label>
+
+      <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]">
+        <Upload aria-hidden="true" className="h-4 w-4" />
+        로컬 이미지 불러오기
+        <input
+          accept="image/*"
+          className="sr-only"
+          onChange={handleFileChange}
+          type="file"
+        />
+      </label>
+
+      {reference.url ? (
+        <figure className="overflow-hidden rounded-xl border border-[var(--line)] bg-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            alt="원고 참고 이미지"
+            className="max-h-[460px] w-full object-contain"
+            src={reference.url}
+          />
+          <figcaption className="border-t border-[var(--line)] p-3">
+            <textarea
+              className="field-textarea min-h-24"
+              onChange={(event) => onChange({ ...reference, memo: event.target.value })}
+              placeholder="이미지를 보며 떠오른 장면, 색감, 분위기 메모"
+              value={reference.memo}
+            />
+          </figcaption>
+        </figure>
+      ) : (
+        <div className="rounded-lg border border-dashed border-[#cbd4cf] bg-white p-8 text-center text-sm leading-6 text-[var(--muted)]">
+          아직 참고 이미지가 없습니다.
+        </div>
+      )}
+
+      {reference.url || reference.memo ? (
+        <button
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#e2b9b9] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[#fff5f5]"
+          onClick={() => onChange({ memo: "", url: "" })}
+          type="button"
+        >
+          <X aria-hidden="true" className="h-4 w-4" />
+          이미지 비우기
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function ChapterReferencePanel({
   busy,
   chapters,
@@ -1489,6 +1607,81 @@ function ReferenceMeta({ label, value }: { label: string; value: string }) {
   );
 }
 
+function buildRelationshipMap(insight: StoryInsightData) {
+  const nodes = insight.characters.slice(0, 8).map((character, index, all) => {
+    const angle = -Math.PI / 2 + (index / Math.max(1, all.length)) * Math.PI * 2;
+    const radius = all.length <= 1 ? 0 : 118;
+
+    return {
+      ...character,
+      connectionCount: 0,
+      isPrimary: index === 0,
+      x: 180 + Math.cos(angle) * radius,
+      y: 160 + Math.sin(angle) * radius,
+    };
+  });
+  const edgeCounts = new Map<string, number>();
+
+  for (const event of insight.timeline) {
+    const eventNodes = event.characters
+      .map((name) => findRelationshipNode(nodes, name))
+      .filter((node): node is (typeof nodes)[number] => Boolean(node));
+
+    for (let index = 0; index < eventNodes.length; index += 1) {
+      for (let nextIndex = index + 1; nextIndex < eventNodes.length; nextIndex += 1) {
+        const first = eventNodes[index];
+        const second = eventNodes[nextIndex];
+        const key = [first.id, second.id].sort().join(":");
+        edgeCounts.set(key, (edgeCounts.get(key) ?? 0) + 1);
+      }
+    }
+  }
+
+  const edges = Array.from(edgeCounts.entries())
+    .map(([key, weight]) => {
+      const [sourceId, targetId] = key.split(":");
+      const source = nodes.find((node) => node.id === sourceId);
+      const target = nodes.find((node) => node.id === targetId);
+
+      if (!source || !target) {
+        return null;
+      }
+
+      source.connectionCount += 1;
+      target.connectionCount += 1;
+
+      return { source, target, weight };
+    })
+    .filter((edge): edge is NonNullable<typeof edge> => Boolean(edge));
+
+  return { edges, nodes };
+}
+
+function normalizeName(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function findRelationshipNode<
+  T extends {
+    name: string;
+  },
+>(nodes: T[], name: string) {
+  const normalized = normalizeName(name);
+
+  return nodes.find((node) => {
+    const nodeName = normalizeName(node.name);
+    if (!nodeName || !normalized) {
+      return false;
+    }
+
+    return nodeName === normalized || (normalized.length >= 2 && nodeName.includes(normalized)) || (nodeName.length >= 2 && normalized.includes(nodeName));
+  });
+}
+
+function truncateName(value: string) {
+  return value.length > 5 ? `${value.slice(0, 5)}…` : value;
+}
+
 function ReferenceEmptyState({ message }: { message: string }) {
   return (
     <div className="rounded-lg border border-dashed border-[#cbd4cf] bg-[#f7f9f7] p-6 text-sm leading-6 text-[var(--muted)]">
@@ -1503,14 +1696,14 @@ function CommandMenuButton({
   menu,
   onToggle,
   openMenu,
-  primary = false,
+  tone = "default",
 }: {
   children: ReactNode;
   label: string;
   menu: Exclude<CommandMenu, null>;
   onToggle: (menu: CommandMenu) => void;
   openMenu: CommandMenu;
-  primary?: boolean;
+  tone?: "default" | "cost";
 }) {
   const open = openMenu === menu;
 
@@ -1519,13 +1712,14 @@ function CommandMenuButton({
       <button
         className={clsx(
           "inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition",
-          primary
-            ? "bg-[var(--accent)] text-white hover:bg-[var(--accent-strong)]"
+          tone === "cost"
+            ? "border border-[#f0c56b] bg-[#fff6df] text-[#7a4b12] hover:bg-[#ffe9a8]"
             : "border border-[var(--line)] bg-white text-[#25302b] hover:border-[#9aa6a0]",
         )}
         onClick={() => onToggle(open ? null : menu)}
         type="button"
       >
+        {tone === "cost" ? <AlertTriangle aria-hidden="true" className="h-4 w-4" /> : null}
         {label}
         <ChevronDown
           aria-hidden="true"
@@ -1544,14 +1738,18 @@ function CommandMenuButton({
 function MenuItem({
   active = false,
   children,
+  cost = false,
   danger = false,
+  description,
   disabled = false,
   icon,
   onClick,
 }: {
   active?: boolean;
   children: ReactNode;
+  cost?: boolean;
   danger?: boolean;
+  description?: string;
   disabled?: boolean;
   icon?: ReactNode;
   onClick: () => void;
@@ -1559,32 +1757,40 @@ function MenuItem({
   return (
     <button
       className={clsx(
-        "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45",
+        "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45",
         active && "bg-[#eef7f4] text-[var(--accent-strong)]",
-        danger
-          ? "text-[var(--danger)] hover:bg-[#fff5f5]"
-          : "text-[#34413b] hover:bg-[#f4f7f5]",
+        cost
+          ? "border border-[#f0c56b]/60 bg-[#fff6df] text-[#7a4b12] hover:bg-[#ffe9a8]"
+          : danger
+            ? "text-[var(--danger)] hover:bg-[#fff5f5]"
+            : "text-[#34413b] hover:bg-[#f4f7f5]",
       )}
       disabled={disabled}
       onClick={onClick}
       type="button"
     >
-      {icon}
-      <span className="min-w-0 truncate">{children}</span>
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      <span className="min-w-0">
+        <span className="flex items-center gap-2">
+          <span className="truncate">{children}</span>
+          {cost ? (
+            <span className="shrink-0 rounded-full bg-white/75 px-1.5 py-0.5 text-[10px] font-bold">
+              API 비용
+            </span>
+          ) : null}
+        </span>
+        {description ? (
+          <span className="mt-1 block text-xs font-medium leading-5 opacity-80">
+            {description}
+          </span>
+        ) : null}
+      </span>
     </button>
   );
 }
 
 function MenuDivider() {
   return <div className="my-2 h-px bg-[var(--line)]" />;
-}
-
-function MenuGroupLabel({ children }: { children: ReactNode }) {
-  return (
-    <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">
-      {children}
-    </p>
-  );
 }
 
 function ChapterMemoPanel({
@@ -1669,6 +1875,13 @@ function makeDraft(
     manuscriptId: manuscript?.id ?? null,
     memo: manuscript?.memo ?? "",
     title: manuscript?.title ?? `${nextChapterNumber}장 초안`,
+  };
+}
+
+function makeEditorSeed(draft: Draft): EditorSeed {
+  return {
+    content: getInitialEditorContent(draft),
+    key: draft.manuscriptId ?? "new",
   };
 }
 
@@ -1776,33 +1989,22 @@ function isCompanionView(value: string | null): value is CompanionView {
     value === "insight" ||
     value === "settings" ||
     value === "memo" ||
+    value === "image" ||
+    value === "relationships" ||
     value === "assistant" ||
     value === "voice" ||
     value === "reader"
   );
 }
 
+function isVisibleCompanionView(value: CompanionView) {
+  return !FOCUS_MVP || focusMvpCompanionViews.has(value);
+}
+
 function confirmAnalysisCost(label: string) {
   return window.confirm(
     `${label}을 실행할까요?\n\n현재 OpenAI 분석 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 실수로 여러 번 누르지 않도록 확인 후 진행하세요.`,
   );
-}
-
-function readClientX(event: Event) {
-  if ("touches" in event) {
-    const touchEvent = event as TouchEvent;
-    return (
-      touchEvent.touches[0]?.clientX ??
-      touchEvent.changedTouches[0]?.clientX ??
-      null
-    );
-  }
-
-  if ("clientX" in event && typeof event.clientX === "number") {
-    return event.clientX;
-  }
-
-  return null;
 }
 
 function clamp(value: number, min: number, max: number) {

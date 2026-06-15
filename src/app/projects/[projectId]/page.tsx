@@ -24,6 +24,11 @@ export default async function ProjectOverviewPage({
     (sum, manuscript) => sum + countCharacters(manuscript.body),
     0,
   );
+  const projectGenre = meaningfulProjectText(project.genre, "장르 미지정");
+  const projectDescription = meaningfulProjectText(
+    project.description,
+    "아직 프로젝트 설명이 없습니다.",
+  );
 
   return (
     <ProjectWorkspaceFrame
@@ -35,7 +40,7 @@ export default async function ProjectOverviewPage({
       }
       companionTitle="프로젝트 도구"
       eyebrow="프로젝트 개요"
-      meta={project.genre || "장르 미지정"}
+      meta={projectGenre}
       pageKey="overview"
       projectId={project.id}
       title={project.title}
@@ -46,7 +51,7 @@ export default async function ProjectOverviewPage({
             <div>
               <h2 className="text-xl font-bold">작업 요약</h2>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--muted)]">
-                {project.description || "아직 프로젝트 설명이 없습니다."}
+                {projectDescription}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -62,9 +67,10 @@ export default async function ProjectOverviewPage({
                 <SubmitButton
                   confirmMessage="스토리 분석을 실행할까요?\n\nOpenAI 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."
                   pendingText="분석 중"
+                  variant="cost"
                 >
                   <WandSparkles aria-hidden="true" className="h-4 w-4" />
-                  스토리 분석하기
+                  API 분석 실행
                 </SubmitButton>
               </form>
             </div>
@@ -160,6 +166,16 @@ function MetricCard({ label, value }: { label: string; value: string }) {
       <p className="mt-3 text-2xl font-bold text-[#1d2320]">{value}</p>
     </div>
   );
+}
+
+function meaningfulProjectText(value: string | null, fallback: string) {
+  const text = value?.trim() ?? "";
+
+  if (!text || text.length < 2 || /^ㅇ+$/.test(text)) {
+    return fallback;
+  }
+
+  return text;
 }
 
 function OverviewCompanion({

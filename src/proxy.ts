@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session-token";
 
-const PUBLIC_PREFIXES = ["/_next", "/favicon.ico", "/login"];
+const PUBLIC_PREFIXES = ["/_next", "/favicon.ico", "/login", "/signup"];
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-    if (pathname === "/login") {
+    if (pathname === "/login" || pathname === "/signup") {
       const session = await verifySessionToken(
         request.cookies.get(SESSION_COOKIE_NAME)?.value,
       );

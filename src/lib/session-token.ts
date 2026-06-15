@@ -1,5 +1,5 @@
 export const SESSION_COOKIE_NAME = "editory_session";
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24;
 
 export type SessionPayload = {
   email: string;
@@ -36,13 +36,13 @@ export async function verifySessionToken(token: string | undefined | null) {
     return null;
   }
 
-  const valid = await verify(payloadPart, signaturePart);
-
-  if (!valid) {
-    return null;
-  }
-
   try {
+    const valid = await verify(payloadPart, signaturePart);
+
+    if (!valid) {
+      return null;
+    }
+
     const payload = JSON.parse(
       new TextDecoder().decode(base64UrlDecode(payloadPart)),
     ) as SessionPayload;

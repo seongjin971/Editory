@@ -1,11 +1,16 @@
 import "server-only";
 
 import { StoryAnalysisSchema, type StoryAnalysis } from "@/lib/analysis/schema";
+import { requireUser } from "@/lib/auth";
 import { parseStringList } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { getOwnedProject, requireOwnedProject } from "@/lib/project-access";
+import { parseRelationshipMapJson } from "@/lib/validation";
 
 export async function getDashboardProjects() {
+  const user = await requireUser();
   const projects = await prisma.project.findMany({
+    where: { ownerId: user.sub },
     orderBy: { updatedAt: "desc" },
     include: {
       _count: {
@@ -47,17 +52,33 @@ export async function getDashboardProjects() {
 }
 
 export async function getProject(projectId: string) {
-  return prisma.project.findUnique({
-    where: { id: projectId },
-  });
+  return getOwnedProject(projectId);
 }
 
 export async function getProjectOverview(projectId: string) {
-  return prisma.project.findUnique({
-    where: { id: projectId },
-    include: {
+  const user = await requireUser();
+
+  return prisma.project.findFirst({
+    where: {
+      id: projectId,
+      ownerId: user.sub,
+    },
+    select: {
+      description: true,
+      genre: true,
+      id: true,
+      targetAudience: true,
+      title: true,
       manuscripts: {
         orderBy: { chapterNumber: "asc" },
+        select: {
+          body: true,
+          chapterNumber: true,
+          id: true,
+          memo: true,
+          title: true,
+          updatedAt: true,
+        },
       },
       analysisRuns: {
         orderBy: { createdAt: "desc" },
@@ -79,13 +100,45 @@ export async function getProjectOverview(projectId: string) {
 }
 
 export async function getManuscripts(projectId: string) {
+  await requireOwnedProject(projectId);
+
   return prisma.manuscript.findMany({
     where: { projectId },
     orderBy: { chapterNumber: "asc" },
   });
 }
 
+export async function getManuscriptSummaries(projectId: string) {
+  await requireOwnedProject(projectId);
+
+  return prisma.manuscript.findMany({
+    where: { projectId },
+    orderBy: { chapterNumber: "asc" },
+    select: {
+      body: true,
+      chapterNumber: true,
+      id: true,
+      memo: true,
+      title: true,
+      updatedAt: true,
+    },
+  });
+}
+
+export async function getNextChapterNumber(projectId: string) {
+  await requireOwnedProject(projectId);
+  const latest = await prisma.manuscript.findFirst({
+    where: { projectId },
+    orderBy: { chapterNumber: "desc" },
+    select: { chapterNumber: true },
+  });
+
+  return (latest?.chapterNumber ?? 0) + 1;
+}
+
 export async function getManuscript(projectId: string, manuscriptId: string) {
+  await requireOwnedProject(projectId);
+
   return prisma.manuscript.findFirst({
     where: {
       id: manuscriptId,
@@ -95,13 +148,30 @@ export async function getManuscript(projectId: string, manuscriptId: string) {
 }
 
 export async function getCharacterConcepts(projectId: string) {
+  await requireOwnedProject(projectId);
+
   return prisma.characterConcept.findMany({
     where: { projectId },
     orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
   });
 }
 
+export async function getRelationshipMap(projectId: string) {
+  const user = await requireUser();
+  const project = await prisma.project.findFirst({
+    where: {
+      id: projectId,
+      ownerId: user.sub,
+    },
+    select: { relationshipMapJson: true },
+  });
+
+  return parseRelationshipMapJson(project?.relationshipMapJson);
+}
+
 export async function getLatestAnalysis(projectId: string) {
+  await requireOwnedProject(projectId);
+
   const run = await prisma.analysisRun.findFirst({
     where: {
       projectId,

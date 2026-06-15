@@ -1,11 +1,13 @@
 import { WandSparkles } from "lucide-react";
+import type { ReactNode } from "react";
 import { analyzeProject } from "@/app/actions";
 import { Badge } from "@/components/badge";
 import { EmptyState } from "@/components/empty-state";
 import { ProjectWorkspaceFrame } from "@/components/project-workspace-frame";
 import { SubmitButton } from "@/components/submit-button";
-import { getLatestAnalysis } from "@/lib/data";
-import { formatDate, formatNumber } from "@/lib/format";
+import { getLatestAnalysis, getProjectOverview } from "@/lib/data";
+import { FOCUS_MVP } from "@/lib/feature-flags";
+import { countCharacters, formatDate, formatNumber } from "@/lib/format";
 import {
   diagnosisClass,
   issueTypeLabels,
@@ -20,7 +22,31 @@ export default async function AnalysisPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
-  const analysis = await getLatestAnalysis(projectId);
+  const [analysis, project] = await Promise.all([
+    getLatestAnalysis(projectId),
+    FOCUS_MVP ? Promise.resolve(null) : getProjectOverview(projectId),
+  ]);
+  const totalCharacterCount = FOCUS_MVP
+    ? 0
+    : project?.manuscripts.reduce(
+        (sum, manuscript) => sum + countCharacters(manuscript.body),
+        0,
+      ) ?? 0;
+  const eventWeights =
+    !FOCUS_MVP && analysis
+      ? analysis.eventWeights.map((weight) => ({
+          ...weight,
+          displayCharacterCount: displayWeightCharacterCount(weight, totalCharacterCount),
+        }))
+      : [];
+  const softenedRecommendations =
+    analysis?.recommendations.map((recommendation) =>
+      softenRecommendation(recommendation),
+    ) ?? [];
+  const priorityRecommendations = softenedRecommendations.slice(0, 3);
+  const characterArcTracks = !FOCUS_MVP && analysis
+    ? buildCharacterArcTracks(analysis.characters, analysis.storyBeats)
+    : [];
 
   return (
     <ProjectWorkspaceFrame
@@ -28,7 +54,7 @@ export default async function AnalysisPage({
         <ReportCompanion
           characterCount={analysis?.characters.length ?? 0}
           issueCount={analysis?.issues.length ?? 0}
-          recommendationCount={analysis?.recommendations.length ?? 0}
+          recommendationCount={softenedRecommendations.length}
           storyBeatCount={analysis?.storyBeats.length ?? 0}
           timelineCount={analysis?.timelineEvents.length ?? 0}
         />
@@ -51,11 +77,12 @@ export default async function AnalysisPage({
           <form action={analyzeProject}>
             <input name="projectId" type="hidden" value={projectId} />
             <SubmitButton
-              confirmMessage="스토리 분석을 실행할까요?\n\nOpenAI 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."
+              confirmMessage={"스토리 분석을 실행할까요?\n\nOpenAI 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."}
               pendingText="분석 중"
+              variant="cost"
             >
               <WandSparkles aria-hidden="true" className="h-4 w-4" />
-              스토리 분석하기
+              API 분석 다시 실행
             </SubmitButton>
           </form>
         </div>
@@ -66,9 +93,31 @@ export default async function AnalysisPage({
           </EmptyState>
         ) : (
           <>
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
+            {priorityRecommendations.length > 0 ? (
+              <ReportSection
+                eyebrow="먼저 보면 좋은 부분"
+                tone="soft"
+                title="우선 다듬기 3가지"
+              >
+                <ol className="mt-4 grid gap-3 md:grid-cols-3">
+                  {priorityRecommendations.map((recommendation, index) => (
+                    <li
+                      className="rounded-md border border-[var(--line)] bg-white p-4 text-sm leading-6 text-[#34413b]"
+                      key={recommendation}
+                    >
+                      <span className="mb-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
+                        {index + 1}
+                      </span>
+                      <p>{recommendation}</p>
+                    </li>
+                  ))}
+                </ol>
+              </ReportSection>
+            ) : null}
+
+            <ReportSection title="전체 요약">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-bold">전체 요약</h2>
+                <span className="text-sm font-bold text-[var(--muted)]">분석 출처</span>
                 <div className="flex flex-wrap gap-2">
                   <Badge className={providerClass(analysis.metadata?.provider)}>
                     {providerLabel(analysis.metadata?.provider)}
@@ -79,12 +128,15 @@ export default async function AnalysisPage({
                 </div>
               </div>
               <p className="mt-3 leading-7 text-[#34413b]">{analysis.summary}</p>
-            </section>
+            </ReportSection>
 
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-              <h2 className="text-lg font-bold">핵심 사건 목록</h2>
+            <ReportSection title="핵심 사건 목록">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-bold text-[var(--muted)]">읽는 순서 기준</span>
+                <Badge>{analysis.storyBeats.length}개 전체</Badge>
+              </div>
               <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {analysis.storyBeats.slice(0, 6).map((beat) => (
+                {analysis.storyBeats.map((beat) => (
                   <article
                     className="rounded-md border border-[var(--line)] p-4"
                     key={beat.id}
@@ -99,129 +151,134 @@ export default async function AnalysisPage({
                   </article>
                 ))}
               </div>
-            </section>
+            </ReportSection>
 
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-              <h2 className="text-lg font-bold">스토리라인</h2>
-              <ol className="mt-4 space-y-3">
-                {analysis.storyBeats.map((beat) => (
-                  <li className="rounded-md bg-[#f7f9f7] p-4" key={beat.id}>
-                    <p className="text-sm font-bold text-[var(--accent)]">
-                      {beat.beatOrder}. {beat.sourceChapterTitle}
-                    </p>
-                    <h3 className="mt-1 font-semibold">{beat.title}</h3>
-                    <p className="mt-2 text-sm text-[var(--muted)]">{beat.outcome}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-              <h2 className="text-lg font-bold">타임라인</h2>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-[#eef2ef] text-xs text-[#59625d]">
-                    <tr>
-                      <th className="px-3 py-3">시간순</th>
-                      <th className="px-3 py-3">서술순</th>
-                      <th className="px-3 py-3">시점</th>
-                      <th className="px-3 py-3">사건</th>
-                      <th className="px-3 py-3">원인</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--line)]">
-                    {analysis.timelineEvents.map((event) => (
-                      <tr key={event.id}>
-                        <td className="px-3 py-3 font-semibold">
-                          {event.chronologicalOrder}
-                        </td>
-                        <td className="px-3 py-3">{event.narrativeOrder}</td>
-                        <td className="px-3 py-3">{event.estimatedTimeLabel}</td>
-                        <td className="px-3 py-3">{event.title}</td>
-                        <td className="px-3 py-3 text-[var(--muted)]">
-                          {event.cause}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-              <h2 className="text-lg font-bold">등장인물 분석</h2>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {analysis.characters.map((character) => (
-                  <article
-                    className="rounded-md border border-[var(--line)] p-4"
-                    key={character.id}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-bold">{character.name}</h3>
-                        <p className="mt-1 text-sm text-[var(--muted)]">
-                          {roleLabels[character.role] ?? character.role}
-                        </p>
-                      </div>
-                      <Badge>{character.importanceScore}</Badge>
-                    </div>
-                    <p className="mt-3 text-sm leading-6 text-[#34413b]">
-                      {character.arcSummary}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-              <h2 className="text-lg font-bold">사건별 글 비중</h2>
-              <div className="mt-4 space-y-3">
-                {analysis.eventWeights.map((weight) => (
-                  <div key={weight.id}>
-                    <div className="mb-2 flex items-center justify-between gap-3 text-sm">
-                      <span className="font-semibold">{weight.category}</span>
-                      <span className="text-[var(--muted)]">
-                        {formatNumber(weight.characterCount)}자 · {weight.percentage}%
-                      </span>
-                    </div>
-                    <div className="h-3 overflow-hidden rounded-full bg-[#e6ebe8]">
-                      <div
-                        className="h-full rounded-full bg-[var(--accent)]"
-                        style={{ width: `${Math.min(100, weight.percentage)}%` }}
-                      />
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Badge className={diagnosisClass(weight.diagnosis)}>
-                        {weight.diagnosis}
-                      </Badge>
-                      <p className="text-sm text-[var(--muted)]">
-                        {weight.recommendation}
-                      </p>
-                    </div>
+            {!FOCUS_MVP ? (
+              <>
+                <ReportSection title="타임라인">
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full min-w-[760px] text-left text-sm">
+                      <thead className="bg-[#eef2ef] text-xs text-[#59625d]">
+                        <tr>
+                          <th className="px-3 py-3">시간순</th>
+                          <th className="px-3 py-3">서술순</th>
+                          <th className="px-3 py-3">시점</th>
+                          <th className="px-3 py-3">사건</th>
+                          <th className="px-3 py-3">원인</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--line)]">
+                        {analysis.timelineEvents.map((event) => (
+                          <tr key={event.id}>
+                            <td className="px-3 py-3 font-semibold">
+                              {event.chronologicalOrder}
+                            </td>
+                            <td className="px-3 py-3">{event.narrativeOrder}</td>
+                            <td className="px-3 py-3">{event.estimatedTimeLabel}</td>
+                            <td className="px-3 py-3">{event.title}</td>
+                            <td className="px-3 py-3 text-[var(--muted)]">
+                              {event.cause}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                ))}
-              </div>
-            </section>
+                </ReportSection>
 
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-              <h2 className="text-lg font-bold">캐릭터 아크</h2>
-              <div className="mt-4 space-y-3">
-                {analysis.characters.map((character) => (
-                  <article
-                    className="rounded-md bg-[#f7f9f7] p-4"
-                    key={character.id}
-                  >
-                    <h3 className="font-semibold">{character.name}</h3>
-                    <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                      {character.arcSummary}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </section>
+                <ReportSection title="등장인물 분석">
+                  <div className="mt-4 grid gap-4 md:grid-cols-2">
+                    {analysis.characters.map((character) => (
+                      <article
+                        className="rounded-md border border-[var(--line)] p-4"
+                        key={character.id}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <h3 className="font-bold">{character.name}</h3>
+                            <p className="mt-1 text-sm text-[var(--muted)]">
+                              {roleLabels[character.role] ?? character.role}
+                            </p>
+                          </div>
+                          <Badge>{character.importanceScore}</Badge>
+                        </div>
+                        <p className="mt-3 text-sm leading-6 text-[#34413b]">
+                          욕망: {character.desire || "분석 결과 없음"}
+                        </p>
+                        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                          약점: {character.weakness || "분석 결과 없음"}
+                        </p>
+                        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                          갈등: {character.conflict || "분석 결과 없음"}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                </ReportSection>
 
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-              <h2 className="text-lg font-bold">설정 충돌</h2>
+                <ReportSection title="사건별 글 비중">
+                  <div className="mt-4 space-y-3">
+                    {eventWeights.map((weight) => (
+                      <div key={weight.id}>
+                        <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                          <span className="font-semibold">{weight.category}</span>
+                          <span className="text-[var(--muted)]">
+                            약 {formatNumber(weight.displayCharacterCount)}자 · 추정{" "}
+                            {weight.percentage}%
+                          </span>
+                        </div>
+                        <div className="h-3 overflow-hidden rounded-full bg-[#e6ebe8]">
+                          <div
+                            className="h-full rounded-full bg-[var(--accent)]"
+                            style={{ width: `${Math.min(100, weight.percentage)}%` }}
+                          />
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Badge className={diagnosisClass(weight.diagnosis)}>
+                            {weight.diagnosis}
+                          </Badge>
+                          <p className="text-sm text-[var(--muted)]">
+                            {weight.recommendation}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ReportSection>
+
+                <ReportSection title="캐릭터 아크">
+                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                    비트별 등장 여부와 갈등/회복 단어를 바탕으로 상승, 하강, 흔들림을
+                    추정한 시각화입니다.
+                  </p>
+                  <div className="mt-4 space-y-4">
+                    {characterArcTracks.map((track) => (
+                      <article className="rounded-md bg-[#f7f9f7] p-4" key={track.id}>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-semibold">{track.name}</h3>
+                              <Badge className={arcTrendClass(track.trend)}>
+                                {track.trend}
+                              </Badge>
+                            </div>
+                            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                              {track.arcSummary}
+                            </p>
+                          </div>
+                          <span className="text-xs font-bold text-[var(--accent)]">
+                            등장 비트 {track.appearanceCount}개
+                          </span>
+                        </div>
+                        <ArcGraph points={track.points} />
+                      </article>
+                    ))}
+                  </div>
+                </ReportSection>
+              </>
+            ) : null}
+
+            <ReportSection title="설정 충돌">
               {analysis.issues.length === 0 ? (
                 <p className="mt-3 text-sm text-[var(--muted)]">
                   현재 감지된 충돌 후보가 없습니다.
@@ -247,25 +304,60 @@ export default async function AnalysisPage({
                   ))}
                 </div>
               )}
-            </section>
+            </ReportSection>
 
-            <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-              <h2 className="text-lg font-bold">개선 제안</h2>
+            <ReportSection title="다듬어보면 좋은 제안">
               <ul className="mt-4 space-y-2 text-sm leading-6 text-[#34413b]">
-                {analysis.recommendations.map((recommendation) => (
+                {softenedRecommendations.map((recommendation, index) => (
                   <li
                     className="rounded-md bg-[#f7f9f7] px-4 py-3"
-                    key={recommendation}
+                    key={`${index}-${recommendation}`}
                   >
                     {recommendation}
                   </li>
                 ))}
               </ul>
-            </section>
+            </ReportSection>
           </>
         )}
       </div>
     </ProjectWorkspaceFrame>
+  );
+}
+
+function ReportSection({
+  children,
+  eyebrow,
+  title,
+  tone = "default",
+}: {
+  children: ReactNode;
+  eyebrow?: string;
+  title: string;
+  tone?: "default" | "soft";
+}) {
+  const className =
+    tone === "soft"
+      ? "rounded-lg border border-[#d9e7e4] bg-[#f7fbf9]"
+      : "rounded-lg border border-[var(--line)] bg-white";
+
+  return (
+    <details className={className} open>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-6 [&::-webkit-details-marker]:hidden">
+        <div>
+          {eyebrow ? (
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[var(--accent)]">
+              {eyebrow}
+            </p>
+          ) : null}
+          <h2 className="text-lg font-bold">{title}</h2>
+        </div>
+        <span className="shrink-0 rounded-full bg-[var(--panel-soft)] px-2.5 py-1 text-xs font-bold text-[var(--muted)]">
+          접기/펼치기
+        </span>
+      </summary>
+      <div className="px-6 pb-6">{children}</div>
+    </details>
   );
 }
 
@@ -293,6 +385,236 @@ function providerClass(provider: string | undefined) {
   return "bg-[#e9eef2] text-[#40515f]";
 }
 
+function displayWeightCharacterCount(
+  weight: { characterCount: number; percentage: number },
+  totalCharacterCount: number,
+) {
+  if (totalCharacterCount > 0 && weight.characterCount < 100) {
+    return Math.round((totalCharacterCount * clampPercent(weight.percentage)) / 100);
+  }
+
+  return Math.max(0, Math.round(weight.characterCount));
+}
+
+function clampPercent(value: number) {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+
+  return Math.min(100, Math.max(0, value));
+}
+
+type ArcPoint = {
+  active: boolean;
+  beatOrder: number;
+  score: number;
+  title: string;
+  x: number;
+  y: number;
+};
+
+type ArcTrend = "상승" | "하강" | "흔들림";
+
+function buildCharacterArcTracks(
+  characters: Array<{
+    arcSummary: string;
+    id: string;
+    importanceScore: number;
+    name: string;
+  }>,
+  storyBeats: Array<{
+    beatOrder: number;
+    conflict: string;
+    involvedCharacters: string[];
+    outcome: string;
+    summary: string;
+    title: string;
+  }>,
+) {
+  return characters.slice(0, 6).map((character) => {
+    let currentScore = 50;
+    const points = storyBeats.map((beat, index) => {
+      const active = beat.involvedCharacters.some((name) =>
+        isSameCharacterName(name, character.name),
+      );
+
+      if (active) {
+        currentScore = scoreArcBeat(beat);
+      }
+
+      const x =
+        storyBeats.length <= 1 ? 50 : 8 + (index / (storyBeats.length - 1)) * 84;
+      const score = clampScore(currentScore);
+
+      return {
+        active,
+        beatOrder: beat.beatOrder,
+        score,
+        title: beat.title,
+        x,
+        y: 100 - score,
+      };
+    });
+    const activePoints = points.filter((point) => point.active);
+    const firstScore = activePoints[0]?.score ?? points[0]?.score ?? 50;
+    const lastScore =
+      activePoints[activePoints.length - 1]?.score ?? points[points.length - 1]?.score ?? 50;
+    const delta = lastScore - firstScore;
+
+    return {
+      arcSummary: character.arcSummary,
+      appearanceCount: activePoints.length,
+      id: character.id,
+      name: character.name,
+      points,
+      trend: delta > 10 ? "상승" as const : delta < -10 ? "하강" as const : "흔들림" as const,
+    };
+  });
+}
+
+function scoreArcBeat(beat: {
+  conflict: string;
+  outcome: string;
+  summary: string;
+}) {
+  const text = `${beat.summary} ${beat.conflict} ${beat.outcome}`;
+  const positiveWords = [
+    "회복",
+    "결심",
+    "성장",
+    "성공",
+    "해결",
+    "발견",
+    "신뢰",
+    "희망",
+    "구원",
+    "연대",
+    "선택",
+    "이해",
+  ];
+  const negativeWords = [
+    "죽음",
+    "상실",
+    "충돌",
+    "갈등",
+    "실패",
+    "의심",
+    "위협",
+    "배신",
+    "폭력",
+    "공포",
+    "고립",
+    "붕괴",
+    "상처",
+    "악몽",
+  ];
+  const positiveScore = countKeywordHits(text, positiveWords) * 10;
+  const negativeScore = countKeywordHits(text, negativeWords) * 9;
+
+  return clampScore(50 + positiveScore - negativeScore);
+}
+
+function countKeywordHits(text: string, keywords: string[]) {
+  return keywords.reduce((count, keyword) => count + (text.includes(keyword) ? 1 : 0), 0);
+}
+
+function clampScore(value: number) {
+  if (!Number.isFinite(value)) {
+    return 50;
+  }
+
+  return Math.min(92, Math.max(8, value));
+}
+
+function isSameCharacterName(sourceName: string, targetName: string) {
+  const source = sourceName.trim().toLowerCase();
+  const target = targetName.trim().toLowerCase();
+
+  if (!source || !target) {
+    return false;
+  }
+
+  return source === target || (target.length >= 2 && source.includes(target)) || (source.length >= 2 && target.includes(source));
+}
+
+function arcTrendClass(trend: ArcTrend) {
+  if (trend === "상승") {
+    return "bg-[#e4f1ec] text-[#256044]";
+  }
+
+  if (trend === "하강") {
+    return "bg-[#fdeaea] text-[#8c3030]";
+  }
+
+  return "bg-[#e9eef2] text-[#40515f]";
+}
+
+function ArcGraph({ points }: { points: ArcPoint[] }) {
+  const polyline = points.map((point) => `${point.x},${point.y}`).join(" ");
+
+  return (
+    <div className="mt-4">
+      <div className="grid grid-cols-[44px_minmax(0,1fr)] gap-3">
+        <div className="flex h-28 flex-col justify-between text-[11px] font-semibold text-[var(--muted)]">
+          <span>상승</span>
+          <span>흔들림</span>
+          <span>하강</span>
+        </div>
+        <div className="relative h-28 rounded-md border border-[var(--line)] bg-white p-2">
+          <svg
+            aria-hidden="true"
+            className="h-full w-full overflow-visible"
+            preserveAspectRatio="none"
+            viewBox="0 0 100 100"
+          >
+            <line stroke="#e6ebe8" strokeWidth="1" x1="0" x2="100" y1="20" y2="20" />
+            <line stroke="#e6ebe8" strokeWidth="1" x1="0" x2="100" y1="50" y2="50" />
+            <line stroke="#e6ebe8" strokeWidth="1" x1="0" x2="100" y1="80" y2="80" />
+            <polyline
+              fill="none"
+              points={polyline}
+              stroke="var(--accent)"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="3"
+              vectorEffect="non-scaling-stroke"
+            />
+            {points.map((point) => (
+              <circle
+                cx={point.x}
+                cy={point.y}
+                fill={point.active ? "var(--accent)" : "#cbd4cf"}
+                key={`${point.beatOrder}-${point.title}`}
+                r={point.active ? 3.8 : 2.4}
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+        </div>
+      </div>
+      <div className="mt-2 flex justify-between gap-2 text-[11px] font-semibold text-[var(--muted)]">
+        <span>{points[0] ? `${points[0].beatOrder}번 비트` : "시작"}</span>
+        <span>{points.at(-1) ? `${points.at(-1)?.beatOrder}번 비트` : "끝"}</span>
+      </div>
+    </div>
+  );
+}
+
+function softenRecommendation(recommendation: string) {
+  const softened = recommendation
+    .trim()
+    .replaceAll("하세요.", "해보면 좋겠습니다.")
+    .replaceAll("하세요", "해보면 좋겠습니다")
+    .replaceAll("하십시오.", "해보면 좋겠습니다.")
+    .replaceAll("필요합니다.", "도움이 될 수 있습니다.");
+
+  if (softened.startsWith("현재 원고의 장점을 살리면서")) {
+    return softened;
+  }
+
+  return `현재 원고의 장점을 살리면서, ${softened}`;
+}
+
 function ReportCompanion({
   characterCount,
   issueCount,
@@ -306,12 +628,16 @@ function ReportCompanion({
   storyBeatCount: number;
   timelineCount: number;
 }) {
-  const items = [
+  const items: Array<[string, number]> = [
     ["핵심 사건", storyBeatCount],
-    ["타임라인", timelineCount],
-    ["등장인물", characterCount],
+    ...(!FOCUS_MVP
+      ? [
+          ["타임라인", timelineCount],
+          ["등장인물", characterCount],
+        ] as Array<[string, number]>
+      : []),
     ["설정 충돌", issueCount],
-    ["개선 제안", recommendationCount],
+    ["다듬기 제안", recommendationCount],
   ];
 
   return (

@@ -2,12 +2,14 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
   createSessionToken,
   verifySessionToken,
 } from "@/lib/session-token";
+import { prisma } from "@/lib/prisma";
 
 export async function getCurrentSession() {
   const cookieStore = await cookies();
@@ -16,15 +18,34 @@ export async function getCurrentSession() {
   return verifySessionToken(token);
 }
 
-export async function requireUser() {
+export const requireUser = cache(async function requireUser() {
   const session = await getCurrentSession();
 
   if (!session) {
     redirect("/login");
   }
 
-  return session;
-}
+  const user = await prisma.user.findUnique({
+    where: { id: session.sub },
+    select: {
+      email: true,
+      id: true,
+      role: true,
+    },
+  });
+
+  if (!user) {
+    await clearSessionCookie();
+    redirect("/login");
+  }
+
+  return {
+    ...session,
+    email: user.email,
+    role: user.role,
+    sub: user.id,
+  };
+});
 
 export async function setSessionCookie(user: {
   email: string;

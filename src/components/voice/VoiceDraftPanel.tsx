@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, MicOff, Sparkles, X } from "lucide-react";
+import { Mic, MicOff, RefreshCw, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useVoiceMic } from "@/components/voice/voice-mic-context";
@@ -15,7 +15,14 @@ type VoiceDraftPanelProps = {
 };
 
 export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelProps) {
-  const { setVoiceListening, stopPreview } = useVoiceMic();
+  const {
+    devices,
+    devicesLoading,
+    requestPermissionAndRefresh,
+    setVoiceListening,
+    settings,
+    stopPreview,
+  } = useVoiceMic();
   const {
     error,
     getInputLevel,
@@ -29,11 +36,22 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
   } = useSpeechRecognition();
   const [cleanedText, setCleanedText] = useState("");
   const [panelError, setPanelError] = useState<string | null>(null);
+  const [panelNotice, setPanelNotice] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const rawText = useMemo(
     () => [transcript, interimTranscript].filter(Boolean).join(" ").trim(),
     [interimTranscript, transcript],
   );
+  const selectedMicrophoneLabel = useMemo(() => {
+    if (!settings.deviceId) {
+      return "시스템 기본 마이크";
+    }
+
+    return (
+      devices.find((device) => device.deviceId === settings.deviceId)?.label ??
+      "선택한 마이크"
+    );
+  }, [devices, settings.deviceId]);
   const visibleError = panelError ?? error;
 
   useEffect(() => {
@@ -42,13 +60,36 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
 
   async function handleStart() {
     setPanelError(null);
+    setPanelNotice(null);
     setCleanedText("");
     setStarting(true);
 
     try {
       await stopPreview();
       await delay(250);
-      await start({ lang: "ko-KR" });
+      await start({ lang: "ko-KR", microphoneSettings: settings });
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function handleRetryMicrophone() {
+    setPanelError(null);
+    setPanelNotice(null);
+    setStarting(true);
+
+    try {
+      await stopPreview();
+      const ready = await requestPermissionAndRefresh();
+
+      if (!ready) {
+        setPanelError(
+          "마이크를 사용할 수 없습니다. 주소창의 마이크 권한을 허용으로 바꾼 뒤 다시 확인해 주세요.",
+        );
+        return;
+      }
+
+      setPanelNotice("마이크 권한을 확인했습니다. 이제 음성 입력을 다시 눌러 주세요.");
     } finally {
       setStarting(false);
     }
@@ -64,6 +105,7 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
 
     setCleanedText(cleanVoiceDraftText(source));
     setPanelError(null);
+    setPanelNotice(null);
   }
 
   function handleInsert() {
@@ -78,6 +120,7 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
     reset();
     setCleanedText("");
     setPanelError(null);
+    setPanelNotice(null);
   }
 
   function handleCancel() {
@@ -86,6 +129,7 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
     reset();
     setCleanedText("");
     setPanelError(null);
+    setPanelNotice(null);
   }
 
   return (
@@ -137,13 +181,40 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
         ) : null}
 
         {visibleError ? (
-          <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {visibleError}
+          <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <p>{visibleError}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-red-200 bg-white px-2 text-xs font-bold text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={devicesLoading || starting}
+                onClick={() => void handleRetryMicrophone()}
+                type="button"
+              >
+                <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
+                마이크 다시 확인
+              </button>
+              <Link
+                className="inline-flex h-8 items-center rounded-md border border-red-200 bg-white px-2 text-xs font-bold text-red-700"
+                href="/settings"
+              >
+                전역 설정 열기
+              </Link>
+            </div>
+            <p className="text-xs leading-5 text-red-700/80">
+              현재 선택: {selectedMicrophoneLabel}. 권한이 거부된 경우 주소창의 마이크
+              아이콘 또는 사이트 설정에서 허용으로 바꿔야 합니다.
+            </p>
+          </div>
+        ) : null}
+
+        {panelNotice ? (
+          <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+            {panelNotice}
           </p>
         ) : null}
 
         <p className="text-xs leading-5 text-[var(--muted)]">
-          마이크 장치·테스트는{" "}
+          현재 마이크: <span className="font-semibold">{selectedMicrophoneLabel}</span>. 장치·테스트는{" "}
           <Link className="font-semibold text-[var(--accent)] underline-offset-2 hover:underline" href="/settings">
             전역 설정
           </Link>

@@ -10,6 +10,8 @@ const testerPassword = process.env.TESTER_PASSWORD ?? "102800";
 async function main() {
   const passwordHash = await bcrypt.hash(testerPassword, 12);
 
+  await prisma.project.deleteMany();
+
   await prisma.user.deleteMany({
     where: {
       email: {
@@ -18,7 +20,7 @@ async function main() {
     },
   });
 
-  await prisma.user.upsert({
+  const tester = await prisma.user.upsert({
     where: { email: testerEmail },
     update: {
       passwordHash,
@@ -31,10 +33,9 @@ async function main() {
     },
   });
 
-  await prisma.project.deleteMany();
-
   const project = await prisma.project.create({
     data: {
+      ownerId: tester.id,
       title: "안개 기록 보관소",
       description:
         "항구 도시의 오래된 기록 보관소에서 사라진 항해 일지를 찾는 인물들의 미스터리 원고.",

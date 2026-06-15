@@ -87,6 +87,34 @@ textarea {
   box-shadow: 0 0 0 3px rgb(35 95 99 / 10%);
 }
 
+.react-flow .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px;
+  background: var(--panel) !important;
+  box-shadow: var(--shadow-soft);
+}
+
+.react-flow .react-flow__controls-button {
+  border: 0 !important;
+  border-bottom: 1px solid var(--line) !important;
+  background: var(--panel) !important;
+  color: var(--muted) !important;
+}
+
+.react-flow .react-flow__controls-button:last-child {
+  border-bottom: 0 !important;
+}
+
+.react-flow .react-flow__controls-button:hover {
+  background: var(--panel-soft) !important;
+  color: var(--foreground) !important;
+}
+
+.react-flow .react-flow__controls-button svg {
+  fill: currentColor !important;
+}
+
 .story-editor-shell {
   background: var(--editor-shell);
   padding: 28px 18px;
@@ -194,6 +222,19 @@ textarea {
 
 [data-theme="dark"] .theme-toggle {
   box-shadow: 0 12px 30px rgb(0 0 0 / 34%);
+}
+
+@media (min-width: 1024px) {
+  .theme-toggle {
+    width: 42px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .theme-toggle-dark-label,
+  .theme-toggle-light-label {
+    display: none !important;
+  }
 }
 
 [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),

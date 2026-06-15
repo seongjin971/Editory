@@ -1,5 +1,5 @@
 import { ManuscriptForm } from "@/components/manuscript-form";
-import { getManuscripts } from "@/lib/data";
+import { getNextChapterNumber } from "@/lib/data";
 
 export default async function NewManuscriptPage({
   params,
@@ -7,12 +7,7 @@ export default async function NewManuscriptPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
-  const manuscripts = await getManuscripts(projectId);
-  const nextChapterNumber =
-    manuscripts.reduce(
-      (maxChapter, manuscript) => Math.max(maxChapter, manuscript.chapterNumber),
-      0,
-    ) + 1;
+  const nextChapterNumber = await getNextChapterNumber(projectId);
 
   return (
     <div className="rounded-lg border border-[var(--line)] bg-white p-6">

@@ -3,6 +3,8 @@ node_modules
 dist
 coverage
 *.log
+tsconfig.tsbuildinfo
+.claude/
 .env
 .env*.local
 prisma/dev.db

@@ -9,7 +9,7 @@ type SubmitButtonProps = {
   pendingText?: string;
   className?: string;
   confirmMessage?: string;
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "secondary" | "danger" | "cost";
 };
 
 const variantClass = {
@@ -19,6 +19,8 @@ const variantClass = {
     "border border-[var(--line)] bg-white text-[#25302b] hover:border-[#9aa6a0] disabled:text-[#8b948f]",
   danger:
     "border border-[#e2b9b9] bg-white text-[var(--danger)] hover:bg-[#fff5f5] disabled:text-[#b89191]",
+  cost:
+    "border border-[#f0c56b] bg-[#fff6df] text-[#7a4b12] hover:bg-[#ffe9a8] disabled:text-[#a98a48]",
 };
 
 export function SubmitButton({

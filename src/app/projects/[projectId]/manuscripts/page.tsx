@@ -4,7 +4,7 @@ import { deleteManuscript } from "@/app/actions";
 import { EmptyState } from "@/components/empty-state";
 import { ProjectWorkspaceFrame } from "@/components/project-workspace-frame";
 import { SubmitButton } from "@/components/submit-button";
-import { getManuscripts } from "@/lib/data";
+import { getManuscriptSummaries } from "@/lib/data";
 import { countCharacters, formatDate, formatNumber } from "@/lib/format";
 
 export default async function ManuscriptListPage({
@@ -13,7 +13,7 @@ export default async function ManuscriptListPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
-  const manuscripts = await getManuscripts(projectId);
+  const manuscripts = await getManuscriptSummaries(projectId);
   const totalCharacters = manuscripts.reduce(
     (sum, manuscript) => sum + countCharacters(manuscript.body),
     0,

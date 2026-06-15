@@ -5,6 +5,7 @@ import {
   ensureMicrophonePermission,
   isSpeechRecognitionNetworkError,
 } from "@/lib/voice/microphoneAccess";
+import type { MicrophoneSettings } from "@/lib/voice/microphoneSettings";
 import { decayLevelTarget, smoothLevel } from "@/lib/voice/audioLevel";
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
@@ -61,6 +62,7 @@ declare global {
 
 type StartSpeechRecognitionOptions = {
   lang?: string;
+  microphoneSettings?: MicrophoneSettings;
 };
 
 const RESTART_DELAY_MS = 50;
@@ -224,7 +226,7 @@ export function useSpeechRecognition() {
       return false;
     }
 
-    const permissionReady = await ensureMicrophonePermission();
+    const permissionReady = await ensureMicrophonePermission(options.microphoneSettings);
 
     if (!permissionReady.ok) {
       setError(permissionReady.message ?? "마이크 권한을 확인하지 못했습니다.");

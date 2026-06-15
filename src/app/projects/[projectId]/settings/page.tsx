@@ -48,6 +48,7 @@ export default async function ProjectSettingsPage({
                 className="field-textarea"
                 defaultValue={project.description}
                 name="description"
+                placeholder="작품의 핵심 정서, 중심 갈등, 쓰고 싶은 방향을 짧게 적어보세요."
               />
             </label>
             <div className="grid gap-4 md:grid-cols-2">
@@ -57,6 +58,7 @@ export default async function ProjectSettingsPage({
                   className="field-input"
                   defaultValue={project.genre}
                   name="genre"
+                  placeholder="예: 미스터리 판타지"
                   type="text"
                 />
               </label>
@@ -66,6 +68,7 @@ export default async function ProjectSettingsPage({
                   className="field-input"
                   defaultValue={project.targetAudience}
                   name="targetAudience"
+                  placeholder="예: 성인 독자, 장르소설 독자"
                   type="text"
                 />
               </label>
@@ -84,7 +87,11 @@ export default async function ProjectSettingsPage({
           </p>
           <form action={deleteProject} className="mt-4">
             <input name="projectId" type="hidden" value={project.id} />
-            <SubmitButton pendingText="삭제 중" variant="danger">
+            <SubmitButton
+              confirmMessage={`"${project.title}" 프로젝트를 삭제할까요?\n원고와 분석 결과도 함께 삭제되며 되돌릴 수 없습니다.`}
+              pendingText="삭제 중"
+              variant="danger"
+            >
               <Trash2 aria-hidden="true" className="h-4 w-4" />
               프로젝트 삭제
             </SubmitButton>

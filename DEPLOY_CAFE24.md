@@ -34,13 +34,28 @@ nano .env
 ```bash
 DATABASE_URL="file:./prod.db"
 SESSION_SECRET="32자 이상 랜덤 문자열"
+ADMIN_EMAIL="관리자 이메일"
 TESTER_EMAIL="test@test.com"
 TESTER_PASSWORD="테스터에게 줄 비밀번호"
+TESTER_SIGNUP_INVITE_CODE="테스터에게 공유할 초대 코드"
 NODE_ENV="production"
 PORT="3000"
 NEXT_PUBLIC_BASE_PATH=""
 NEXT_PUBLIC_SITE_URL="http://서버주소"
 SESSION_COOKIE_SECURE="false"
+```
+
+테스터는 `/signup`에서 이메일, 8자 이상의 비밀번호, `TESTER_SIGNUP_INVITE_CODE`를 입력해 직접 가입할 수 있습니다. 모집이 끝나면 초대 코드를 변경하고 앱을 재시작해 기존 코드를 만료시킵니다.
+
+`ADMIN_EMAIL`과 동일한 이메일로 로그인하면 전역 설정에서 `계정 관리`를 열 수 있습니다. 여기서 테스터 계정 생성, 비밀번호 재설정, 계정 삭제가 가능하며 삭제된 계정의 프로젝트와 원고도 함께 삭제됩니다.
+
+테스터별 계정을 분리하려면 단일 `TESTER_EMAIL` 대신 아래처럼 계정 목록을 넣습니다. JSON은 실제 `.env`에서 한 줄로 작성해도 됩니다.
+
+```bash
+TESTER_ACCOUNTS_JSON='[
+  {"email":"tester01@example.com","password":"각자-다른-비밀번호-01"},
+  {"email":"tester02@example.com","password":"각자-다른-비밀번호-02"}
+]'
 ```
 
 초기 설치/마이그레이션/테스터 생성/빌드:
@@ -75,7 +90,18 @@ pm2 restart editory
 
 PM2를 쓰지 않는다면 실행 중인 Node 프로세스를 중지한 뒤 `npm run start`를 다시 실행합니다.
 
-## 테스터 계정 재설정
+## 테스터 계정 생성/갱신
+
+`.env`의 `TESTER_ACCOUNTS_JSON`을 수정한 뒤:
+
+```bash
+npm run auth:ensure-testers
+pm2 restart editory
+```
+
+이 명령은 명단의 계정을 생성하거나 비밀번호를 갱신하며 기존 사용자나 프로젝트를 삭제하지 않습니다.
+
+## 단일 테스터 계정 재설정
 
 `.env`의 `TESTER_PASSWORD`를 새 값으로 바꾼 뒤:
 
@@ -93,8 +119,7 @@ npm run auth:reset-tester -- 새비밀번호
 ## 테스터에게 전달할 것
 
 - 접속 링크: `http://서버주소:포트` 또는 도메인
-- 이메일: `.env`의 `TESTER_EMAIL`
-- 비밀번호: `.env`의 `TESTER_PASSWORD`
+- 이메일/비밀번호: 각 테스터에게 배정한 개별 계정
 
 ## 기존 도메인 아래 경로로 붙일 때
 

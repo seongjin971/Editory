@@ -128,13 +128,9 @@ export function CharacterStudio({
 
           <div className="mt-4 space-y-2">
             {concepts.length === 0 ? (
-              <button
-                className="w-full rounded-md border border-dashed border-[#cbd4cf] px-3 py-8 text-sm font-semibold text-[var(--muted)]"
-                onClick={handleCreateConcept}
-                type="button"
-              >
-                첫 캐릭터 설정 만들기
-              </button>
+              <p className="rounded-md border border-dashed border-[#cbd4cf] px-3 py-8 text-center text-sm leading-6 text-[var(--muted)]">
+                아직 설계된 인물이 없습니다.
+              </p>
             ) : (
               concepts.map((concept) => (
                 <button

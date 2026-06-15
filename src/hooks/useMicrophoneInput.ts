@@ -74,7 +74,7 @@ export function useMicrophoneInput() {
   }, [refreshDevices]);
 
   const requestPermissionAndRefresh = useCallback(async () => {
-    const permission = await ensureMicrophonePermission();
+    const permission = await ensureMicrophonePermission(settings);
 
     if (!permission.ok) {
       await refreshDevices();
@@ -83,7 +83,7 @@ export function useMicrophoneInput() {
 
     await refreshDevices();
     return true;
-  }, [refreshDevices]);
+  }, [refreshDevices, settings]);
 
   return {
     devices,

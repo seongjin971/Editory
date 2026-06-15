@@ -8,30 +8,36 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
-  role         String   @default("tester")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         String    @default("tester")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  projects     Project[]
 }
 
 model Project {
-  id                String             @id @default(cuid())
-  title             String
-  description       String             @default("")
-  genre             String             @default("")
-  targetAudience    String             @default("")
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  manuscripts       Manuscript[]
-  analysisRuns      AnalysisRun[]
-  characterConcepts CharacterConcept[]
-  storyBeats        StoryBeat[]
-  timelineEvents    TimelineEvent[]
-  characters        CharacterProfile[]
-  eventWeights      EventWeight[]
-  issues            ConsistencyIssue[]
+  id                  String             @id @default(cuid())
+  ownerId             String?
+  owner               User?              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title               String
+  description         String             @default("")
+  genre               String             @default("")
+  targetAudience      String             @default("")
+  relationshipMapJson String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  manuscripts         Manuscript[]
+  analysisRuns        AnalysisRun[]
+  characterConcepts   CharacterConcept[]
+  storyBeats          StoryBeat[]
+  timelineEvents      TimelineEvent[]
+  characters          CharacterProfile[]
+  eventWeights        EventWeight[]
+  issues              ConsistencyIssue[]
+
+  @@index([ownerId, updatedAt])
 }
 
 model CharacterConcept {

@@ -5,30 +5,102 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-const testerEmail = process.env.TESTER_EMAIL ?? "test@test.com";
-const testerPassword = process.env.TESTER_PASSWORD;
+type TesterAccount = {
+  email: string;
+  password: string;
+};
 
 async function main() {
-  if (!testerPassword) {
-    throw new Error("TESTER_PASSWORD must be set before creating the tester account.");
+  const accounts = getTesterAccounts();
+  const users: Array<{ email: string; id: string }> = [];
+
+  for (const account of accounts) {
+    const passwordHash = await bcrypt.hash(account.password, 12);
+    const user = await prisma.user.upsert({
+      where: { email: account.email },
+      update: {
+        passwordHash,
+        role: "tester",
+      },
+      create: {
+        email: account.email,
+        passwordHash,
+        role: "tester",
+      },
+    });
+
+    users.push(user);
   }
 
-  const passwordHash = await bcrypt.hash(testerPassword, 12);
-
-  await prisma.user.upsert({
-    where: { email: testerEmail },
-    update: {
-      passwordHash,
-      role: "tester",
-    },
-    create: {
-      email: testerEmail,
-      passwordHash,
-      role: "tester",
-    },
+  await prisma.project.updateMany({
+    where: { ownerId: null },
+    data: { ownerId: users[0].id },
   });
 
-  console.log(`Tester account is ready: ${testerEmail}`);
+  console.log(`Tester accounts are ready (${users.length}):`);
+  users.forEach((user) => console.log(`- ${user.email}`));
+}
+
+function getTesterAccounts(): TesterAccount[] {
+  const accountsJson = process.env.TESTER_ACCOUNTS_JSON?.trim();
+
+  if (accountsJson) {
+    let parsed: unknown;
+
+    try {
+      parsed = JSON.parse(accountsJson);
+    } catch {
+      throw new Error("TESTER_ACCOUNTS_JSON must be valid JSON.");
+    }
+
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      throw new Error("TESTER_ACCOUNTS_JSON must contain at least one account.");
+    }
+
+    const accounts = parsed.map((account, index) => {
+      if (
+        !account ||
+        typeof account !== "object" ||
+        !("email" in account) ||
+        !("password" in account) ||
+        typeof account.email !== "string" ||
+        typeof account.password !== "string"
+      ) {
+        throw new Error(
+          `TESTER_ACCOUNTS_JSON account ${index + 1} needs email and password strings.`,
+        );
+      }
+
+      const email = account.email.trim().toLowerCase();
+      const password = account.password;
+
+      if (!email || !email.includes("@") || password.length < 8) {
+        throw new Error(
+          `TESTER_ACCOUNTS_JSON account ${index + 1} has an invalid email or a password shorter than 8 characters.`,
+        );
+      }
+
+      return { email, password };
+    });
+    const uniqueEmails = new Set(accounts.map((account) => account.email));
+
+    if (uniqueEmails.size !== accounts.length) {
+      throw new Error("TESTER_ACCOUNTS_JSON contains duplicate emails.");
+    }
+
+    return accounts;
+  }
+
+  const email = (process.env.TESTER_EMAIL ?? "test@test.com").toLowerCase();
+  const password = process.env.TESTER_PASSWORD;
+
+  if (!password) {
+    throw new Error(
+      "Set TESTER_ACCOUNTS_JSON or TESTER_PASSWORD before creating tester accounts.",
+    );
+  }
+
+  return [{ email, password }];
 }
 
 main()

@@ -6,7 +6,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import Underline from "@tiptap/extension-underline";
 import { EditorContent, type Editor, type JSONContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import type { CSSProperties } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import type { EditorSettings } from "@/lib/editor-settings";
 
 export type RichEditorSnapshot = {
@@ -30,9 +30,16 @@ export function RichManuscriptEditor({
   onSaveShortcut: () => void;
   settings: EditorSettings;
 }) {
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions: [
+  const onEscapeFocusModeRef = useRef(onEscapeFocusMode);
+  const onSaveShortcutRef = useRef(onSaveShortcut);
+
+  useEffect(() => {
+    onEscapeFocusModeRef.current = onEscapeFocusMode;
+    onSaveShortcutRef.current = onSaveShortcut;
+  }, [onEscapeFocusMode, onSaveShortcut]);
+
+  const extensions = useMemo(
+    () => [
       StarterKit.configure({
         underline: false,
       }),
@@ -46,26 +53,35 @@ export function RichManuscriptEditor({
       }),
       CharacterCount,
     ],
-    content: initialContent,
-    editorProps: {
+    [],
+  );
+  const editorProps = useMemo(
+    () => ({
       attributes: {
         class: "story-editor-content",
       },
-      handleKeyDown: (_view, event) => {
+      handleKeyDown: (_view: unknown, event: KeyboardEvent) => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
           event.preventDefault();
-          onSaveShortcut();
+          onSaveShortcutRef.current();
           return true;
         }
 
         if (event.key === "Escape") {
-          onEscapeFocusMode();
+          onEscapeFocusModeRef.current();
           return false;
         }
 
         return false;
       },
-    },
+    }),
+    [],
+  );
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions,
+    content: initialContent,
+    editorProps,
     onCreate: ({ editor }) => {
       onEditorReady(editor);
     },
