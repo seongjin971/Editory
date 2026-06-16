@@ -23,6 +23,9 @@ If the manuscript is short, produce fewer high-confidence items instead of paddi
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
 const DEFAULT_MODEL = "gpt-5-mini";
 const DEFAULT_MAX_INPUT_CHARS = 18_000;
+const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
+const TRUNCATED_OUTPUT_ERROR_MESSAGE =
+  "분석 출력이 토큰 한도에서 잘렸습니다. 챕터를 더 짧게 나누거나 OPENAI_MAX_OUTPUT_TOKENS 를 높여 주세요.";
 
 type LlmStoryAnalyzerOptions = {
   apiKey?: string;
@@ -46,8 +49,12 @@ type OpenAiResponseJson = {
   error?: {
     message?: string;
   };
+  incomplete_details?: {
+    reason?: string;
+  };
   output?: OpenAiResponseOutput[];
   output_text?: string;
+  status?: string;
 };
 
 const stringSchema = { type: "string" } as const;
@@ -250,6 +257,8 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
 
   private readonly maxInputChars: number;
 
+  private readonly maxOutputTokens: number;
+
   private readonly model: string;
 
   constructor(options: LlmStoryAnalyzerOptions = {}) {
@@ -262,6 +271,10 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
         process.env.OPENAI_ANALYSIS_MAX_CHARS,
         DEFAULT_MAX_INPUT_CHARS,
       );
+    this.maxOutputTokens = readPositiveInteger(
+      process.env.OPENAI_MAX_OUTPUT_TOKENS,
+      DEFAULT_MAX_OUTPUT_TOKENS,
+    );
   }
 
   async analyze(input: {
@@ -293,7 +306,7 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
         model: this.model,
         instructions: STORY_ANALYSIS_PROMPT_TEMPLATE,
         input: buildUserPrompt(input, this.maxInputChars),
-        max_output_tokens: 8_000,
+        max_output_tokens: this.maxOutputTokens,
         text: {
           format: {
             type: "json_schema",
@@ -314,6 +327,10 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
         payload.error?.message ??
           `OpenAI Responses API request failed with status ${response.status}.`,
       );
+    }
+
+    if (isTruncatedByOutputLimit(payload)) {
+      throw new Error(TRUNCATED_OUTPUT_ERROR_MESSAGE);
     }
 
     const outputText = extractResponseText(payload);
@@ -435,6 +452,15 @@ function extractResponseText(payload: OpenAiResponseJson) {
   }
 
   return text;
+}
+
+function isTruncatedByOutputLimit(payload: OpenAiResponseJson) {
+  if (payload.status === "incomplete") {
+    return true;
+  }
+
+  const reason = payload.incomplete_details?.reason?.toLowerCase() ?? "";
+  return reason.includes("max") && reason.includes("token");
 }
 
 function parseJsonText(text: string) {
