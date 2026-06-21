@@ -1,12 +1,13 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   createCharacterConcept,
   deleteCharacterConcept,
+  importAnalyzedCharactersAsConcepts,
   saveCharacterConcept,
 } from "@/app/actions";
 import { roleLabels } from "@/lib/labels";
@@ -49,6 +50,7 @@ export function CharacterStudio({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(concepts[0]?.id ?? null);
   const selectedConcept =
     concepts.find((concept) => concept.id === selectedId) ?? concepts[0] ?? null;
@@ -63,6 +65,36 @@ export function CharacterStudio({
       const result = await createCharacterConcept(projectId);
       setSelectedId(result.conceptId);
       router.refresh();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleImportAnalyzedCharacters() {
+    setBusy("import");
+    setImportMessage(null);
+
+    try {
+      const result = await importAnalyzedCharactersAsConcepts({ projectId });
+
+      if ("error" in result && result.error) {
+        setImportMessage(result.error);
+        return;
+      }
+
+      if ("ok" in result && result.ok) {
+        setImportMessage(
+          `${result.created}명 추가, ${result.skipped}명은 이미 있어 건너뜀`,
+        );
+        router.refresh();
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "분석된 인물을 가져오지 못했습니다.";
+
+      setImportMessage(message);
     } finally {
       setBusy(null);
     }
@@ -110,6 +142,26 @@ export function CharacterStudio({
         </div>
       </header>
       ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-white p-3">
+        <button
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#9cc2bc] bg-[#eef7f4] px-3 text-sm font-semibold text-[#256165] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={busy !== null}
+          onClick={handleImportAnalyzedCharacters}
+          type="button"
+        >
+          <Sparkles aria-hidden="true" className="h-4 w-4" />
+          {busy === "import" ? "가져오는 중" : "분석된 인물 가져오기"}
+        </button>
+        {importMessage ? (
+          <p
+            className="text-sm font-semibold text-[#256165]"
+            role="status"
+          >
+            {importMessage}
+          </p>
+        ) : null}
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="rounded-lg border border-[var(--line)] bg-white p-4 xl:sticky xl:top-4 xl:self-start">

@@ -34,6 +34,7 @@ import {
   createBlankManuscript,
   deleteWritingManuscript,
   importWordManuscript,
+  loadWritingManuscript,
   saveWritingManuscript,
 } from "@/app/actions";
 import { EditorSettingsPanel } from "@/components/editor/editor-settings-panel";
@@ -59,9 +60,16 @@ import {
 } from "@/lib/editor-settings";
 import { FOCUS_MVP } from "@/lib/feature-flags";
 import { countCharacters, formatNumber } from "@/lib/format";
-import { roleLabels } from "@/lib/labels";
 
-type WritingManuscript = {
+type WritingManuscriptSummary = {
+  characterCount: number;
+  chapterNumber: number;
+  id: string;
+  title: string;
+  updatedAt: string;
+};
+
+type WritingManuscriptDetail = {
   body: string;
   chapterNumber: number;
   contentHtml: string | null;
@@ -88,19 +96,22 @@ type EditorSeed = {
   key: string;
 };
 
-type BusyState = null | "save" | "new" | "delete" | "chapter" | "project" | "import";
+type BusyState =
+  | null
+  | "save"
+  | "new"
+  | "delete"
+  | "chapter"
+  | "project"
+  | "import"
+  | "load";
 type LayoutMode = "draft" | "splitLeft" | "splitRight";
 type CompanionView =
-  | "timeline"
-  | "storyline"
-  | "characters"
-  | "plot"
   | "chapters"
   | "insight"
   | "settings"
   | "memo"
   | "image"
-  | "relationships"
   | "assistant"
   | "voice"
   | "reader";
@@ -112,16 +123,11 @@ type ImageReference = {
 };
 
 const companionLabels: Record<CompanionView, string> = {
-  timeline: "타임라인",
-  storyline: "스토리라인",
-  characters: "등장인물",
-  plot: "플롯",
   chapters: "챕터",
   insight: "AI 인사이트",
   settings: "문서 설정",
   memo: "메모",
   image: "이미지 참고",
-  relationships: "관계도",
   assistant: "집필 점검",
   voice: "음성 입력",
   reader: "읽어주기",
@@ -132,12 +138,7 @@ const companionSectionLabels: Record<CompanionView, string> = {
   memo: "작가 자료",
   settings: "작가 자료",
   image: "작가 자료",
-  timeline: "분석 자료",
-  storyline: "분석 자료",
-  characters: "분석 자료",
-  plot: "분석 자료",
   insight: "분석 자료",
-  relationships: "분석 자료",
   assistant: "집필 도구",
   voice: "집필 도구",
   reader: "집필 도구",
@@ -152,15 +153,15 @@ const focusMvpCompanionViews = new Set<CompanionView>([
 ]);
 
 type WritingWorkspaceProps = {
-  initialManuscriptId: string | null;
+  initialManuscript: WritingManuscriptDetail | null;
   insight: StoryInsightData | null;
-  manuscripts: WritingManuscript[];
+  manuscripts: WritingManuscriptSummary[];
   nextChapterNumber: number;
   projectId: string;
 };
 
 export function WritingWorkspace({
-  initialManuscriptId,
+  initialManuscript,
   insight,
   manuscripts,
   nextChapterNumber,
@@ -168,14 +169,10 @@ export function WritingWorkspace({
 }: WritingWorkspaceProps) {
   const router = useRouter();
   const basePath = `/projects/${projectId}`;
-  const initialSelectedId =
-    initialManuscriptId && manuscripts.some((item) => item.id === initialManuscriptId)
-      ? initialManuscriptId
-      : manuscripts[0]?.id ?? null;
-  const initialManuscript =
-    manuscripts.find((item) => item.id === initialSelectedId) ?? null;
   const initialDraft = makeDraft(initialManuscript, nextChapterNumber);
-  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialManuscript?.id ?? null,
+  );
   const [draft, setDraft] = useState<Draft>(() => initialDraft);
   const [editorSeed, setEditorSeed] = useState<EditorSeed>(() =>
     makeEditorSeed(initialDraft),
@@ -204,6 +201,7 @@ export function WritingWorkspace({
   const [openMenu, setOpenMenu] = useState<CommandMenu>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [chapterLoadError, setChapterLoadError] = useState<string | null>(null);
   const [imageReference, setImageReference] = useState<ImageReference>({
     memo: "",
     url: "",
@@ -503,27 +501,50 @@ export function WritingWorkspace({
     return draft.body.trim();
   }
 
-  function selectManuscript(manuscriptId: string) {
+  async function selectManuscript(manuscriptId: string) {
+    if (busy !== null) {
+      return;
+    }
+
     if (dirty && !window.confirm("저장하지 않은 변경을 버리고 이동할까요?")) {
       return;
     }
 
-    const manuscript = manuscripts.find((item) => item.id === manuscriptId);
-    if (!manuscript) {
+    const chapter = manuscripts.find((item) => item.id === manuscriptId);
+    if (!chapter) {
       return;
     }
 
-    const nextDraft = makeDraft(manuscript, nextChapterNumber);
-    setSelectedId(manuscriptId);
-    setDraft(nextDraft);
-    setEditorSeed(makeEditorSeed(nextDraft));
-    setSettings(parseEditorSettings(manuscript.editorSettings));
-    setDirty(false);
-    setEditor(null);
-    setLastSavedAt(null);
-    router.replace(`${basePath}/write?manuscriptId=${manuscriptId}`, {
-      scroll: false,
-    });
+    try {
+      setBusy("load");
+      setChapterLoadError(null);
+      const manuscript = await loadWritingManuscript({ projectId, manuscriptId });
+
+      if (!manuscript) {
+        setChapterLoadError("챕터를 불러오지 못했습니다.");
+        return;
+      }
+
+      const nextDraft = makeDraft(manuscript, nextChapterNumber);
+      setSelectedId(manuscriptId);
+      setDraft(nextDraft);
+      setEditorSeed(makeEditorSeed(nextDraft));
+      setSettings(parseEditorSettings(manuscript.editorSettings));
+      setDirty(false);
+      setEditor(null);
+      setLastSavedAt(null);
+      router.replace(`${basePath}/write?manuscriptId=${manuscriptId}`, {
+        scroll: false,
+      });
+    } catch (error) {
+      setChapterLoadError(
+        error instanceof Error
+          ? error.message
+          : "챕터를 불러오는 중 오류가 발생했습니다.",
+      );
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function persistDraft() {
@@ -892,6 +913,7 @@ export function WritingWorkspace({
   const companionPanel = showCompanion ? (
     <CompanionPanel
       busy={busy}
+      chapterLoadError={chapterLoadError}
       characterCount={characterCount}
       companionView={companionView}
       dirty={dirty}
@@ -1039,6 +1061,7 @@ function SplitHandle({
 
 function CompanionPanel({
   busy,
+  chapterLoadError,
   characterCount,
   companionView,
   dirty,
@@ -1064,6 +1087,7 @@ function CompanionPanel({
   settings,
 }: {
   busy: BusyState;
+  chapterLoadError: string | null;
   characterCount: number;
   companionView: CompanionView;
   dirty: boolean;
@@ -1073,19 +1097,19 @@ function CompanionPanel({
   imageReference: ImageReference;
   insight: StoryInsightData | null;
   lastSavedAt: string | null;
-  manuscripts: WritingManuscript[];
+  manuscripts: WritingManuscriptSummary[];
   onCreateChapter: () => void;
   onDeleteChapter: () => void;
   onImageReferenceChange: (reference: ImageReference) => void;
   onImportWord: () => void;
   onInsertVoiceText: (text: string) => void;
   onMemoChange: (memo: string) => void;
-  onSelectChapter: (manuscriptId: string) => void;
+  onSelectChapter: (manuscriptId: string) => Promise<void>;
   onSettingsChange: (settings: EditorSettings) => void;
   onViewChange: (view: CompanionView) => void;
   paragraphCount: number;
   selectedId: string | null;
-  selectedManuscript: WritingManuscript | null;
+  selectedManuscript: WritingManuscriptSummary | null;
   settings: EditorSettings;
 }) {
   return (
@@ -1099,19 +1123,11 @@ function CompanionPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto p-4">
-        {companionView === "timeline" ? (
-          <TimelineReferencePanel insight={insight} />
-        ) : companionView === "storyline" ? (
-          <StorylineReferencePanel insight={insight} />
-        ) : companionView === "characters" ? (
-          <CharacterReferencePanel insight={insight} />
-        ) : companionView === "plot" ? (
-          <PlotReferencePanel insight={insight} />
-        ) : companionView === "relationships" ? (
-          <RelationshipMapPanel insight={insight} />
-        ) : companionView === "chapters" ? (
+        {companionView === "chapters" ? (
           <ChapterReferencePanel
             busy={busy !== null}
+            error={chapterLoadError}
+            loading={busy === "load"}
             chapters={manuscripts}
             onCreateChapter={onCreateChapter}
             onImportWord={onImportWord}
@@ -1180,14 +1196,7 @@ function CompanionTabs({
     },
     {
       label: "분석 자료",
-      views: [
-        { label: "타임라인", value: "timeline" },
-        { label: "스토리라인", value: "storyline" },
-        { label: "인물", value: "characters" },
-        { label: "관계도", value: "relationships" },
-        { label: "플롯", value: "plot" },
-        { label: "AI 인사이트", value: "insight" },
-      ],
+      views: [{ label: "AI 인사이트", value: "insight" }],
     },
     {
       label: "집필 도구",
@@ -1235,208 +1244,6 @@ function CompanionTabs({
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-function TimelineReferencePanel({ insight }: { insight: StoryInsightData | null }) {
-  if (!insight || insight.timeline.length === 0) {
-    return <ReferenceEmptyState message="분석 후 사건 타임라인이 여기에 표시됩니다." />;
-  }
-
-  return (
-    <div className="space-y-3">
-      {insight.timeline.map((event) => (
-        <article className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-4" key={event.id}>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold text-[var(--accent)]">
-                시간 {event.chronologicalOrder} · 서술 {event.narrativeOrder}
-              </p>
-              <h3 className="mt-1 font-bold">{event.title}</h3>
-            </div>
-            <span className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-[#58615c]">
-              {Math.round(event.confidence * 100)}%
-            </span>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-[#4c5852]">{event.description}</p>
-          <dl className="mt-3 grid gap-2 text-xs text-[var(--muted)]">
-            <ReferenceMeta label="시간" value={event.estimatedTimeLabel} />
-            <ReferenceMeta label="장소" value={event.location} />
-            <ReferenceMeta label="인물" value={event.characters.join(", ")} />
-          </dl>
-        </article>
-      ))}
-    </div>
-  );
-}
-
-function StorylineReferencePanel({ insight }: { insight: StoryInsightData | null }) {
-  if (!insight || insight.beats.length === 0) {
-    return <ReferenceEmptyState message="분석 후 스토리라인이 여기에 표시됩니다." />;
-  }
-
-  return (
-    <div className="space-y-3">
-      {insight.beats.map((beat, index) => (
-        <article className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-4" key={beat.id}>
-          <p className="text-xs font-bold text-[var(--accent)]">
-            비트 {index + 1} · {beat.sourceChapterTitle ?? "출처 미상"}
-          </p>
-          <h3 className="mt-1 font-bold">{beat.title}</h3>
-          <p className="mt-2 text-sm leading-6 text-[#4c5852]">{beat.summary}</p>
-        </article>
-      ))}
-    </div>
-  );
-}
-
-function CharacterReferencePanel({ insight }: { insight: StoryInsightData | null }) {
-  if (!insight || insight.characters.length === 0) {
-    return <ReferenceEmptyState message="분석 후 캐릭터 컨셉이 여기에 표시됩니다." />;
-  }
-
-  return (
-    <div className="space-y-3">
-      {insight.characters.map((character) => (
-        <details className="rounded-lg border border-[var(--line)] bg-white p-3" key={character.id}>
-          <summary className="grid cursor-pointer list-none grid-cols-[1fr_auto] items-center gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-bold">{character.name}</h3>
-                <span className="rounded-full bg-[#eef2ef] px-2 py-1 text-xs font-semibold text-[#58615c]">
-                  {roleLabels[character.role] ?? character.role}
-                </span>
-              </div>
-              <p className="mt-2 line-clamp-1 text-sm text-[#4c5852]">
-                {character.arcSummary || character.desire}
-              </p>
-            </div>
-            <div className="w-16">
-              <p className="text-right text-xs font-bold text-[var(--accent)]">
-                {character.importanceScore}
-              </p>
-              <div className="mt-2 h-2 rounded-full bg-[#e6ebe8]">
-                <div
-                  className="h-full rounded-full bg-[var(--accent)]"
-                  style={{
-                    width: `${Math.min(100, Math.max(0, character.importanceScore))}%`,
-                  }}
-                />
-              </div>
-            </div>
-          </summary>
-          <div className="mt-3 grid gap-2 text-sm leading-6 text-[#4c5852]">
-            {character.desire ? <p>욕망: {character.desire}</p> : null}
-            {character.arcSummary ? <p>아크: {character.arcSummary}</p> : null}
-          </div>
-        </details>
-      ))}
-    </div>
-  );
-}
-
-function PlotReferencePanel({ insight }: { insight: StoryInsightData | null }) {
-  if (!insight || insight.beats.length === 0) {
-    return <ReferenceEmptyState message="분석 후 플롯 흐름과 갈등 단서가 여기에 표시됩니다." />;
-  }
-
-  return (
-    <div className="space-y-3">
-      {insight.beats.map((beat, index) => (
-        <article className="rounded-lg border border-[var(--line)] bg-white p-4" key={beat.id}>
-          <p className="text-xs font-bold text-[var(--accent)]">플롯 단계 {index + 1}</p>
-          <h3 className="mt-1 font-bold">{beat.title}</h3>
-          <p className="mt-2 text-sm leading-6 text-[#4c5852]">{beat.summary}</p>
-          {beat.conflict ? (
-            <p className="mt-3 rounded-md bg-[#f7f9f7] p-3 text-xs leading-5 text-[#4c5852]">
-              갈등: {beat.conflict}
-            </p>
-          ) : null}
-        </article>
-      ))}
-    </div>
-  );
-}
-
-function RelationshipMapPanel({ insight }: { insight: StoryInsightData | null }) {
-  if (!insight || insight.characters.length === 0) {
-    return <ReferenceEmptyState message="분석 후 인물 관계도가 여기에 표시됩니다." />;
-  }
-
-  const map = buildRelationshipMap(insight);
-
-  if (map.nodes.length === 0) {
-    return <ReferenceEmptyState message="관계도를 그릴 인물 정보가 아직 부족합니다." />;
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-3 text-sm leading-6 text-[var(--muted)]">
-        타임라인에서 함께 등장한 인물을 기준으로 연결 강도를 추정합니다.
-      </div>
-      <div className="rounded-xl border border-[var(--line)] bg-white p-3">
-        <svg
-          aria-label="등장인물 관계도"
-          className="h-[320px] w-full"
-          role="img"
-          viewBox="0 0 360 320"
-        >
-          {map.edges.map((edge) => (
-            <line
-              key={`${edge.source.id}-${edge.target.id}`}
-              stroke="#9cc2bc"
-              strokeLinecap="round"
-              strokeOpacity={0.35 + Math.min(0.45, edge.weight * 0.12)}
-              strokeWidth={Math.min(7, 1.5 + edge.weight)}
-              x1={edge.source.x}
-              x2={edge.target.x}
-              y1={edge.source.y}
-              y2={edge.target.y}
-            />
-          ))}
-          {map.nodes.map((node) => (
-            <g key={node.id}>
-              <circle
-                cx={node.x}
-                cy={node.y}
-                fill={node.isPrimary ? "var(--accent)" : "#eef2ef"}
-                r={node.isPrimary ? 28 : 23}
-                stroke="#9cc2bc"
-                strokeWidth="1.5"
-              />
-              <text
-                fill={node.isPrimary ? "#fff" : "#25302b"}
-                fontSize="12"
-                fontWeight="700"
-                textAnchor="middle"
-                x={node.x}
-                y={node.y + 4}
-              >
-                {truncateName(node.name)}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </div>
-      <div className="space-y-2">
-        {map.nodes.map((node) => (
-          <div
-            className="rounded-lg border border-[var(--line)] bg-white p-3 text-sm"
-            key={node.id}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold">{node.name}</span>
-              <span className="rounded-full bg-[#eef2ef] px-2 py-1 text-xs font-semibold text-[#58615c]">
-                {node.connectionCount}개 연결
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              {roleLabels[node.role] ?? node.role} · 중요도 {node.importanceScore}
-            </p>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -1533,16 +1340,20 @@ function ImageReferencePanel({
 function ChapterReferencePanel({
   busy,
   chapters,
+  error,
+  loading,
   onCreateChapter,
   onImportWord,
   onSelectChapter,
   selectedId,
 }: {
   busy: boolean;
-  chapters: WritingManuscript[];
+  chapters: WritingManuscriptSummary[];
+  error: string | null;
+  loading: boolean;
   onCreateChapter: () => void;
   onImportWord: () => void;
-  onSelectChapter: (manuscriptId: string) => void;
+  onSelectChapter: (manuscriptId: string) => Promise<void>;
   selectedId: string | null;
 }) {
   return (
@@ -1567,6 +1378,16 @@ function ChapterReferencePanel({
           Word
         </button>
       </div>
+      {loading ? (
+        <div className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] px-3 py-2 text-xs font-semibold text-[var(--muted)]">
+          챕터 불러오는 중
+        </div>
+      ) : null}
+      {error ? (
+        <div className="rounded-lg border border-[#efcaca] bg-[#fff7f7] px-3 py-2 text-xs font-semibold text-[var(--danger)]">
+          {error}
+        </div>
+      ) : null}
       {chapters.map((chapter) => (
         <button
           className={clsx(
@@ -1575,8 +1396,11 @@ function ChapterReferencePanel({
               ? "border-[#9cc2bc] bg-[#eef7f4]"
               : "border-[var(--line)] bg-white hover:border-[#b7c5bf]",
           )}
+          disabled={busy}
           key={chapter.id}
-          onClick={() => onSelectChapter(chapter.id)}
+          onClick={() => {
+            void onSelectChapter(chapter.id);
+          }}
           type="button"
         >
           <span className="block text-xs font-bold text-[var(--accent)]">
@@ -1586,106 +1410,10 @@ function ChapterReferencePanel({
             {chapter.title}
           </span>
           <span className="mt-1 block text-xs text-[var(--muted)]">
-            {formatNumber(countCharacters(chapter.body))}자
+            {formatNumber(chapter.characterCount)}자
           </span>
         </button>
       ))}
-    </div>
-  );
-}
-
-function ReferenceMeta({ label, value }: { label: string; value: string }) {
-  if (!value) {
-    return null;
-  }
-
-  return (
-    <div className="flex gap-2">
-      <dt className="shrink-0 font-bold text-[#34413b]">{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
-}
-
-function buildRelationshipMap(insight: StoryInsightData) {
-  const nodes = insight.characters.slice(0, 8).map((character, index, all) => {
-    const angle = -Math.PI / 2 + (index / Math.max(1, all.length)) * Math.PI * 2;
-    const radius = all.length <= 1 ? 0 : 118;
-
-    return {
-      ...character,
-      connectionCount: 0,
-      isPrimary: index === 0,
-      x: 180 + Math.cos(angle) * radius,
-      y: 160 + Math.sin(angle) * radius,
-    };
-  });
-  const edgeCounts = new Map<string, number>();
-
-  for (const event of insight.timeline) {
-    const eventNodes = event.characters
-      .map((name) => findRelationshipNode(nodes, name))
-      .filter((node): node is (typeof nodes)[number] => Boolean(node));
-
-    for (let index = 0; index < eventNodes.length; index += 1) {
-      for (let nextIndex = index + 1; nextIndex < eventNodes.length; nextIndex += 1) {
-        const first = eventNodes[index];
-        const second = eventNodes[nextIndex];
-        const key = [first.id, second.id].sort().join(":");
-        edgeCounts.set(key, (edgeCounts.get(key) ?? 0) + 1);
-      }
-    }
-  }
-
-  const edges = Array.from(edgeCounts.entries())
-    .map(([key, weight]) => {
-      const [sourceId, targetId] = key.split(":");
-      const source = nodes.find((node) => node.id === sourceId);
-      const target = nodes.find((node) => node.id === targetId);
-
-      if (!source || !target) {
-        return null;
-      }
-
-      source.connectionCount += 1;
-      target.connectionCount += 1;
-
-      return { source, target, weight };
-    })
-    .filter((edge): edge is NonNullable<typeof edge> => Boolean(edge));
-
-  return { edges, nodes };
-}
-
-function normalizeName(value: string) {
-  return value.trim().toLowerCase();
-}
-
-function findRelationshipNode<
-  T extends {
-    name: string;
-  },
->(nodes: T[], name: string) {
-  const normalized = normalizeName(name);
-
-  return nodes.find((node) => {
-    const nodeName = normalizeName(node.name);
-    if (!nodeName || !normalized) {
-      return false;
-    }
-
-    return nodeName === normalized || (normalized.length >= 2 && nodeName.includes(normalized)) || (nodeName.length >= 2 && normalized.includes(nodeName));
-  });
-}
-
-function truncateName(value: string) {
-  return value.length > 5 ? `${value.slice(0, 5)}…` : value;
-}
-
-function ReferenceEmptyState({ message }: { message: string }) {
-  return (
-    <div className="rounded-lg border border-dashed border-[#cbd4cf] bg-[#f7f9f7] p-6 text-sm leading-6 text-[var(--muted)]">
-      {message}
     </div>
   );
 }
@@ -1814,7 +1542,7 @@ function ChapterMemoPanel({
   onDeleteChapter: () => void;
   onMemoChange: (memo: string) => void;
   paragraphCount: number;
-  selectedManuscript: WritingManuscript | null;
+  selectedManuscript: WritingManuscriptSummary | null;
 }) {
   return (
     <>
@@ -1861,7 +1589,7 @@ function ChapterMemoPanel({
 }
 
 function makeDraft(
-  manuscript: WritingManuscript | null,
+  manuscript: WritingManuscriptDetail | null,
   nextChapterNumber: number,
 ): Draft {
   const contentHtml = manuscript?.contentHtml ?? plainTextToHtml(manuscript?.body ?? "");
@@ -1981,16 +1709,11 @@ function isLayoutMode(value: string | null): value is LayoutMode {
 
 function isCompanionView(value: string | null): value is CompanionView {
   return (
-    value === "timeline" ||
-    value === "storyline" ||
-    value === "characters" ||
-    value === "plot" ||
     value === "chapters" ||
     value === "insight" ||
     value === "settings" ||
     value === "memo" ||
     value === "image" ||
-    value === "relationships" ||
     value === "assistant" ||
     value === "voice" ||
     value === "reader"

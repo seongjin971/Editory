@@ -1,8 +1,8 @@
 import "server-only";
 
-import { StoryAnalysisSchema, type StoryAnalysis } from "@/lib/analysis/schema";
+import type { StoryAnalysis } from "@/lib/analysis/schema";
 import { requireUser } from "@/lib/auth";
-import { parseStringList } from "@/lib/format";
+import { countCharacters, parseStringList } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { getOwnedProject, requireOwnedProject } from "@/lib/project-access";
 import { parseRelationshipMapJson } from "@/lib/validation";
@@ -108,6 +108,30 @@ export async function getManuscripts(projectId: string) {
   });
 }
 
+export async function getWritingManuscriptSummaries(projectId: string) {
+  await requireOwnedProject(projectId);
+
+  const manuscripts = await prisma.manuscript.findMany({
+    where: { projectId },
+    orderBy: { chapterNumber: "asc" },
+    select: {
+      body: true,
+      chapterNumber: true,
+      id: true,
+      title: true,
+      updatedAt: true,
+    },
+  });
+
+  return manuscripts.map((manuscript) => ({
+    id: manuscript.id,
+    chapterNumber: manuscript.chapterNumber,
+    title: manuscript.title,
+    characterCount: countCharacters(manuscript.body),
+    updatedAt: manuscript.updatedAt,
+  }));
+}
+
 export async function getManuscriptSummaries(projectId: string) {
   await requireOwnedProject(projectId);
 
@@ -208,6 +232,9 @@ export async function getLatestAnalysis(projectId: string) {
     ...run,
     metadata,
     recommendations: raw?.recommendations ?? [],
+    relationships: raw?.relationships ?? [],
+    cliches: raw?.cliches ?? [],
+    similarWorks: raw?.similarWorks ?? [],
     storyBeats: run.storyBeats.map((beat) => ({
       ...beat,
       involvedCharacters: parseStringList(beat.involvedCharactersJson),
@@ -235,7 +262,13 @@ export async function saveAnalysisResult(input: {
         scope,
         status: "completed",
         summary: analysis.summary,
-        rawJson: JSON.stringify(analysis),
+        rawJson: JSON.stringify({
+          metadata: analysis.metadata ?? null,
+          recommendations: analysis.recommendations ?? [],
+          relationships: analysis.relationships ?? [],
+          cliches: analysis.cliches ?? [],
+          similarWorks: analysis.similarWorks ?? [],
+        }),
       },
     });
 
@@ -320,16 +353,166 @@ export async function saveAnalysisResult(input: {
       });
     }
 
+    await tx.analysisRun.deleteMany({
+      where: { projectId, scope, id: { not: run.id } },
+    });
+
     return run;
   });
 }
 
-function parseRawAnalysis(rawJson: string) {
+type RawAnalysisSnapshot = {
+  metadata: StoryAnalysis["metadata"] | null;
+  recommendations: string[];
+  relationships: StoryAnalysis["relationships"];
+  cliches: StoryAnalysis["cliches"];
+  similarWorks: StoryAnalysis["similarWorks"];
+};
+
+function parseRawAnalysis(rawJson: string): RawAnalysisSnapshot | null {
   try {
-    return StoryAnalysisSchema.parse(JSON.parse(rawJson));
+    const obj = JSON.parse(rawJson) as {
+      metadata?: unknown;
+      recommendations?: unknown;
+      relationships?: unknown;
+      cliches?: unknown;
+      similarWorks?: unknown;
+    };
+
+    return {
+      metadata: obj?.metadata as StoryAnalysis["metadata"] | null,
+      recommendations: Array.isArray(obj?.recommendations)
+        ? (obj.recommendations as string[])
+        : [],
+      relationships: parseRawRelationships(obj?.relationships),
+      cliches: parseRawCliches(obj?.cliches),
+      similarWorks: parseRawSimilarWorks(obj?.similarWorks),
+    };
   } catch {
     return null;
   }
+}
+
+const relationshipTypes = new Set([
+  "family",
+  "ally",
+  "hostile",
+  "romance",
+  "neutral",
+]);
+
+function parseRawRelationships(value: unknown): StoryAnalysis["relationships"] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const relationships: StoryAnalysis["relationships"] = [];
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+
+    const relationship = item as Record<string, unknown>;
+    const type = relationship.type;
+
+    if (
+      typeof relationship.source !== "string" ||
+      typeof relationship.target !== "string" ||
+      typeof type !== "string" ||
+      !relationshipTypes.has(type)
+    ) {
+      continue;
+    }
+
+    relationships.push({
+      source: relationship.source,
+      target: relationship.target,
+      type: type as StoryAnalysis["relationships"][number]["type"],
+      label:
+        typeof relationship.label === "string"
+          ? relationship.label.slice(0, 60)
+          : "",
+    });
+  }
+
+  return relationships;
+}
+
+const severityValues = new Set(["low", "medium", "high"]);
+
+function parseRawCliches(value: unknown): StoryAnalysis["cliches"] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const result: StoryAnalysis["cliches"] = [];
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+
+    const cliche = item as Record<string, unknown>;
+    const severity = cliche.severity;
+
+    if (
+      typeof cliche.trope !== "string" ||
+      typeof severity !== "string" ||
+      !severityValues.has(severity)
+    ) {
+      continue;
+    }
+
+    result.push({
+      trope: cliche.trope.slice(0, 60),
+      severity: severity as StoryAnalysis["cliches"][number]["severity"],
+      description:
+        typeof cliche.description === "string" ? cliche.description.slice(0, 200) : "",
+      suggestion:
+        typeof cliche.suggestion === "string" ? cliche.suggestion.slice(0, 200) : "",
+    });
+  }
+
+  return result;
+}
+
+function parseRawSimilarWorks(value: unknown): StoryAnalysis["similarWorks"] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const result: StoryAnalysis["similarWorks"] = [];
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+
+    const work = item as Record<string, unknown>;
+    const similarity = work.similarity;
+
+    if (
+      typeof work.pattern !== "string" ||
+      typeof similarity !== "string" ||
+      !severityValues.has(similarity)
+    ) {
+      continue;
+    }
+
+    result.push({
+      pattern: work.pattern.slice(0, 60),
+      similarity: similarity as StoryAnalysis["similarWorks"][number]["similarity"],
+      sharedElements:
+        typeof work.sharedElements === "string" ? work.sharedElements.slice(0, 200) : "",
+      differentiation:
+        typeof work.differentiation === "string"
+          ? work.differentiation.slice(0, 200)
+          : "",
+    });
+  }
+
+  return result;
 }
 
 function inferAnalysisMetadata(run: {

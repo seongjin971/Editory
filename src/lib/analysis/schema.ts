@@ -26,6 +26,13 @@ export const EventCategorySchema = z.enum([
 export const DiagnosisSchema = z.enum(["부족", "적정", "과다"]);
 export const IssueSeveritySchema = z.enum(["low", "medium", "high"]);
 export const AnalysisProviderSchema = z.enum(["mock", "openai", "unknown"]);
+export const RelationshipTypeSchema = z.enum([
+  "family",
+  "ally",
+  "hostile",
+  "romance",
+  "neutral",
+]);
 
 export const IssueTypeSchema = z.enum([
   "timeline_contradiction",
@@ -84,6 +91,38 @@ export const StoryAnalysisSchema = z.object({
       importanceScore: z.number().int().min(0).max(100),
     }),
   ),
+  relationships: z
+    .array(
+      z.object({
+        source: z.string(),
+        target: z.string(),
+        type: RelationshipTypeSchema,
+        label: z.string().max(60).default(""),
+      }),
+    )
+    .default([]),
+  cliches: z
+    .array(
+      z.object({
+        trope: z.string().max(60),
+        severity: IssueSeveritySchema,
+        description: z.string().max(200),
+        suggestion: z.string().max(200),
+      }),
+    )
+    .max(6)
+    .default([]),
+  similarWorks: z
+    .array(
+      z.object({
+        pattern: z.string().max(60),
+        similarity: IssueSeveritySchema,
+        sharedElements: z.string().max(200),
+        differentiation: z.string().max(200),
+      }),
+    )
+    .max(6)
+    .default([]),
   eventWeights: z.array(
     z.object({
       category: EventCategorySchema,

@@ -49,7 +49,7 @@ export default async function ProjectOverviewPage({
         <section className="rounded-lg border border-[var(--line)] bg-white p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <h2 className="text-xl font-bold">작업 요약</h2>
+              <h2 className="text-xl font-bold">작업 개요</h2>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--muted)]">
                 {projectDescription}
               </p>

@@ -144,5 +144,87 @@ ProxyPassReverse /editory/ http://127.0.0.1:3200/editory/
 
 - `.env`와 `prisma/prod.db`는 GitHub에 올리지 않습니다.
 - SQLite는 MVP 테스트용으로 충분하지만, 동시에 여러 사용자가 장시간 쓰는 운영 서비스로 커지면 PostgreSQL 전환을 권장합니다.
-- Word 업로드를 쓰므로 서버 액션 업로드 한도는 12MB로 설정되어 있습니다.
+- Word 업로드를 쓰므로 서버 액션 업로드 한도는 16MB로 설정되어 있습니다.
 - 현재처럼 HTTP로 테스트할 때는 `SESSION_COOKIE_SECURE="false"`로 둡니다. HTTPS를 붙인 뒤에는 `NEXT_PUBLIC_SITE_URL`을 `https://...`로 바꾸고 `SESSION_COOKIE_SECURE="true"`로 전환합니다.
+
+## 이지업 StartUP 실전 절차 (Ubuntu 24.04 / OS+APM / HTTPS)
+
+카페24 이지업 서버호스팅 StartUP(1CPU/1GB/25GB)에 올리고, 도메인 + 무료 SSL로 `https://` 링크를 만들고, 같은 서버에 다른 서비스도 추가하는 구성이다.
+
+### 다중 서비스 구조
+
+Apache(APM 포함)를 단일 진입점(80/443)으로 두고, 앱마다 내부 포트에서 돌린 뒤 (서브)도메인으로 라우팅한다.
+
+```
+인터넷 ──443/80──> Apache
+                     ├─ editory.example.com → 127.0.0.1:3000  (Next/PM2)
+                     ├─ app2.example.com    → 127.0.0.1:3001  (다른 Node 앱/PM2)
+                     └─ blog.example.com    → DocumentRoot     (PHP/정적, APM 그대로)
+```
+
+### 0. 도메인 DNS
+
+도메인의 A레코드를 서버 공인 IP로 지정한다. 없으면 카페24에서 등록하거나 보유 도메인을 연결한다.
+
+### 1. 접속
+
+카페24는 보안상 root 직접 로그인 대신 SSH 키페어로 일반 계정에 접속한 뒤 `sudo`로 권한을 올린다. 호스팅관리 > 보안관리에서 Shell(SSH) 접속을 허용으로 둔다.
+
+### 2. swap 2GB (1GB RAM 빌드 OOM 방지, 필수)
+
+`next build`가 1GB RAM에서 강제 종료될 수 있으므로 배포 전에 swap을 만든다.
+
+```bash
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+### 3. Node 20 설치 (앱 요구사항 ≥ 20.9)
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs git
+```
+
+이후 위 "최초 배포"의 `git clone` → `.env` → `npm run deploy:init` → PM2 순서를 그대로 진행한다. `.env`에서는 `NEXT_PUBLIC_SITE_URL="https://도메인"`, `SESSION_COOKIE_SECURE="true"`로 둔다.
+
+### 4. Apache 리버스 프록시
+
+```bash
+sudo a2enmod proxy proxy_http
+```
+
+도메인 VirtualHost에 아래를 둔다.
+
+```apache
+ProxyPreserveHost On
+ProxyPass / http://127.0.0.1:3000/
+ProxyPassReverse / http://127.0.0.1:3000/
+```
+
+### 5. 무료 SSL (HTTPS)
+
+```bash
+sudo apt install -y certbot python3-certbot-apache
+sudo certbot --apache -d 도메인
+```
+
+certbot이 443 설정과 HTTP→HTTPS 리다이렉트를 자동으로 잡아준다.
+
+### 6. 포트 개방
+
+카페24 보안/방화벽 패널에서 80/443을 허용한다. (도메인 없이 임시로 `http://IP:3000` 테스트가 필요하면 3000도 임시 허용)
+
+### 다른 서비스 추가
+
+- Node 앱: 새 포트(3001…)로 PM2 등록 → 새 서브도메인 VirtualHost에서 그 포트로 ProxyPass → `sudo certbot --apache -d 새도메인`.
+- PHP/정적: APM을 그대로 쓰고 새 VirtualHost에 DocumentRoot만 지정.
+
+### 주의 (관리형 서버 특성)
+
+이지업은 카페24 빌드 Apache + 보안설정 환경일 수 있어, 도메인 연결·SSL·포트 개방이 표준 우분투와 다를 수 있다. 위 수동 절차(vhost/certbot)가 막히면 카페24 호스팅 패널의 도메인 연결/SSL 메뉴와 고객센터 안내를 따른다.
+
+### 사양 관련
+
+1GB RAM은 Editory + 경량 서비스 1~2개에는 충분하지만, Node/Next 앱을 여러 개 동시에 돌리면 빠듯하다. 서비스가 늘면 이지업의 상위 사양으로 변경한다.

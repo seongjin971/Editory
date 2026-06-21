@@ -126,6 +126,7 @@ export class MockStoryAnalyzer implements StoryAnalyzer {
     const units = buildUnits(manuscripts);
     const characters = estimateCharacters(manuscripts, allText);
     const characterNames = characters.map((character) => character.name);
+    const relationships = buildRelationships(characterNames);
     const storyline = buildStoryline(units, characterNames);
     const timeline = buildTimeline(storyline);
     const eventWeights = buildEventWeights(units);
@@ -158,6 +159,9 @@ export class MockStoryAnalyzer implements StoryAnalyzer {
           Math.max(35, 30 + character.count * 8 + (index === 0 ? 15 : 0)),
         ),
       })),
+      relationships,
+      cliches: buildCliches(),
+      similarWorks: buildSimilarWorks(input.project.genre ?? ""),
       eventWeights,
       consistencyIssues,
       recommendations,
@@ -254,6 +258,54 @@ function isLikelyName(name: string) {
   }
 
   return !/^\d+$/.test(name);
+}
+
+function buildRelationships(characterNames: string[]): StoryAnalysis["relationships"] {
+  if (characterNames.length < 2) {
+    return [];
+  }
+
+  const relationships: StoryAnalysis["relationships"] = [
+    {
+      source: characterNames[0],
+      target: characterNames[1],
+      type: "ally",
+      label: "조력",
+    },
+  ];
+
+  if (characterNames[2]) {
+    relationships.push({
+      source: characterNames[0],
+      target: characterNames[2],
+      type: "hostile",
+      label: "대립",
+    });
+  }
+
+  return relationships;
+}
+
+function buildCliches(): StoryAnalysis["cliches"] {
+  return [
+    {
+      trope: "운명적 첫 만남",
+      severity: "low",
+      description: "주요 인물의 첫 등장이 우연한 충돌이나 구조 장면으로 처리되는 전형적 도입입니다.",
+      suggestion: "만남의 계기에 인물 고유의 목적이나 치러야 할 대가를 더해 우연성을 줄여보세요.",
+    },
+  ];
+}
+
+function buildSimilarWorks(genre: string): StoryAnalysis["similarWorks"] {
+  return [
+    {
+      pattern: (genre ? `${genre} 양산형 전개` : "양산형 성장 서사").slice(0, 60),
+      similarity: "low",
+      sharedElements: "약자가 시련을 거쳐 각성·성장하는 표준 곡선을 따릅니다.",
+      differentiation: "주인공의 선택이 초래하는 대가나 부작용을 부각해 차별화할 수 있습니다.",
+    },
+  ];
 }
 
 function buildStoryline(units: Unit[], characterNames: string[]) {

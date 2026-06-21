@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/empty-state";
 import { ProjectWorkspaceFrame } from "@/components/project-workspace-frame";
 import { SubmitButton } from "@/components/submit-button";
 import { getLatestAnalysis, getProjectOverview } from "@/lib/data";
-import { FOCUS_MVP } from "@/lib/feature-flags";
 import { countCharacters, formatDate, formatNumber } from "@/lib/format";
 import {
   diagnosisClass,
@@ -24,16 +23,15 @@ export default async function AnalysisPage({
   const { projectId } = await params;
   const [analysis, project] = await Promise.all([
     getLatestAnalysis(projectId),
-    FOCUS_MVP ? Promise.resolve(null) : getProjectOverview(projectId),
+    getProjectOverview(projectId),
   ]);
-  const totalCharacterCount = FOCUS_MVP
-    ? 0
-    : project?.manuscripts.reduce(
-        (sum, manuscript) => sum + countCharacters(manuscript.body),
-        0,
-      ) ?? 0;
+  const totalCharacterCount =
+    project?.manuscripts.reduce(
+      (sum, manuscript) => sum + countCharacters(manuscript.body),
+      0,
+    ) ?? 0;
   const eventWeights =
-    !FOCUS_MVP && analysis
+    analysis
       ? analysis.eventWeights.map((weight) => ({
           ...weight,
           displayCharacterCount: displayWeightCharacterCount(weight, totalCharacterCount),
@@ -44,7 +42,7 @@ export default async function AnalysisPage({
       softenRecommendation(recommendation),
     ) ?? [];
   const priorityRecommendations = softenedRecommendations.slice(0, 3);
-  const characterArcTracks = !FOCUS_MVP && analysis
+  const characterArcTracks = analysis
     ? buildCharacterArcTracks(analysis.characters, analysis.storyBeats)
     : [];
 
@@ -53,8 +51,10 @@ export default async function AnalysisPage({
       companion={
         <ReportCompanion
           characterCount={analysis?.characters.length ?? 0}
+          clicheCount={analysis?.cliches.length ?? 0}
           issueCount={analysis?.issues.length ?? 0}
           recommendationCount={softenedRecommendations.length}
+          similarWorkCount={analysis?.similarWorks.length ?? 0}
           storyBeatCount={analysis?.storyBeats.length ?? 0}
           timelineCount={analysis?.timelineEvents.length ?? 0}
         />
@@ -153,8 +153,6 @@ export default async function AnalysisPage({
               </div>
             </ReportSection>
 
-            {!FOCUS_MVP ? (
-              <>
                 <ReportSection title="타임라인">
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full min-w-[760px] text-left text-sm">
@@ -275,8 +273,6 @@ export default async function AnalysisPage({
                     ))}
                   </div>
                 </ReportSection>
-              </>
-            ) : null}
 
             <ReportSection title="설정 충돌">
               {analysis.issues.length === 0 ? (
@@ -300,6 +296,61 @@ export default async function AnalysisPage({
                       <p className="mt-2 text-sm text-[var(--muted)]">
                         {issue.suggestion}
                       </p>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </ReportSection>
+
+            <ReportSection title="클리셰·진부한 표현">
+              {analysis.cliches.length === 0 ? (
+                <p className="mt-3 text-sm text-[var(--muted)]">
+                  현재 감지된 클리셰 후보가 없습니다.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {analysis.cliches.map((cliche, index) => (
+                    <article
+                      className="rounded-md border border-[var(--line)] p-4"
+                      key={`${index}-${cliche.trope}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className={severityClass(cliche.severity)}>
+                          {severityLabels[cliche.severity] ?? cliche.severity}
+                        </Badge>
+                        <h3 className="font-semibold">{cliche.trope}</h3>
+                      </div>
+                      <p className="mt-3 text-sm leading-6">{cliche.description}</p>
+                      <p className="mt-2 text-sm text-[var(--muted)]">{cliche.suggestion}</p>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </ReportSection>
+
+            <ReportSection title="양산형 유사 전개 진단">
+              <p className="mt-3 rounded-md bg-[#fff6df] px-4 py-3 text-sm leading-6 text-[#7a4b12]">
+                실제 표절 검사가 아니라 AI의 연상 기반 참고용입니다. 특정 작품이 아닌 장르 전형을 보여줍니다.
+              </p>
+              {analysis.similarWorks.length === 0 ? (
+                <p className="mt-3 text-sm text-[var(--muted)]">
+                  현재 감지된 양산형 유사 전개 후보가 없습니다.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {analysis.similarWorks.map((work, index) => (
+                    <article
+                      className="rounded-md border border-[var(--line)] p-4"
+                      key={`${index}-${work.pattern}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className={severityClass(work.similarity)}>
+                          {severityLabels[work.similarity] ?? work.similarity}
+                        </Badge>
+                        <h3 className="font-semibold">{work.pattern}</h3>
+                      </div>
+                      <p className="mt-3 text-sm leading-6">{work.sharedElements}</p>
+                      <p className="mt-2 text-sm text-[var(--muted)]">{work.differentiation}</p>
                     </article>
                   ))}
                 </div>
@@ -617,26 +668,28 @@ function softenRecommendation(recommendation: string) {
 
 function ReportCompanion({
   characterCount,
+  clicheCount,
   issueCount,
   recommendationCount,
+  similarWorkCount,
   storyBeatCount,
   timelineCount,
 }: {
   characterCount: number;
+  clicheCount: number;
   issueCount: number;
   recommendationCount: number;
+  similarWorkCount: number;
   storyBeatCount: number;
   timelineCount: number;
 }) {
   const items: Array<[string, number]> = [
     ["핵심 사건", storyBeatCount],
-    ...(!FOCUS_MVP
-      ? [
-          ["타임라인", timelineCount],
-          ["등장인물", characterCount],
-        ] as Array<[string, number]>
-      : []),
+    ["타임라인", timelineCount],
+    ["등장인물", characterCount],
     ["설정 충돌", issueCount],
+    ["클리셰", clicheCount],
+    ["유사 전개", similarWorkCount],
     ["다듬기 제안", recommendationCount],
   ];
 

@@ -1,11 +1,8 @@
 "use client";
 
 import {
-  AlertTriangle,
   BarChart3,
-  Clock3,
   FileText,
-  GitBranch,
   Globe2,
   LayoutDashboard,
   PencilLine,
@@ -17,7 +14,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { Fragment } from "react";
-import { FOCUS_MVP } from "@/lib/feature-flags";
 
 const navGroups = [
   {
@@ -32,13 +28,7 @@ const navGroups = [
   },
   {
     title: "AI 분석",
-    links: [
-      { label: "분석 리포트", href: "/analysis", icon: BarChart3 },
-      { label: "스토리라인", href: "/storyline", icon: GitBranch },
-      { label: "타임라인", href: "/timeline", icon: Clock3 },
-      { label: "사건 비중", href: "/event-weights", icon: BarChart3 },
-      { label: "설정 충돌", href: "/issues", icon: AlertTriangle },
-    ],
+    links: [{ label: "분석 리포트", href: "/analysis", icon: BarChart3 }],
   },
   {
     title: "관리",
@@ -48,8 +38,6 @@ const navGroups = [
     ],
   },
 ] as const;
-
-const focusMvpAnalysisHrefs = new Set(["/analysis", "/issues"]);
 
 export function WorkspaceNav({
   compact = false,
@@ -87,7 +75,7 @@ export function WorkspaceNav({
             />
           ) : null}
 
-          {visibleLinks(group).map((link) => {
+          {group.links.map((link) => {
             const href =
               "global" in link && link.global
                 ? `${link.href}?returnTo=${encodeURIComponent(pathname)}`
@@ -130,12 +118,4 @@ export function WorkspaceNav({
       ))}
     </nav>
   );
-}
-
-function visibleLinks(group: (typeof navGroups)[number]) {
-  if (FOCUS_MVP && group.title === "AI 분석") {
-    return group.links.filter((link) => focusMvpAnalysisHrefs.has(link.href));
-  }
-
-  return group.links;
 }

@@ -1,6 +1,11 @@
 import { notFound } from "next/navigation";
 import { WritingWorkspace } from "@/components/writing-workspace";
-import { getLatestAnalysis, getManuscripts, getProject } from "@/lib/data";
+import {
+  getLatestAnalysis,
+  getManuscript,
+  getProject,
+  getWritingManuscriptSummaries,
+} from "@/lib/data";
 
 export default async function WritePage({
   params,
@@ -13,7 +18,7 @@ export default async function WritePage({
   const { manuscriptId } = await searchParams;
   const [project, manuscripts, latestAnalysis] = await Promise.all([
     getProject(projectId),
-    getManuscripts(projectId),
+    getWritingManuscriptSummaries(projectId),
     getLatestAnalysis(projectId),
   ]);
 
@@ -21,6 +26,13 @@ export default async function WritePage({
     notFound();
   }
 
+  const initialManuscriptId =
+    manuscriptId && manuscripts.some((manuscript) => manuscript.id === manuscriptId)
+      ? manuscriptId
+      : manuscripts[0]?.id ?? null;
+  const initialManuscript = initialManuscriptId
+    ? await getManuscript(projectId, initialManuscriptId)
+    : null;
   const nextChapterNumber =
     manuscripts.reduce(
       (maxChapter, manuscript) => Math.max(maxChapter, manuscript.chapterNumber),
@@ -28,24 +40,34 @@ export default async function WritePage({
     ) + 1;
   const workspaceKey = [
     project.id,
-    manuscriptId ?? "",
+    initialManuscriptId ?? "",
     manuscripts.length,
     ...manuscripts.map((manuscript) => manuscript.updatedAt.getTime()),
   ].join(":");
 
   return (
     <WritingWorkspace
-      initialManuscriptId={manuscriptId ?? null}
+      initialManuscript={
+        initialManuscript
+          ? {
+              id: initialManuscript.id,
+              chapterNumber: initialManuscript.chapterNumber,
+              title: initialManuscript.title,
+              body: initialManuscript.body,
+              contentHtml: initialManuscript.contentHtml,
+              contentJson: initialManuscript.contentJson,
+              editorSettings: initialManuscript.editorSettings,
+              memo: initialManuscript.memo,
+              updatedAt: initialManuscript.updatedAt.toISOString(),
+            }
+          : null
+      }
       key={workspaceKey}
       manuscripts={manuscripts.map((manuscript) => ({
         id: manuscript.id,
         chapterNumber: manuscript.chapterNumber,
         title: manuscript.title,
-        body: manuscript.body,
-        contentHtml: manuscript.contentHtml,
-        contentJson: manuscript.contentJson,
-        editorSettings: manuscript.editorSettings,
-        memo: manuscript.memo,
+        characterCount: manuscript.characterCount,
         updatedAt: manuscript.updatedAt.toISOString(),
       }))}
       insight={

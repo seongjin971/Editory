@@ -10,6 +10,9 @@ Analyze the project and manuscripts for:
 - chronological timeline
 - event extraction and proportions
 - character concepts and arcs
+- explicit relationships between character pairs
+- cliché and overused-trope detection
+- resemblance to mass-market genre patterns (describe trope categories only, never real titles)
 - plot-to-manuscript mapping
 - consistency issues
 - pacing and tension diagnosis
@@ -18,6 +21,7 @@ Use Korean for all reader-facing analysis fields.
 Use only the provided manuscript text. Do not invent copyrighted worlds, famous characters, or unsupported facts.
 Keep recommendations practical for a fiction writer. Preserve the author's voice; analyze structure instead of rewriting the manuscript.
 If the manuscript is short, produce fewer high-confidence items instead of padding the result.
+인물 쌍의 명시적 관계를 relationships로 추출. source/target은 characters의 이름과 일치시키고, type은 가족=family, 우호/조력=ally, 적대/대립=hostile, 연인/부부=romance, 그 외=neutral, label은 한국어 관계 표현(모자/부녀/부부/연인/대립/조력 등). 불확실하면 비우지 말고 생략.
 `;
 
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
@@ -71,6 +75,9 @@ const storyAnalysisJsonSchema = {
     "storyline",
     "timeline",
     "characters",
+    "relationships",
+    "cliches",
+    "similarWorks",
     "eventWeights",
     "consistencyIssues",
     "recommendations",
@@ -171,6 +178,53 @@ const storyAnalysisJsonSchema = {
           arcSummary: stringSchema,
           firstAppearanceChapter: stringSchema,
           importanceScore: { type: "integer", minimum: 0, maximum: 100 },
+        },
+      },
+    },
+    relationships: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["source", "target", "type", "label"],
+        properties: {
+          source: stringSchema,
+          target: stringSchema,
+          type: {
+            type: "string",
+            enum: ["family", "ally", "hostile", "romance", "neutral"],
+          },
+          label: { type: "string", maxLength: 60 },
+        },
+      },
+    },
+    cliches: {
+      type: "array",
+      maxItems: 6,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["trope", "severity", "description", "suggestion"],
+        properties: {
+          trope: { type: "string", maxLength: 60 },
+          severity: { type: "string", enum: ["low", "medium", "high"] },
+          description: { type: "string", maxLength: 200 },
+          suggestion: { type: "string", maxLength: 200 },
+        },
+      },
+    },
+    similarWorks: {
+      type: "array",
+      maxItems: 6,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["pattern", "similarity", "sharedElements", "differentiation"],
+        properties: {
+          pattern: { type: "string", maxLength: 60 },
+          similarity: { type: "string", enum: ["low", "medium", "high"] },
+          sharedElements: { type: "string", maxLength: 200 },
+          differentiation: { type: "string", maxLength: 200 },
         },
       },
     },
@@ -411,6 +465,9 @@ function buildUserPrompt(
     "- Use the exact diagnosis values 부족, 적정, 과다.",
     "- If there is no clear consistency issue, return an empty consistencyIssues array.",
     "- Make confidence a number between 0 and 1.",
+    "- 인물 쌍의 명시적 관계를 relationships로 추출. source/target은 characters의 이름과 일치시키고, type은 가족=family, 우호/조력=ally, 적대/대립=hostile, 연인/부부=romance, 그 외=neutral, label은 한국어 관계 표현(모자/부녀/부부/연인/대립/조력 등). 불확실하면 비우지 말고 생략.",
+    "- cliches: 진부한 표현·전개(클리셰)를 찾아 trope(전형 이름), severity(low/medium/high), description(어디서 어떻게 나타나는지), suggestion(비트는 방법)으로 정리. 없으면 빈 배열.",
+    "- similarWorks: 작품이 떠올리게 하는 양산형 장르 전형을 pattern(예: 회귀 복수극, 악역 영애물), similarity(low/medium/high), sharedElements(겹치는 요소), differentiation(차별화 제안)으로 정리. 특정 실제 작품명·인물명은 절대 쓰지 말 것. 불확실하면 생략.",
   ].join("\n");
 }
 

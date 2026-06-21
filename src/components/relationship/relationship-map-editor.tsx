@@ -36,13 +36,18 @@ import {
   LayoutGrid,
   Plus,
   Redo2,
+  Sparkles,
   Trash2,
   Undo2,
   X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import type { ChangeEvent, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { saveRelationshipMap } from "@/app/actions";
+import {
+  generateRelationshipMapFromAnalysis,
+  saveRelationshipMap,
+} from "@/app/actions";
 import { RELATIONSHIP_EDITOR_V2 } from "@/lib/feature-flags";
 import type { RelationshipMap } from "@/lib/validation";
 
@@ -131,9 +136,18 @@ export function RelationshipMapEditor({
   initialMap: RelationshipMap;
   projectId: string;
 }) {
+  const initialMapKey = [
+    initialMap.nodes.map((node) => node.id).join(","),
+    initialMap.edges.map((edge) => edge.id).join(","),
+  ].join("|");
+
   return (
     <ReactFlowProvider>
-      <RelationshipMapEditorInner initialMap={initialMap} projectId={projectId} />
+      <RelationshipMapEditorInner
+        initialMap={initialMap}
+        key={initialMapKey}
+        projectId={projectId}
+      />
     </ReactFlowProvider>
   );
 }
@@ -159,6 +173,10 @@ function RelationshipMapEditorInner({
   const [past, setPast] = useState<FlowSnapshot[]>([]);
   const [future, setFuture] = useState<FlowSnapshot[]>([]);
   const [actionToast, setActionToast] = useState<ActionToastState | null>(null);
+  const [analysisDraftBusy, setAnalysisDraftBusy] = useState(false);
+  const [analysisDraftMessage, setAnalysisDraftMessage] = useState<string | null>(
+    null,
+  );
   const [saveMessage, setSaveMessage] = useState("저장됨");
   const [saveError, setSaveError] = useState<string | null>(null);
   const dirtyRef = useRef(false);
@@ -169,6 +187,7 @@ function RelationshipMapEditorInner({
   });
   const saveTimerRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLElement | null>(null);
+  const router = useRouter();
   const { fitView } = useReactFlow<CharacterFlowNode, RelationshipFlowEdge>();
 
   const selectedFlowNode =
@@ -225,11 +244,12 @@ function RelationshipMapEditorInner({
         dirtyRef.current = true;
         setSaveError(message);
         setSaveMessage("저장 실패");
-        return;
+        return false;
       }
 
       setSaveError(null);
       setSaveMessage("저장됨");
+      return true;
     } catch (error) {
       const message =
         error instanceof Error && error.message ? error.message : "저장 실패";
@@ -237,6 +257,7 @@ function RelationshipMapEditorInner({
       dirtyRef.current = true;
       setSaveError(message);
       setSaveMessage("저장 실패");
+      return false;
     }
   }, []);
 
@@ -526,6 +547,61 @@ function RelationshipMapEditorInner({
     });
   }
 
+  async function createAnalysisDraft(overwrite = false) {
+    setAnalysisDraftBusy(true);
+    setAnalysisDraftMessage(null);
+
+    try {
+      if (dirtyRef.current) {
+        const saved = await flushSave();
+
+        if (!saved) {
+          setAnalysisDraftMessage(
+            "현재 관계도를 먼저 저장하지 못했습니다. 저장 후 다시 시도해 주세요.",
+          );
+          return;
+        }
+      }
+
+      let result = await generateRelationshipMapFromAnalysis({
+        projectId,
+        overwrite,
+      });
+
+      if ("needsConfirm" in result && result.needsConfirm) {
+        if (!window.confirm("기존 관계도를 분석 초안으로 덮어쓸까요?")) {
+          return;
+        }
+
+        result = await generateRelationshipMapFromAnalysis({
+          projectId,
+          overwrite: true,
+        });
+      }
+
+      if ("error" in result && result.error) {
+        setAnalysisDraftMessage(result.error);
+        return;
+      }
+
+      if ("ok" in result && result.ok) {
+        setAnalysisDraftMessage(
+          `분석 초안 생성됨: ${result.nodeCount}명 · ${result.edgeCount}개 관계`,
+        );
+        router.refresh();
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "분석 초안을 만들지 못했습니다.";
+
+      setAnalysisDraftMessage(message);
+    } finally {
+      setAnalysisDraftBusy(false);
+    }
+  }
+
   function updateNode(nodeId: string, patch: Partial<RelationshipMapNode>) {
     markDirty();
     setNodes((current) =>
@@ -614,6 +690,15 @@ function RelationshipMapEditorInner({
             자동 정렬
           </button>
           <button
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#9cc2bc] bg-[#eef7f4] px-3 text-sm font-semibold text-[#256165] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={analysisDraftBusy}
+            onClick={() => void createAnalysisDraft()}
+            type="button"
+          >
+            <Sparkles aria-hidden="true" className="h-4 w-4" />
+            {analysisDraftBusy ? "생성 중" : "분석 초안"}
+          </button>
+          <button
             aria-label="되돌리기"
             className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[#25302b] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
             disabled={past.length === 0}
@@ -662,6 +747,15 @@ function RelationshipMapEditorInner({
           </span>
         </div>
       </div>
+
+      {analysisDraftMessage ? (
+        <div
+          className="rounded-lg border border-[#b7d5cf] bg-[#eef7f4] px-4 py-3 text-sm font-semibold text-[#256165]"
+          role="status"
+        >
+          {analysisDraftMessage}
+        </div>
+      ) : null}
 
       <div
         className={
@@ -717,6 +811,15 @@ function RelationshipMapEditorInner({
                   <span className="font-semibold">점을 끌어</span> 다른 인물과 연결하세요
                 </li>
               </ol>
+              <button
+                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={analysisDraftBusy}
+                onClick={() => void createAnalysisDraft()}
+                type="button"
+              >
+                <Sparkles aria-hidden="true" className="h-4 w-4" />
+                분석 결과로 초안 만들기
+              </button>
             </div>
           ) : null}
           {nodes.length > 0 ? (

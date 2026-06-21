@@ -2,6 +2,8 @@ import { FilePlus2, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { deleteManuscript } from "@/app/actions";
 import { EmptyState } from "@/components/empty-state";
+import { ManuscriptExportButton } from "@/components/manuscript-export-button";
+import { ManuscriptSearch } from "@/components/manuscript-search";
 import { ProjectWorkspaceFrame } from "@/components/project-workspace-frame";
 import { SubmitButton } from "@/components/submit-button";
 import { getManuscriptSummaries } from "@/lib/data";
@@ -28,7 +30,7 @@ export default async function ManuscriptListPage({
           totalCharacters={totalCharacters}
         />
       }
-      companionTitle="원고 요약"
+      companionTitle="원고 현황"
       eyebrow="원고"
       meta={`${manuscripts.length}개 챕터 · ${formatNumber(totalCharacters)}자`}
       pageKey="manuscripts"
@@ -36,7 +38,12 @@ export default async function ManuscriptListPage({
       title="챕터 목록"
     >
       <div className="space-y-5">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <ManuscriptExportButton
+            label="전체 내보내기"
+            projectId={projectId}
+            size="md"
+          />
           <Link
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-white"
             href={`/projects/${projectId}/manuscripts/new`}
@@ -45,6 +52,8 @@ export default async function ManuscriptListPage({
             새 원고
           </Link>
         </div>
+
+        <ManuscriptSearch projectId={projectId} />
 
         {manuscripts.length === 0 ? (
           <EmptyState title="원고가 비어 있습니다">
@@ -94,6 +103,11 @@ export default async function ManuscriptListPage({
                       <Pencil aria-hidden="true" className="h-4 w-4" />
                       쓰기
                     </Link>
+                    <ManuscriptExportButton
+                      label="내보내기"
+                      manuscriptId={manuscript.id}
+                      projectId={projectId}
+                    />
                     <form action={deleteManuscript}>
                       <input name="projectId" type="hidden" value={projectId} />
                       <input name="manuscriptId" type="hidden" value={manuscript.id} />
