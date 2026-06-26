@@ -120,8 +120,7 @@ function fontFamilyValue(fontFamily: EditorSettings["fontFamily"]) {
   const families = {
     system:
       'var(--font-geist-sans), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
-    serif:
-      '"Nanum Myeongjo", "Batang", "AppleMyungjo", "Times New Roman", serif',
+    serif: 'var(--font-nanum-myeongjo), "Batang", "AppleMyungjo", serif',
     sans: 'var(--font-geist-sans), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
     mono: 'var(--font-geist-mono), "Cascadia Mono", Consolas, monospace',
   };

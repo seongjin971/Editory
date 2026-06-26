@@ -81,12 +81,14 @@ type ActionToastState = {
   message: string;
 };
 
-const edgeColors: Record<EdgeType, string> = {
-  family: "#3f9d6e",
-  ally: "#3f7f9d",
-  hostile: "#c0504d",
-  romance: "#d9789a",
-  neutral: "#9aa6a0",
+type RelationshipThemeColors = Record<EdgeType, string>;
+
+const relationshipColorVariables: Record<EdgeType, string> = {
+  family: "--rel-family",
+  ally: "--rel-ally",
+  hostile: "--rel-hostile",
+  romance: "--rel-romance",
+  neutral: "--rel-neutral",
 };
 
 const edgeDashPatterns: Record<EdgeType, string | undefined> = {
@@ -106,19 +108,15 @@ const edgeTypeLabels: Record<EdgeType, string> = {
 };
 
 const edgeTypes = Object.keys(edgeTypeLabels) as EdgeType[];
-const characterColorPresets = [
-  "#3f7f9d",
-  "#8a6fb0",
-  "#5a9bd4",
-  "#d9789a",
-  "#6fae8a",
-  "#c98a3d",
-  "#9aa6a0",
-  "#c0504d",
+const characterColorPresetTypes: EdgeType[] = [
+  "ally",
+  "romance",
+  "family",
+  "neutral",
+  "hostile",
 ];
+const themeChangeEventName = "editory:theme-change";
 const nodeOrigin: NodeOrigin = [0.5, 0.5];
-const nodeTypes: NodeTypes = { character: CharacterNode };
-const relationshipEdgeTypes: EdgeTypes = { relationship: RelationshipEdge };
 const groupBoxPaddingX = 95;
 const groupBoxPaddingY = 100;
 const groupBoxMinWidth = 190;
@@ -128,6 +126,40 @@ const autoLayoutNodeGapY = 170;
 const autoLayoutClusterGapX = 300;
 const autoLayoutClusterGapY = 260;
 const autoLayoutMaxNodesPerRow = 3;
+
+function readRelationshipThemeColors(): RelationshipThemeColors {
+  const root =
+    typeof document === "undefined" ? null : document.documentElement;
+  const styles = root ? getComputedStyle(root) : null;
+
+  return Object.fromEntries(
+    edgeTypes.map((type) => {
+      const variableName = relationshipColorVariables[type];
+      const color = styles?.getPropertyValue(variableName).trim();
+
+      return [type, color || `var(${variableName})`];
+    }),
+  ) as RelationshipThemeColors;
+}
+
+function useRelationshipThemeColors() {
+  const [colors, setColors] = useState(readRelationshipThemeColors);
+
+  useEffect(() => {
+    function syncColors() {
+      setColors(readRelationshipThemeColors());
+    }
+
+    syncColors();
+    window.addEventListener(themeChangeEventName, syncColors);
+
+    return () => {
+      window.removeEventListener(themeChangeEventName, syncColors);
+    };
+  }, []);
+
+  return colors;
+}
 
 export function RelationshipMapEditor({
   initialMap,
@@ -189,6 +221,29 @@ function RelationshipMapEditorInner({
   const canvasRef = useRef<HTMLElement | null>(null);
   const router = useRouter();
   const { fitView } = useReactFlow<CharacterFlowNode, RelationshipFlowEdge>();
+  const relationshipColors = useRelationshipThemeColors();
+  const characterColorPresets = useMemo(
+    () => characterColorPresetTypes.map((type) => relationshipColors[type]),
+    [relationshipColors],
+  );
+  const nodeTypes = useMemo<NodeTypes>(
+    () => ({
+      character: function CharacterNodeRenderer(props: NodeProps<CharacterFlowNode>) {
+        return <CharacterNode {...props} />;
+      },
+    }),
+    [],
+  );
+  const relationshipEdgeTypes = useMemo<EdgeTypes>(
+    () => ({
+      relationship: function RelationshipEdgeRenderer(
+        props: EdgeProps<RelationshipFlowEdge>,
+      ) {
+        return <RelationshipEdge {...props} colors={relationshipColors} />;
+      },
+    }),
+    [relationshipColors],
+  );
 
   const selectedFlowNode =
     selection?.type === "node"
@@ -515,7 +570,7 @@ function RelationshipMapEditorInner({
           y: 140 + Math.floor(index / 5) * 120,
         },
         data: {
-          color: "#9cc2bc",
+          color: relationshipColors.neutral,
           group: "",
           imageUrl: "",
           label: `인물 ${index + 1}`,
@@ -732,7 +787,7 @@ function RelationshipMapEditorInner({
               <div className="space-y-2 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-3 shadow-xl">
                 {edgeTypes.map((type) => (
                   <span className="flex items-center gap-2" key={type}>
-                    <RelationshipLineSample type={type} />
+                    <RelationshipLineSample colors={relationshipColors} type={type} />
                     {edgeTypeLabels[type]}
                   </span>
                 ))}
@@ -871,6 +926,7 @@ function RelationshipMapEditorInner({
             ) : null}
             {selectedNode ? (
               <NodeInspector
+                characterColorPresets={characterColorPresets}
                 groupOptions={groupOptions}
                 node={selectedNode}
                 onChange={(patch) => updateNode(selectedNode.id, patch)}
@@ -1158,6 +1214,7 @@ function CharacterNode({
 }
 
 function RelationshipEdge({
+  colors,
   data,
   id,
   selected,
@@ -1167,10 +1224,10 @@ function RelationshipEdge({
   targetPosition,
   targetX,
   targetY,
-}: EdgeProps<RelationshipFlowEdge>) {
+}: EdgeProps<RelationshipFlowEdge> & { colors: RelationshipThemeColors }) {
   const relType = data?.relType ?? "neutral";
   const label = data?.label ?? "";
-  const color = edgeColors[relType];
+  const color = colors[relType];
   const [edgePath, labelX, labelY] = getBezierPath({
     sourcePosition,
     sourceX,
@@ -1202,7 +1259,7 @@ function RelationshipEdge({
             }}
           >
             {relType === "romance" ? (
-              <span className="text-[#d9789a]">❤</span>
+              <span style={{ color: colors.romance }}>❤</span>
             ) : null}
             {label ? <span className="truncate">{label}</span> : null}
           </div>
@@ -1212,12 +1269,18 @@ function RelationshipEdge({
   );
 }
 
-function RelationshipLineSample({ type }: { type: EdgeType }) {
+function RelationshipLineSample({
+  colors,
+  type,
+}: {
+  colors: RelationshipThemeColors;
+  type: EdgeType;
+}) {
   return (
     <span className="relative inline-flex h-3 w-6 shrink-0 items-center">
       <svg aria-hidden="true" height="12" viewBox="0 0 24 12" width="24">
         <line
-          stroke={edgeColors[type]}
+          stroke={colors[type]}
           strokeDasharray={edgeDashPatterns[type]}
           strokeLinecap="round"
           strokeWidth="3"
@@ -1230,7 +1293,8 @@ function RelationshipLineSample({ type }: { type: EdgeType }) {
       {type === "romance" ? (
         <span
           aria-hidden="true"
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--panel)] text-[9px] leading-none text-[#d9789a]"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--panel)] text-[9px] leading-none"
+          style={{ color: colors.romance }}
         >
           ❤
         </span>
@@ -1297,11 +1361,13 @@ function createFlowSnapshot(
 }
 
 function NodeInspector({
+  characterColorPresets,
   groupOptions,
   node,
   onChange,
   onDelete,
 }: {
+  characterColorPresets: string[];
   groupOptions: string[];
   node: RelationshipMapNode;
   onChange: (patch: Partial<RelationshipMapNode>) => void;

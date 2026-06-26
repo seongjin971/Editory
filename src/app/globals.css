@@ -20,6 +20,11 @@
   --warning-soft: #fff6df;
   --danger: #a33d3d;
   --danger-soft: #fff5f5;
+  --rel-family: #3f9d6e;
+  --rel-ally: #3f7f9d;
+  --rel-hostile: #c0504d;
+  --rel-romance: #d9789a;
+  --rel-neutral: #9aa6a0;
   color-scheme: light;
 }
 
@@ -43,6 +48,11 @@
   --warning-soft: #2f2516;
   --danger: #ff8e8e;
   --danger-soft: #321d1f;
+  --rel-family: #77b894;
+  --rel-ally: #79a9c4;
+  --rel-hostile: #d28482;
+  --rel-romance: #d895ad;
+  --rel-neutral: #b2bbb5;
   color-scheme: dark;
 }
 
