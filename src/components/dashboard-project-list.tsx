@@ -146,112 +146,187 @@ export function DashboardProjectList({ projects }: DashboardProjectListProps) {
             </span>
           ) : null}
         </div>
-        <div className="grid grid-cols-[minmax(360px,1.6fr)_170px_90px_100px_90px_120px] border-b border-[var(--line)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-bold text-[var(--muted)] max-lg:hidden">
-          <span>프로젝트</span>
-          <span>수정일</span>
-          <span className="text-center">원고</span>
-          <span className="text-center">등장인물</span>
-          <span className="text-center">사건</span>
-          <span />
-        </div>
-        <div className="divide-y divide-[var(--line)]">
+        <div className="divide-y divide-[var(--line)] lg:hidden">
           {filteredProjects.map((project) => (
-            <article
-              className="group grid gap-4 px-4 py-4 transition-colors hover:bg-[var(--panel-soft)] lg:grid-cols-[minmax(360px,1.6fr)_170px_90px_100px_90px_120px] lg:items-center"
-              key={project.id}
-            >
+            <article className="space-y-3 px-4 py-4" key={project.id}>
               <button
-                className="min-w-0 text-left"
+                className="block min-w-0 text-left"
                 onClick={() => openProject(project.id)}
                 type="button"
               >
-                <h3 className="truncate font-semibold text-[var(--foreground)]">
+                <h3 className="line-clamp-2 font-semibold text-[var(--foreground)]">
                   {project.title}
                 </h3>
                 <p className="mt-1 line-clamp-1 text-sm text-[var(--muted)]">
                   {project.description || "프로젝트 설명 없음"}
                 </p>
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold text-[var(--muted)]">
-                  {project.genre ? (
-                    <span className="rounded-full border border-[var(--line)] px-2 py-0.5">
-                      {project.genre}
-                    </span>
-                  ) : null}
-                  {project.targetAudience ? (
-                    <span className="rounded-full border border-[var(--line)] px-2 py-0.5">
-                      {project.targetAudience}
-                    </span>
-                  ) : null}
-                </div>
+                <ProjectTags project={project} />
               </button>
-              <span className="whitespace-nowrap text-xs font-medium text-[var(--muted)]">
-                {project.updatedAtLabel}
-              </span>
-              <span className="text-center text-sm font-bold tabular-nums">
-                {project.manuscriptCount}
-              </span>
-              <span className="text-center text-sm font-bold tabular-nums">
-                {project.characterCount}
-              </span>
-              <span className="text-center text-sm font-bold tabular-nums">
-                {project.eventCount}
-              </span>
-              <div className="flex items-center justify-end gap-1">
-                <Link
-                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-3 text-sm font-semibold text-white transition hover:bg-[var(--accent-strong)]"
-                  href={`/projects/${project.id}/write`}
-                >
-                  쓰기
-                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                </Link>
-                <details className="relative">
-                  <summary
-                    aria-label={`${project.title} 프로젝트 작업`}
-                    className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md border border-transparent text-[var(--muted)] transition hover:border-[var(--line)] hover:bg-[var(--panel)] hover:text-[var(--foreground)] [&::-webkit-details-marker]:hidden"
-                    title="프로젝트 작업"
-                  >
-                    <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
-                  </summary>
-                  <div className="absolute right-0 top-11 z-20 w-44 rounded-md border border-[var(--line)] bg-[var(--panel)] p-1.5 shadow-[var(--shadow-soft)]">
-                    <form
-                      action={deleteProject}
-                      onSubmit={(event) => {
-                        const confirmed = window.confirm(
-                          `"${project.title}" 프로젝트를 삭제할까요?\n원고와 분석 결과도 함께 삭제되며 되돌릴 수 없습니다.`,
-                        );
 
-                        if (!confirmed) {
-                          event.preventDefault();
-                        }
-                      }}
-                    >
-                      <input name="projectId" type="hidden" value={project.id} />
-                      <SubmitButton
-                        className="h-9 w-full justify-start whitespace-nowrap px-3"
-                        pendingText="삭제 중"
-                        variant="danger"
-                      >
-                        <Trash2 aria-hidden="true" className="h-4 w-4" />
-                        프로젝트 삭제
-                      </SubmitButton>
-                    </form>
-                  </div>
-                </details>
+              <div className="rounded-lg bg-[var(--panel-soft)] p-3 text-xs text-[var(--muted)]">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    <span className="font-bold text-[var(--foreground)]">상태</span>{" "}
+                    원고 {project.manuscriptCount} · 인물 {project.characterCount} · 사건{" "}
+                    {project.eventCount}
+                  </span>
+                  <span>
+                    <span className="font-bold text-[var(--foreground)]">최근 수정</span>{" "}
+                    {project.updatedAtLabel}
+                  </span>
+                </div>
               </div>
+
+              <ProjectActions mobile project={project} />
             </article>
           ))}
           {filteredProjects.length === 0 ? (
-            <div className="px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-[var(--foreground)]">
-                검색 결과가 없습니다
-              </p>
-              <p className="mt-1 text-sm text-[var(--muted)]">
-                다른 제목으로 다시 검색해 보세요.
-              </p>
-            </div>
+            <EmptyProjectList />
           ) : null}
         </div>
+
+        <div className="hidden lg:block">
+          <div className="grid grid-cols-[minmax(360px,1.6fr)_170px_90px_100px_90px_120px] border-b border-[var(--line)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-bold text-[var(--muted)]">
+            <span>프로젝트</span>
+            <span>수정일</span>
+            <span className="text-center">원고</span>
+            <span className="text-center">등장인물</span>
+            <span className="text-center">사건</span>
+            <span />
+          </div>
+          <div className="divide-y divide-[var(--line)]">
+            {filteredProjects.map((project) => (
+              <article
+                className="group grid grid-cols-[minmax(360px,1.6fr)_170px_90px_100px_90px_120px] items-center gap-4 px-4 py-4 transition-colors hover:bg-[var(--panel-soft)]"
+                key={project.id}
+              >
+                <button
+                  className="min-w-0 text-left"
+                  onClick={() => openProject(project.id)}
+                  type="button"
+                >
+                  <h3 className="truncate font-semibold text-[var(--foreground)]">
+                    {project.title}
+                  </h3>
+                  <p className="mt-1 line-clamp-1 text-sm text-[var(--muted)]">
+                    {project.description || "프로젝트 설명 없음"}
+                  </p>
+                  <ProjectTags project={project} />
+                </button>
+                <span className="whitespace-nowrap text-xs font-medium text-[var(--muted)]">
+                  {project.updatedAtLabel}
+                </span>
+                <span className="text-center text-sm font-bold tabular-nums">
+                  {project.manuscriptCount}
+                </span>
+                <span className="text-center text-sm font-bold tabular-nums">
+                  {project.characterCount}
+                </span>
+                <span className="text-center text-sm font-bold tabular-nums">
+                  {project.eventCount}
+                </span>
+                <ProjectActions project={project} />
+              </article>
+            ))}
+            {filteredProjects.length === 0 ? (
+              <EmptyProjectList />
+            ) : null}
+          </div>
+        </div>
       </section>
+    </div>
+  );
+}
+
+function ProjectTags({ project }: { project: DashboardProject }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold text-[var(--muted)]">
+      {project.genre ? (
+        <span className="rounded-full border border-[var(--line)] px-2 py-0.5">
+          {project.genre}
+        </span>
+      ) : null}
+      {project.targetAudience ? (
+        <span className="rounded-full border border-[var(--line)] px-2 py-0.5">
+          {project.targetAudience}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function ProjectActions({
+  mobile = false,
+  project,
+}: {
+  mobile?: boolean;
+  project: DashboardProject;
+}) {
+  return (
+    <div
+      className={
+        mobile
+          ? "flex items-center gap-1 sm:justify-end"
+          : "flex items-center justify-end gap-1"
+      }
+    >
+      <Link
+        className={
+          mobile
+            ? "inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-3 text-sm font-semibold text-white transition hover:bg-[var(--accent-strong)] sm:flex-none"
+            : "inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-3 text-sm font-semibold text-white transition hover:bg-[var(--accent-strong)]"
+        }
+        href={`/projects/${project.id}/write`}
+      >
+        쓰기
+        <ArrowRight aria-hidden="true" className="h-4 w-4" />
+      </Link>
+      <details className="relative">
+        <summary
+          aria-label={`${project.title} 프로젝트 작업`}
+          className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md border border-transparent text-[var(--muted)] transition hover:border-[var(--line)] hover:bg-[var(--panel)] hover:text-[var(--foreground)] [&::-webkit-details-marker]:hidden"
+          title="프로젝트 작업"
+        >
+          <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+        </summary>
+        <div className="absolute right-0 top-11 z-20 w-44 rounded-md border border-[var(--line)] bg-[var(--panel)] p-1.5 shadow-[var(--shadow-soft)]">
+          <form
+            action={deleteProject}
+            onSubmit={(event) => {
+              const confirmed = window.confirm(
+                `"${project.title}" 프로젝트를 삭제할까요?\n원고와 분석 결과도 함께 삭제되며 되돌릴 수 없습니다.`,
+              );
+
+              if (!confirmed) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <input name="projectId" type="hidden" value={project.id} />
+            <SubmitButton
+              className="h-9 w-full justify-start whitespace-nowrap px-3"
+              pendingText="삭제 중"
+              variant="danger"
+            >
+              <Trash2 aria-hidden="true" className="h-4 w-4" />
+              프로젝트 삭제
+            </SubmitButton>
+          </form>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function EmptyProjectList() {
+  return (
+    <div className="px-6 py-12 text-center">
+      <p className="text-sm font-semibold text-[var(--foreground)]">
+        검색 결과가 없습니다
+      </p>
+      <p className="mt-1 text-sm text-[var(--muted)]">
+        다른 제목으로 다시 검색해 보세요.
+      </p>
     </div>
   );
 }

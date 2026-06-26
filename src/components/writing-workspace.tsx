@@ -22,6 +22,7 @@ import {
 import { useRouter } from "next/navigation";
 import type {
   ChangeEvent,
+  CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
   ReactNode,
@@ -939,10 +940,9 @@ export function WritingWorkspace({
       onImageReferenceChange={setImageReference}
     />
   ) : null;
-  const companionStyle = { flex: `0 0 ${companionPercent}%` };
-  const editorStyle = showCompanion
-    ? { flex: "1 1 0%" }
-    : undefined;
+  const companionStyle = {
+    "--write-companion-basis": `${companionPercent}%`,
+  } as CSSProperties;
   const splitHandle = showCompanion ? (
     <SplitHandle
       dragging={draggingSplit}
@@ -975,14 +975,14 @@ export function WritingWorkspace({
 
       <div
         className={clsx(
-          "flex flex-col gap-3 md:gap-1",
-          showCompanion && "md:flex-row md:items-stretch",
+          "flex flex-col gap-3 lg:gap-1",
+          showCompanion && "lg:flex-row lg:items-stretch",
         )}
         ref={splitRef}
       >
         {layoutMode === "splitLeft" && companionPanel ? (
           <div
-            className="min-w-0 md:sticky md:top-4 md:self-start md:min-w-[280px]"
+            className="min-w-0 max-lg:order-2 lg:sticky lg:top-4 lg:self-start lg:min-w-[280px] lg:flex-[0_0_var(--write-companion-basis)]"
             style={companionStyle}
           >
             {companionPanel}
@@ -991,7 +991,12 @@ export function WritingWorkspace({
 
         {layoutMode === "splitLeft" ? splitHandle : null}
 
-        <div className="min-w-0 flex-1" style={editorStyle}>
+        <div
+          className={clsx(
+            "min-w-0 flex-1 max-lg:order-1",
+            showCompanion && "lg:flex-[1_1_0%]",
+          )}
+        >
           {editorPanel}
         </div>
 
@@ -999,7 +1004,7 @@ export function WritingWorkspace({
 
         {layoutMode === "splitRight" && companionPanel ? (
           <div
-            className="min-w-0 md:sticky md:top-4 md:self-start md:min-w-[280px]"
+            className="min-w-0 max-lg:order-2 lg:sticky lg:top-4 lg:self-start lg:min-w-[280px] lg:flex-[0_0_var(--write-companion-basis)]"
             style={companionStyle}
           >
             {companionPanel}
@@ -1036,7 +1041,7 @@ function SplitHandle({
       aria-valuemin={24}
       aria-valuenow={Math.round(value)}
       className={clsx(
-        "group hidden w-3 shrink-0 touch-none select-none cursor-col-resize items-center justify-center rounded-full transition md:flex",
+        "group hidden w-3 shrink-0 touch-none select-none cursor-col-resize items-center justify-center rounded-full transition lg:flex",
         dragging ? "bg-[var(--panel-soft)]" : "hover:bg-[var(--panel-soft)]",
       )}
       onKeyDown={onKeyDown}
@@ -1113,7 +1118,7 @@ function CompanionPanel({
   settings: EditorSettings;
 }) {
   return (
-    <aside className="flex h-full min-h-[720px] flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-sm md:h-[calc(100vh-2rem)] md:min-h-0">
+    <aside className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-sm lg:h-[calc(100vh-2rem)] lg:min-h-0">
       <div className="shrink-0 border-b border-[var(--line)] p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-[var(--accent)]">
           {companionSectionLabels[companionView]}

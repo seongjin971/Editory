@@ -157,7 +157,7 @@ export function ProjectShell({
     <div className="min-h-screen bg-[var(--background)]">
       <div
         className={clsx(
-          "mx-auto grid w-full gap-4 px-4 py-4 md:px-6",
+          "mx-auto grid w-full min-w-0 gap-4 px-4 py-4 md:px-6",
           workspaceMode
             ? "max-w-[1760px] md:grid-cols-[var(--project-sidebar-width)_minmax(0,1fr)]"
             : "max-w-[1560px] lg:grid-cols-[260px_minmax(0,1fr)]",
@@ -172,7 +172,7 @@ export function ProjectShell({
       >
         <aside
           className={clsx(
-            "relative rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] md:sticky md:top-4 md:h-[calc(100vh-32px)]",
+            "relative min-w-0 rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] md:sticky md:top-4 md:h-[calc(100vh-32px)]",
             workspaceMode ? "p-2 pr-3" : "p-4",
           )}
         >

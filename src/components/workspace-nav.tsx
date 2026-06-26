@@ -53,7 +53,7 @@ export function WorkspaceNav({
   return (
     <nav
       className={clsx(
-        "flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible",
+        "flex min-w-0 flex-wrap gap-2 overflow-visible lg:flex-col",
         compact && "items-center",
       )}
     >

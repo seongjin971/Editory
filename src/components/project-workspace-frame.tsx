@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, Maximize2, PanelLeft, PanelLeftClose, PanelRight } from "lucide-react";
-import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 
@@ -140,8 +140,9 @@ export function ProjectWorkspaceFrame({
     );
   }
 
-  const companionStyle = { flex: `0 0 ${panelPercent}%` };
-  const mainStyle = showCompanion ? { flex: "1 1 0%" } : undefined;
+  const companionStyle = {
+    "--workspace-panel-basis": `${panelPercent}%`,
+  } as CSSProperties;
 
   const companionPanel = showCompanion ? (
     <aside className="h-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
@@ -158,7 +159,7 @@ export function ProjectWorkspaceFrame({
       aria-valuemax={MAX_PANEL_PERCENT}
       aria-valuemin={MIN_PANEL_PERCENT}
       className={clsx(
-        "group hidden w-2 shrink-0 touch-none select-none cursor-col-resize items-center justify-center rounded-full transition md:flex",
+        "group hidden w-2 shrink-0 touch-none select-none cursor-col-resize items-center justify-center rounded-full transition lg:flex",
         dragging ? "bg-[var(--panel-soft)]" : "hover:bg-[var(--panel-soft)]",
       )}
       onKeyDown={handleKeyDown}
@@ -250,27 +251,38 @@ export function ProjectWorkspaceFrame({
 
       <div
         className={clsx(
-          "flex flex-col gap-3 md:gap-1",
-          showCompanion && "md:flex-row md:items-stretch",
+          "flex flex-col gap-3 lg:gap-1",
+          showCompanion && "lg:flex-row lg:items-stretch",
         )}
         ref={splitRef}
       >
         {layout === "splitLeft" && companionPanel ? (
-          <div className="min-w-0 md:min-w-[280px]" style={companionStyle}>
+          <div
+            className="min-w-0 max-lg:order-2 lg:min-w-[280px] lg:flex-[0_0_var(--workspace-panel-basis)]"
+            style={companionStyle}
+          >
             {companionPanel}
           </div>
         ) : null}
 
         {layout === "splitLeft" ? splitHandle : null}
 
-        <main className="min-w-0 flex-1" style={mainStyle}>
+        <main
+          className={clsx(
+            "min-w-0 flex-1 max-lg:order-1",
+            showCompanion && "lg:flex-[1_1_0%]",
+          )}
+        >
           {children}
         </main>
 
         {layout === "splitRight" ? splitHandle : null}
 
         {layout === "splitRight" && companionPanel ? (
-          <div className="min-w-0 md:min-w-[280px]" style={companionStyle}>
+          <div
+            className="min-w-0 max-lg:order-2 lg:min-w-[280px] lg:flex-[0_0_var(--workspace-panel-basis)]"
+            style={companionStyle}
+          >
             {companionPanel}
           </div>
         ) : null}
