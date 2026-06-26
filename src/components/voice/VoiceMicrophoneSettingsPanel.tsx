@@ -103,7 +103,7 @@ export function VoiceMicrophoneSettingsPanel() {
       <MicLevelBar active={previewing} getLevel={getPreviewLevel} suffix="테스트" />
 
       {previewError ? (
-        <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <p className="alert-danger rounded-lg p-3 text-sm">
           {previewError}
         </p>
       ) : null}

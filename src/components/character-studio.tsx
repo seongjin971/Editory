@@ -428,7 +428,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-xs font-bold text-[var(--muted)]">{label}</span>
+      <span className="field-label">{label}</span>
       <div className="mt-2">{children}</div>
     </label>
   );

@@ -14,13 +14,13 @@ type SubmitButtonProps = {
 
 const variantClass = {
   primary:
-    "bg-[var(--accent)] text-white hover:bg-[var(--accent-strong)] disabled:bg-[#8aa7a9]",
+    "bg-[var(--accent)] text-white hover:bg-[var(--accent-strong)] disabled:opacity-50",
   secondary:
-    "border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0] disabled:text-[var(--muted)]",
+    "border border-[var(--line)] bg-[var(--panel)] text-[var(--foreground)] hover:border-[var(--muted)] disabled:opacity-50",
   danger:
-    "border border-[var(--line)] bg-white text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:text-[var(--danger)]",
+    "border border-[var(--line)] bg-[var(--panel)] text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:opacity-50",
   cost:
-    "border border-[#f0c56b] bg-[var(--warning-soft)] text-[var(--warning)] hover:bg-[#ffe9a8] disabled:text-[#a98a48]",
+    "border border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)] hover:brightness-95 disabled:opacity-50",
 };
 
 export function SubmitButton({

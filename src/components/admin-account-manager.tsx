@@ -201,7 +201,7 @@ function ActionMessage({ state }: { state: AdminActionState }) {
     <p
       className={`mt-3 rounded-md border px-3 py-2 text-sm font-semibold ${
         state.error
-          ? "border-[var(--line)] bg-[var(--danger-soft)] text-[var(--danger)]"
+          ? "alert-danger"
           : "border-[var(--line)] bg-[var(--panel-soft)] text-[var(--foreground)]"
       }`}
       role="status"

@@ -13,7 +13,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
     <form action={formAction} className="mt-8 space-y-4">
       <input name="next" type="hidden" value={nextPath} />
       <label className="block">
-        <span className="text-sm font-bold text-[var(--foreground)]">이메일</span>
+        <span className="field-label">이메일</span>
         <input
           autoComplete="email"
           className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
@@ -23,7 +23,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
         />
       </label>
       <label className="block">
-        <span className="text-sm font-bold text-[var(--foreground)]">비밀번호</span>
+        <span className="field-label">비밀번호</span>
         <input
           autoComplete="current-password"
           className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
@@ -32,7 +32,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
         />
       </label>
       {state.error ? (
-        <p className="rounded-md border border-[var(--line)] bg-[var(--danger-soft)] px-3 py-2 text-sm font-semibold text-[var(--danger)]">
+        <p className="alert-danger rounded-md px-3 py-2 text-sm font-semibold">
           {state.error}
         </p>
       ) : null}

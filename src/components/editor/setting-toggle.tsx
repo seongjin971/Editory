@@ -8,7 +8,7 @@ export function SettingToggle({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className="flex items-center justify-between gap-3 rounded-md bg-[var(--panel-soft)] p-3 text-sm font-semibold text-[var(--foreground)]">
+    <label className="field-label flex items-center justify-between gap-3 rounded-md bg-[var(--panel-soft)] p-3">
       {label}
       <input
         checked={checked}

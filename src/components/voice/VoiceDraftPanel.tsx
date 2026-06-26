@@ -181,7 +181,7 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
         ) : null}
 
         {visibleError ? (
-          <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div className="alert-danger space-y-2 rounded-lg p-3 text-sm">
             <p>{visibleError}</p>
             <div className="flex flex-wrap items-center gap-2">
               <button

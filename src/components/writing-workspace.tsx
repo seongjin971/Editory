@@ -968,7 +968,7 @@ export function WritingWorkspace({
       {commandBar}
 
       {importError ? (
-        <div className="mb-4 rounded-xl border border-[var(--line)] bg-[var(--danger-soft)] px-4 py-3 text-sm font-semibold text-[var(--danger)]">
+        <div className="alert-danger mb-4 rounded-xl px-4 py-3 text-sm font-semibold">
           {importError}
         </div>
       ) : null}
@@ -1384,7 +1384,7 @@ function ChapterReferencePanel({
         </div>
       ) : null}
       {error ? (
-        <div className="rounded-lg border border-[var(--line)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-semibold text-[var(--danger)]">
+        <div className="alert-danger rounded-lg px-3 py-2 text-xs font-semibold">
           {error}
         </div>
       ) : null}
@@ -1441,7 +1441,7 @@ function CommandMenuButton({
         className={clsx(
           "inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition",
           tone === "cost"
-            ? "border border-[#f0c56b] bg-[var(--warning-soft)] text-[var(--warning)] hover:bg-[#ffe9a8]"
+            ? "border border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)] hover:brightness-95"
             : "border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0]",
         )}
         onClick={() => onToggle(open ? null : menu)}
@@ -1488,7 +1488,7 @@ function MenuItem({
         "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45",
         active && "bg-[var(--accent-soft)] text-[var(--accent-strong)]",
         cost
-          ? "border border-[#f0c56b]/60 bg-[var(--warning-soft)] text-[var(--warning)] hover:bg-[#ffe9a8]"
+          ? "border border-[var(--warning)]/60 bg-[var(--warning-soft)] text-[var(--warning)] hover:brightness-95"
           : danger
             ? "text-[var(--danger)] hover:bg-[var(--danger-soft)]"
             : "text-[var(--foreground)] hover:bg-[var(--panel-soft)]",

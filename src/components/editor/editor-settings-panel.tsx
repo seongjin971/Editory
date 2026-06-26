@@ -23,7 +23,7 @@ export function EditorSettingsPanel({
   return (
     <div className="space-y-3">
       <label className="block rounded-md bg-[var(--panel-soft)] p-3">
-        <span className="text-sm font-semibold text-[var(--foreground)]">글꼴</span>
+        <span className="field-label">글꼴</span>
         <select
           className="mt-2 h-10 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
           onChange={(event) =>

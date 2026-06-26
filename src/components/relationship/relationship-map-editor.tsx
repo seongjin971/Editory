@@ -1354,7 +1354,7 @@ function NodeInspector({
         />
       </Field>
       <div className="space-y-2">
-        <span className="text-sm font-bold">그룹</span>
+        <span className="field-label">그룹</span>
         <div className="flex flex-wrap gap-2">
           {groupOptions.map((group) => (
             <button
@@ -1512,7 +1512,7 @@ function EdgeInspector({
 function Field({ children, label }: { children: ReactNode; label: string }) {
   return (
     <label className="block space-y-2">
-      <span className="text-sm font-bold">{label}</span>
+      <span className="field-label">{label}</span>
       {children}
     </label>
   );

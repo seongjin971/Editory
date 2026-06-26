@@ -68,6 +68,13 @@ textarea {
   resize: vertical;
 }
 
+.field-label {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
 .field-input,
 .field-textarea {
   width: 100%;
@@ -93,6 +100,12 @@ textarea {
 .field-textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgb(35 95 99 / 10%);
+}
+
+.alert-danger {
+  border: 1px solid var(--line);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .react-flow .react-flow__controls {
