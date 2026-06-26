@@ -750,13 +750,13 @@ export function WritingWorkspace({
   }
 
   const commandBar = (
-    <header className="mb-4 rounded-2xl border border-[var(--line)] bg-white px-3 py-3 shadow-sm">
+    <header className="mb-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)] px-3 py-3 shadow-sm">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-wide text-[var(--accent)]">
             집필 작업공간
           </p>
-          <h1 className="mt-1 truncate text-lg font-bold text-[#1d2320]">
+          <h1 className="mt-1 truncate text-lg font-bold text-[var(--foreground)]">
             {draft.title || "새 챕터"}
           </h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
@@ -872,7 +872,7 @@ export function WritingWorkspace({
   );
 
   const editorPanel = (
-    <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm">
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-sm">
       <EditorToolbar busy={busy} editor={editor} />
 
       <div className="border-b border-[var(--line)] px-5 py-4">
@@ -968,7 +968,7 @@ export function WritingWorkspace({
       {commandBar}
 
       {importError ? (
-        <div className="mb-4 rounded-xl border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]">
+        <div className="mb-4 rounded-xl border border-[var(--line)] bg-[var(--danger-soft)] px-4 py-3 text-sm font-semibold text-[var(--danger)]">
           {importError}
         </div>
       ) : null}
@@ -1113,7 +1113,7 @@ function CompanionPanel({
   settings: EditorSettings;
 }) {
   return (
-    <aside className="flex h-full min-h-[720px] flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm md:h-[calc(100vh-2rem)] md:min-h-0">
+    <aside className="flex h-full min-h-[720px] flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-sm md:h-[calc(100vh-2rem)] md:min-h-0">
       <div className="shrink-0 border-b border-[var(--line)] p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-[var(--accent)]">
           {companionSectionLabels[companionView]}
@@ -1225,14 +1225,14 @@ function CompanionTabs({
           <p className="mb-1.5 text-[11px] font-bold text-[var(--muted)]">
             {group.label}
           </p>
-          <div className="flex flex-wrap gap-1 rounded-md bg-[#eef2ef] p-1 text-sm font-semibold">
+          <div className="flex flex-wrap gap-1 rounded-md bg-[var(--panel-soft)] p-1 text-sm font-semibold">
             {group.views.map((tab) => (
               <button
                 className={clsx(
                   "shrink-0 rounded px-3 py-2",
                   activeView === tab.value
-                    ? "bg-white text-[#17484b] shadow-sm"
-                    : "text-[#58615c]",
+                    ? "bg-[var(--panel)] text-[var(--accent-text)] shadow-sm"
+                    : "text-[var(--muted)]",
                 )}
                 key={tab.value}
                 onClick={() => onViewChange(tab.value)}
@@ -1275,7 +1275,7 @@ function ImageReferencePanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-3 text-sm leading-6 text-[var(--muted)]">
+      <div className="rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] p-3 text-sm leading-6 text-[var(--muted)]">
         장면 분위기, 인물 콘셉트, 장소 자료 이미지를 원고 옆에 띄워두는 공간입니다.
       </div>
 
@@ -1301,7 +1301,7 @@ function ImageReferencePanel({
       </label>
 
       {reference.url ? (
-        <figure className="overflow-hidden rounded-xl border border-[var(--line)] bg-white">
+        <figure className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--panel)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             alt="원고 참고 이미지"
@@ -1318,14 +1318,14 @@ function ImageReferencePanel({
           </figcaption>
         </figure>
       ) : (
-        <div className="rounded-lg border border-dashed border-[#cbd4cf] bg-white p-8 text-center text-sm leading-6 text-[var(--muted)]">
+        <div className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--panel)] p-8 text-center text-sm leading-6 text-[var(--muted)]">
           아직 참고 이미지가 없습니다.
         </div>
       )}
 
       {reference.url || reference.memo ? (
         <button
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#e2b9b9] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[#fff5f5]"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
           onClick={() => onChange({ memo: "", url: "" })}
           type="button"
         >
@@ -1379,12 +1379,12 @@ function ChapterReferencePanel({
         </button>
       </div>
       {loading ? (
-        <div className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] px-3 py-2 text-xs font-semibold text-[var(--muted)]">
+        <div className="rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] px-3 py-2 text-xs font-semibold text-[var(--muted)]">
           챕터 불러오는 중
         </div>
       ) : null}
       {error ? (
-        <div className="rounded-lg border border-[#efcaca] bg-[#fff7f7] px-3 py-2 text-xs font-semibold text-[var(--danger)]">
+        <div className="rounded-lg border border-[var(--line)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-semibold text-[var(--danger)]">
           {error}
         </div>
       ) : null}
@@ -1393,8 +1393,8 @@ function ChapterReferencePanel({
           className={clsx(
             "w-full rounded-lg border px-3 py-3 text-left transition",
             chapter.id === selectedId
-              ? "border-[#9cc2bc] bg-[#eef7f4]"
-              : "border-[var(--line)] bg-white hover:border-[#b7c5bf]",
+              ? "border-[var(--line)] bg-[var(--accent-soft)]"
+              : "border-[var(--line)] bg-[var(--panel)] hover:border-[var(--line)]",
           )}
           disabled={busy}
           key={chapter.id}
@@ -1441,8 +1441,8 @@ function CommandMenuButton({
         className={clsx(
           "inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition",
           tone === "cost"
-            ? "border border-[#f0c56b] bg-[#fff6df] text-[#7a4b12] hover:bg-[#ffe9a8]"
-            : "border border-[var(--line)] bg-white text-[#25302b] hover:border-[#9aa6a0]",
+            ? "border border-[#f0c56b] bg-[var(--warning-soft)] text-[var(--warning)] hover:bg-[#ffe9a8]"
+            : "border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0]",
         )}
         onClick={() => onToggle(open ? null : menu)}
         type="button"
@@ -1455,7 +1455,7 @@ function CommandMenuButton({
         />
       </button>
       {open ? (
-        <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-[var(--line)] bg-white p-2 shadow-xl">
+        <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-2 shadow-xl">
           {children}
         </div>
       ) : null}
@@ -1486,12 +1486,12 @@ function MenuItem({
     <button
       className={clsx(
         "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45",
-        active && "bg-[#eef7f4] text-[var(--accent-strong)]",
+        active && "bg-[var(--accent-soft)] text-[var(--accent-strong)]",
         cost
-          ? "border border-[#f0c56b]/60 bg-[#fff6df] text-[#7a4b12] hover:bg-[#ffe9a8]"
+          ? "border border-[#f0c56b]/60 bg-[var(--warning-soft)] text-[var(--warning)] hover:bg-[#ffe9a8]"
           : danger
-            ? "text-[var(--danger)] hover:bg-[#fff5f5]"
-            : "text-[#34413b] hover:bg-[#f4f7f5]",
+            ? "text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+            : "text-[var(--foreground)] hover:bg-[var(--panel-soft)]",
       )}
       disabled={disabled}
       onClick={onClick}
@@ -1546,7 +1546,7 @@ function ChapterMemoPanel({
 }) {
   return (
     <>
-      <section className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-4">
+      <section className="rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] p-4">
         <h2 className="font-bold">작업 상태</h2>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <Stat label="글자 수" value={formatNumber(characterCount)} />
@@ -1563,7 +1563,7 @@ function ChapterMemoPanel({
         </p>
       </section>
 
-      <section className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-4">
+      <section className="rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] p-4">
         <h2 className="font-bold">챕터 메모</h2>
         <textarea
           className="mt-3 min-h-36 w-full rounded-md border border-[var(--line)] bg-white p-3 text-sm leading-6 outline-none focus:border-[var(--accent)]"
@@ -1572,10 +1572,10 @@ function ChapterMemoPanel({
         />
       </section>
 
-      <section className="rounded-lg border border-[#e2b9b9] bg-white p-4">
+      <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
         <h2 className="font-bold text-[var(--danger)]">챕터 삭제</h2>
         <button
-          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[#e2b9b9] bg-white px-4 text-sm font-semibold text-[var(--danger)] transition hover:bg-[#fff5f5] disabled:cursor-not-allowed disabled:text-[#b89191]"
+          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-4 text-sm font-semibold text-[var(--danger)] transition hover:bg-[var(--danger-soft)] disabled:cursor-not-allowed disabled:text-[var(--danger)]"
           disabled={busy !== null || !draft.manuscriptId}
           onClick={onDeleteChapter}
           type="button"
@@ -1635,9 +1635,9 @@ function makeEditorSnapshot(editor: Editor): RichEditorSnapshot {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-white p-3">
-      <dt className="text-xs font-bold text-[#6b746f]">{label}</dt>
-      <dd className="mt-1 font-semibold text-[#25302b]">{value}</dd>
+    <div className="rounded-md bg-[var(--panel)] p-3">
+      <dt className="text-xs font-bold text-[var(--muted)]">{label}</dt>
+      <dd className="mt-1 font-semibold text-[var(--foreground)]">{value}</dd>
     </div>
   );
 }

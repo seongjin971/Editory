@@ -118,7 +118,7 @@ export function CharacterStudio({
   return (
     <div className="space-y-5">
       {!embedded ? (
-      <header className="rounded-lg border border-[var(--line)] bg-white p-6">
+      <header className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-6">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <p className="text-sm font-semibold text-[var(--accent)]">작가 설계</p>
@@ -128,7 +128,7 @@ export function CharacterStudio({
               AI 결과는 분석 리포트에서 따로 확인하세요.
             </p>
             <Link
-              className="mt-4 inline-flex h-9 items-center justify-center rounded-md border border-[var(--line)] px-3 text-sm font-semibold text-[#34413b] hover:border-[#9aa6a0]"
+              className="mt-4 inline-flex h-9 items-center justify-center rounded-md border border-[var(--line)] px-3 text-sm font-semibold text-[var(--foreground)] hover:border-[#9aa6a0]"
               href={`/projects/${projectId}/analysis`}
             >
               AI 분석 리포트 보기
@@ -143,9 +143,9 @@ export function CharacterStudio({
       </header>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-3">
         <button
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#9cc2bc] bg-[#eef7f4] px-3 text-sm font-semibold text-[#256165] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--accent-soft)] px-3 text-sm font-semibold text-[#256165] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
           disabled={busy !== null}
           onClick={handleImportAnalyzedCharacters}
           type="button"
@@ -164,7 +164,7 @@ export function CharacterStudio({
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="rounded-lg border border-[var(--line)] bg-white p-4 xl:sticky xl:top-4 xl:self-start">
+        <aside className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4 xl:sticky xl:top-4 xl:self-start">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-bold">설계 인물</h3>
             <button
@@ -180,7 +180,7 @@ export function CharacterStudio({
 
           <div className="mt-4 space-y-2">
             {concepts.length === 0 ? (
-              <p className="rounded-md border border-dashed border-[#cbd4cf] px-3 py-8 text-center text-sm leading-6 text-[var(--muted)]">
+              <p className="rounded-md border border-dashed border-[var(--line)] px-3 py-8 text-center text-sm leading-6 text-[var(--muted)]">
                 아직 설계된 인물이 없습니다.
               </p>
             ) : (
@@ -188,8 +188,8 @@ export function CharacterStudio({
                 <button
                   className={`w-full rounded-md border px-3 py-3 text-left transition ${
                     selectedConcept?.id === concept.id
-                      ? "border-[#9cc2bc] bg-[#eef7f4]"
-                      : "border-[var(--line)] bg-white hover:border-[#b7c5bf]"
+                      ? "border-[var(--line)] bg-[var(--accent-soft)]"
+                      : "border-[var(--line)] bg-[var(--panel)] hover:border-[var(--line)]"
                   }`}
                   key={concept.id}
                   onClick={() => setSelectedId(concept.id)}
@@ -213,7 +213,7 @@ export function CharacterStudio({
             projectId={projectId}
           />
         ) : (
-          <section className="rounded-lg border border-dashed border-[#cbd4cf] bg-white p-8 text-center">
+          <section className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--panel)] p-8 text-center">
             <p className="text-sm font-semibold text-[var(--accent)]">컨셉 시트</p>
             <h3 className="mt-2 text-xl font-bold">아직 설계된 인물이 없습니다</h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">
@@ -249,7 +249,7 @@ function CharacterConceptForm({
   return (
     <form
       action={saveCharacterConcept}
-      className="min-w-0 rounded-lg border border-[var(--line)] bg-white p-5"
+      className="min-w-0 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5"
       key={concept.id}
     >
       <input name="projectId" type="hidden" value={projectId} />
@@ -400,7 +400,7 @@ function CharacterConceptForm({
 
       <div className="mt-6 flex flex-wrap justify-between gap-3 border-t border-[var(--line)] pt-5">
         <button
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#e2b9b9] px-4 text-sm font-semibold text-[var(--danger)] hover:bg-[#fff5f5]"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] px-4 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
           disabled={!onDelete}
           onClick={onDelete}
           type="button"
@@ -428,7 +428,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-xs font-bold text-[#6b746f]">{label}</span>
+      <span className="text-xs font-bold text-[var(--muted)]">{label}</span>
       <div className="mt-2">{children}</div>
     </label>
   );
@@ -445,9 +445,9 @@ function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-[#f7f9f7] p-3">
-      <p className="text-xs font-bold text-[#6b746f]">{label}</p>
-      <p className="mt-1 text-lg font-bold text-[#25302b]">{value}</p>
+    <div className="rounded-md bg-[var(--panel-soft)] p-3">
+      <p className="text-xs font-bold text-[var(--muted)]">{label}</p>
+      <p className="mt-1 text-lg font-bold text-[var(--foreground)]">{value}</p>
     </div>
   );
 }

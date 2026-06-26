@@ -51,9 +51,9 @@ export function ThemeSettingsSection() {
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-[var(--line)] bg-white p-5">
+    <section className="space-y-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5">
       <div>
-        <p className="text-sm font-semibold text-[#34413b]">화면 테마</p>
+        <p className="text-sm font-semibold text-[var(--foreground)]">화면 테마</p>
         <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
           Editory 전체 화면에 적용됩니다. 우측 하단 토글과 동일한 설정입니다.
         </p>

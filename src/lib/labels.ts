@@ -26,13 +26,13 @@ export const severityLabels: Record<string, string> = {
 };
 
 export function diagnosisClass(diagnosis: string) {
-  if (diagnosis === "부족") return "bg-[#fff6df] text-[#7a4b12]";
-  if (diagnosis === "과다") return "bg-[#fdeaea] text-[#8c3030]";
-  return "bg-[#e4f1ec] text-[#256044]";
+  if (diagnosis === "부족") return "bg-[var(--warning-soft)] text-[var(--warning)]";
+  if (diagnosis === "과다") return "bg-[var(--danger-soft)] text-[var(--danger)]";
+  return "bg-[var(--accent-soft)] text-[var(--accent-text)]";
 }
 
 export function severityClass(severity: string) {
-  if (severity === "high") return "bg-[#fdeaea] text-[#8c3030]";
-  if (severity === "medium") return "bg-[#fff6df] text-[#7a4b12]";
-  return "bg-[#e9eef2] text-[#40515f]";
+  if (severity === "high") return "bg-[var(--danger-soft)] text-[var(--danger)]";
+  if (severity === "medium") return "bg-[var(--warning-soft)] text-[var(--warning)]";
+  return "bg-[var(--accent-soft)] text-[var(--muted)]";
 }

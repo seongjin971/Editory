@@ -35,7 +35,7 @@ export default async function DashboardPage() {
       </header>
 
       {projects.length === 0 ? (
-        <section className="rounded-lg border border-dashed border-[#cbd4cf] bg-white p-10 text-center">
+        <section className="rounded-lg border border-dashed border-[var(--line)] bg-[var(--panel)] p-10 text-center">
           <h2 className="text-lg font-semibold">아직 프로젝트가 없습니다</h2>
           <p className="mt-2 text-sm text-[var(--muted)]">
             첫 원고 프로젝트를 만들고 바로 쓰기를 시작하세요.

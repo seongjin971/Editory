@@ -20,9 +20,9 @@ export function SettingSlider({
   }
 
   return (
-    <label className="block rounded-md bg-[#f7f9f7] p-3">
+    <label className="block rounded-md bg-[var(--panel-soft)] p-3">
       <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="font-semibold text-[#34413b]">{label}</span>
+        <span className="font-semibold text-[var(--foreground)]">{label}</span>
         <span className="text-xs font-bold text-[var(--accent)]">
           {value}
           {suffix}

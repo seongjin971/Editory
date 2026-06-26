@@ -670,7 +670,7 @@ function RelationshipMapEditorInner({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-3">
         <div className="flex flex-wrap gap-2">
           <button
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-3 text-sm font-semibold text-white hover:bg-[var(--accent-strong)]"
@@ -681,7 +681,7 @@ function RelationshipMapEditorInner({
             인물 추가
           </button>
           <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[#25302b] hover:border-[#9aa6a0]"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[var(--foreground)] hover:border-[#9aa6a0]"
             disabled={nodes.length === 0}
             onClick={autoArrangeNodes}
             type="button"
@@ -690,7 +690,7 @@ function RelationshipMapEditorInner({
             자동 정렬
           </button>
           <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#9cc2bc] bg-[#eef7f4] px-3 text-sm font-semibold text-[#256165] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--accent-soft)] px-3 text-sm font-semibold text-[#256165] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
             disabled={analysisDraftBusy}
             onClick={() => void createAnalysisDraft()}
             type="button"
@@ -700,7 +700,7 @@ function RelationshipMapEditorInner({
           </button>
           <button
             aria-label="되돌리기"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[#25302b] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
             disabled={past.length === 0}
             onClick={undo}
             title="되돌리기"
@@ -710,7 +710,7 @@ function RelationshipMapEditorInner({
           </button>
           <button
             aria-label="다시 실행"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[#25302b] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
             disabled={future.length === 0}
             onClick={redo}
             title="다시 실행"
@@ -750,7 +750,7 @@ function RelationshipMapEditorInner({
 
       {analysisDraftMessage ? (
         <div
-          className="rounded-lg border border-[#b7d5cf] bg-[#eef7f4] px-4 py-3 text-sm font-semibold text-[#256165]"
+          className="rounded-lg border border-[#b7d5cf] bg-[var(--accent-soft)] px-4 py-3 text-sm font-semibold text-[#256165]"
           role="status"
         >
           {analysisDraftMessage}
@@ -767,7 +767,7 @@ function RelationshipMapEditorInner({
         }
       >
         <section
-          className={`relative overflow-hidden rounded-lg border border-[var(--line)] bg-white ${
+          className={`relative overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--panel)] ${
             RELATIONSHIP_EDITOR_V2
               ? "h-[min(72vh,860px)] min-h-[480px]"
               : "h-[640px]"
@@ -791,7 +791,7 @@ function RelationshipMapEditorInner({
           ) : null}
           {nodes.length === 0 ? (
             <div
-              className={`absolute inset-x-8 z-10 rounded-lg border border-dashed border-[#cbd4cf] bg-white/90 p-6 text-center text-sm leading-6 text-[var(--muted)] ${
+              className={`absolute inset-x-8 z-10 rounded-lg border border-dashed border-[var(--line)] bg-white/90 p-6 text-center text-sm leading-6 text-[var(--muted)] ${
                 saveError ? "top-24" : "top-8"
               }`}
             >
@@ -828,7 +828,7 @@ function RelationshipMapEditorInner({
             </div>
           ) : null}
           <ReactFlow<CharacterFlowNode, RelationshipFlowEdge>
-            className="bg-[#f8faf8]"
+            className="bg-[var(--panel-soft)]"
             edgeTypes={relationshipEdgeTypes}
             edges={edges}
             fitView
@@ -855,8 +855,8 @@ function RelationshipMapEditorInner({
           <aside
             className={
               RELATIONSHIP_EDITOR_V2
-                ? "absolute inset-y-0 right-0 z-30 w-[min(340px,92%)] overflow-y-auto rounded-lg border border-[var(--line)] bg-white p-4 shadow-2xl lg:static lg:inset-auto lg:z-auto lg:h-fit lg:w-auto lg:overflow-visible lg:shadow-sm lg:sticky lg:top-4"
-                : "rounded-lg border border-[var(--line)] bg-white p-4"
+                ? "absolute inset-y-0 right-0 z-30 w-[min(340px,92%)] overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4 shadow-2xl lg:static lg:inset-auto lg:z-auto lg:h-fit lg:w-auto lg:overflow-visible lg:shadow-sm lg:sticky lg:top-4"
+                : "rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4"
             }
           >
             {RELATIONSHIP_EDITOR_V2 ? (
@@ -926,7 +926,7 @@ function GroupBoxes({ nodes }: { nodes: CharacterFlowNode[] }) {
             zIndex: 0,
           }}
         >
-          <span className="absolute left-4 top-[-14px] max-w-[220px] truncate rounded-full border border-[#9cc2bc] bg-white px-3 py-1 text-xs font-bold text-[#256165] shadow-sm">
+          <span className="absolute left-4 top-[-14px] max-w-[220px] truncate rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-xs font-bold text-[#256165] shadow-sm">
             {box.group}
           </span>
         </div>
@@ -1103,7 +1103,7 @@ function CharacterNode({
 
   return (
     <div
-      className={`group relative w-[148px] rounded-lg border border-[var(--line)] bg-white p-2 text-center shadow-sm transition ${
+      className={`group relative w-[148px] rounded-lg border border-[var(--line)] bg-[var(--panel)] p-2 text-center shadow-sm transition ${
         selected ? "ring-2 ring-[var(--accent)] ring-offset-2 shadow-xl" : ""
       }`}
     >
@@ -1127,7 +1127,7 @@ function CharacterNode({
         )}
       </div>
       <div className="mt-2 px-2 py-1.5">
-        <p className="truncate text-sm font-bold text-[#1d2320]" title={data.label}>
+        <p className="truncate text-sm font-bold text-[var(--foreground)]" title={data.label}>
           {data.label}
         </p>
         <p
@@ -1195,7 +1195,7 @@ function RelationshipEdge({
       {label || relType === "romance" ? (
         <EdgeLabelRenderer>
           <div
-            className="absolute inline-flex max-w-[180px] items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-1 text-xs font-bold text-[#34413b] shadow-sm"
+            className="absolute inline-flex max-w-[180px] items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--panel)] px-2.5 py-1 text-xs font-bold text-[var(--foreground)] shadow-sm"
             style={{
               pointerEvents: "none",
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
@@ -1448,7 +1448,7 @@ function NodeInspector({
         ) : null}
       </Field>
       <button
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[#e2b9b9] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[#fff5f5]"
+        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
         onClick={onDelete}
         type="button"
       >
@@ -1498,7 +1498,7 @@ function EdgeInspector({
         </select>
       </Field>
       <button
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[#e2b9b9] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[#fff5f5]"
+        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
         onClick={onDelete}
         type="button"
       >

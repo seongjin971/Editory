@@ -144,7 +144,7 @@ export function ProjectWorkspaceFrame({
   const mainStyle = showCompanion ? { flex: "1 1 0%" } : undefined;
 
   const companionPanel = showCompanion ? (
-    <aside className="h-full min-w-0 rounded-lg border border-[var(--line)] bg-white p-4">
+    <aside className="h-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
       <p className="text-xs font-bold text-[var(--accent)]">자료</p>
       <h2 className="mt-1 text-lg font-bold">{companionTitle}</h2>
       <div className="mt-4">{companion}</div>
@@ -178,7 +178,7 @@ export function ProjectWorkspaceFrame({
 
   return (
     <div className="space-y-4">
-      <header className="rounded-lg border border-[var(--line)] bg-white p-4 shadow-[var(--shadow-soft)]">
+      <header className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4 shadow-[var(--shadow-soft)]">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <p className="text-xs font-bold text-[var(--accent)]">{eyebrow}</p>
@@ -199,7 +199,7 @@ export function ProjectWorkspaceFrame({
             ) : null}
 
             {menuOpen ? (
-              <div className="absolute right-0 top-11 z-30 w-56 rounded-xl border border-[var(--line)] bg-white p-2 shadow-xl">
+              <div className="absolute right-0 top-11 z-30 w-56 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-2 shadow-xl">
                 <ViewMenuButton
                   active={layout === "splitLeft"}
                   icon={<PanelLeft aria-hidden="true" className="h-4 w-4" />}
@@ -295,8 +295,8 @@ function ViewMenuButton({
       className={clsx(
         "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition",
         active
-          ? "bg-[#e4f1ec] text-[var(--accent)]"
-          : "text-[#34413b] hover:bg-[var(--panel-soft)]",
+          ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+          : "text-[var(--foreground)] hover:bg-[var(--panel-soft)]",
       )}
       onClick={onClick}
       type="button"

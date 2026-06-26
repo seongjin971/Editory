@@ -46,7 +46,7 @@ export default async function ProjectOverviewPage({
       title={project.title}
     >
       <div className="space-y-5">
-        <section className="rounded-lg border border-[var(--line)] bg-white p-6">
+        <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <h2 className="text-xl font-bold">작업 개요</h2>
@@ -88,7 +88,7 @@ export default async function ProjectOverviewPage({
         </section>
 
         <section className="grid gap-5 xl:grid-cols-[1fr_320px]">
-          <div className="rounded-lg border border-[var(--line)] bg-white p-5">
+          <div className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-bold">최근 원고</h2>
               <Link
@@ -102,7 +102,7 @@ export default async function ProjectOverviewPage({
             <div className="mt-4 divide-y divide-[var(--line)]">
               {project.manuscripts.slice(0, 5).map((manuscript) => (
                 <Link
-                  className="block py-4 transition hover:bg-[#f7f9f7]"
+                  className="block py-4 transition hover:bg-[var(--panel-soft)]"
                   href={`/projects/${project.id}/write?manuscriptId=${manuscript.id}`}
                   key={manuscript.id}
                 >
@@ -129,7 +129,7 @@ export default async function ProjectOverviewPage({
             </div>
           </div>
 
-          <aside className="rounded-lg border border-[var(--line)] bg-white p-5">
+          <aside className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5">
             <div className="flex items-center gap-2">
               <BarChart3 aria-hidden="true" className="h-4 w-4 text-[var(--accent)]" />
               <h2 className="font-bold">최근 분석</h2>
@@ -137,7 +137,7 @@ export default async function ProjectOverviewPage({
             {latestRun ? (
               <div className="mt-4 space-y-3 text-sm">
                 <p className="text-[var(--muted)]">{latestRun.summary}</p>
-                <p className="text-xs font-semibold text-[#6b746f]">
+                <p className="text-xs font-semibold text-[var(--muted)]">
                   {formatDate(latestRun.createdAt)}
                 </p>
                 <Link
@@ -161,9 +161,9 @@ export default async function ProjectOverviewPage({
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-[var(--line)] bg-white p-5">
+    <div className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5">
       <p className="text-sm font-semibold text-[var(--muted)]">{label}</p>
-      <p className="mt-3 text-2xl font-bold text-[#1d2320]">{value}</p>
+      <p className="mt-3 text-2xl font-bold text-[var(--foreground)]">{value}</p>
     </div>
   );
 }

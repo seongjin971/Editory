@@ -66,8 +66,8 @@ export default async function ManuscriptListPage({
             </Link>
           </EmptyState>
         ) : (
-          <section className="overflow-hidden rounded-lg border border-[var(--line)] bg-white">
-            <div className="grid grid-cols-[90px_1fr_120px_150px_170px] border-b border-[var(--line)] bg-[#eef2ef] px-4 py-3 text-xs font-bold text-[#59625d] max-lg:hidden">
+          <section className="overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--panel)]">
+            <div className="grid grid-cols-[90px_1fr_120px_150px_170px] border-b border-[var(--line)] bg-[var(--panel-soft)] px-4 py-3 text-xs font-bold text-[var(--muted)] max-lg:hidden">
               <span>번호</span>
               <span>제목</span>
               <span>글자 수</span>
@@ -89,10 +89,10 @@ export default async function ManuscriptListPage({
                       </p>
                     ) : null}
                   </div>
-                  <span className="text-sm text-[#59625d]">
+                  <span className="text-sm text-[var(--muted)]">
                     {formatNumber(countCharacters(manuscript.body))}
                   </span>
-                  <span className="text-sm text-[#59625d]">
+                  <span className="text-sm text-[var(--muted)]">
                     {formatDate(manuscript.updatedAt)}
                   </span>
                   <div className="flex flex-wrap gap-2">

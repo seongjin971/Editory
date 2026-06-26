@@ -20,8 +20,8 @@ export function ToolbarButton({
       className={clsx(
         "inline-flex h-9 w-9 items-center justify-center rounded-md border text-sm transition disabled:cursor-not-allowed disabled:opacity-40",
         active
-          ? "border-[#8eb9b1] bg-[#e6f2ef] text-[#17484b]"
-          : "border-transparent bg-transparent text-[#46514c] hover:border-[var(--line)] hover:bg-white",
+          ? "border-[#8eb9b1] bg-[#e6f2ef] text-[var(--accent-text)]"
+          : "border-transparent bg-transparent text-[#46514c] hover:border-[var(--line)] hover:bg-[var(--panel)]",
       )}
       disabled={disabled}
       onClick={onClick}

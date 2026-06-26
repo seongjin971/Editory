@@ -30,7 +30,7 @@ export function ManuscriptForm({
 
       <div className="grid gap-4 md:grid-cols-[120px_1fr]">
         <label className="space-y-2">
-          <span className="text-sm font-semibold text-[#34413b]">챕터 번호</span>
+          <span className="text-sm font-semibold text-[var(--foreground)]">챕터 번호</span>
           <input
             className="h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
             defaultValue={manuscript?.chapterNumber ?? nextChapterNumber}
@@ -41,7 +41,7 @@ export function ManuscriptForm({
           />
         </label>
         <label className="space-y-2">
-          <span className="text-sm font-semibold text-[#34413b]">원고 제목</span>
+          <span className="text-sm font-semibold text-[var(--foreground)]">원고 제목</span>
           <input
             className="h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
             defaultValue={manuscript?.title ?? ""}
@@ -55,8 +55,8 @@ export function ManuscriptForm({
 
       <label className="block space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-semibold text-[#34413b]">본문</span>
-          <span className="rounded-full bg-[#e9eeeb] px-3 py-1 text-xs font-semibold text-[#58615c]">
+          <span className="text-sm font-semibold text-[var(--foreground)]">본문</span>
+          <span className="rounded-full bg-[var(--panel-soft)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">
             {formatNumber(countCharacters(body))}자
           </span>
         </div>
@@ -69,7 +69,7 @@ export function ManuscriptForm({
       </label>
 
       <label className="block space-y-2">
-        <span className="text-sm font-semibold text-[#34413b]">메모</span>
+        <span className="text-sm font-semibold text-[var(--foreground)]">메모</span>
         <textarea
           className="min-h-28 w-full rounded-md border border-[var(--line)] bg-white p-3 text-sm leading-6 outline-none focus:border-[var(--accent)]"
           defaultValue={manuscript?.memo ?? ""}

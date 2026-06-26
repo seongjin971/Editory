@@ -19,7 +19,7 @@ export default async function ManuscriptEditorPage({
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col gap-4 rounded-lg border border-[var(--line)] bg-white p-6 lg:flex-row lg:items-center lg:justify-between">
+      <header className="flex flex-col gap-4 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-6 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-sm font-semibold text-[var(--accent)]">원고 편집</p>
           <h2 className="mt-2 text-2xl font-bold">{manuscript.title}</h2>
@@ -48,7 +48,7 @@ export default async function ManuscriptEditorPage({
         </div>
       </header>
 
-      <section className="rounded-lg border border-[var(--line)] bg-white p-6">
+      <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-6">
         <ManuscriptForm manuscript={manuscript} projectId={projectId} />
       </section>
     </div>

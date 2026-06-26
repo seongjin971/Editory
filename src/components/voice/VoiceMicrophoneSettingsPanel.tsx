@@ -39,9 +39,9 @@ export function VoiceMicrophoneSettingsPanel() {
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-[var(--line)] bg-white p-5">
+    <section className="space-y-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5">
       <div>
-        <p className="text-sm font-semibold text-[#34413b]">음성 입력 · 마이크</p>
+        <p className="text-sm font-semibold text-[var(--foreground)]">음성 입력 · 마이크</p>
         <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
           장치 확인과 레벨 테스트는 여기서 합니다. 받아쓰기 중에는 Chrome/Edge가 Windows
           기본 마이크를 사용합니다.

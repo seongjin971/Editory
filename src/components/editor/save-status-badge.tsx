@@ -9,17 +9,17 @@ export function SaveStatusBadge({
     saved: {
       icon: Check,
       label: "저장됨",
-      className: "bg-[#e4f1ec] text-[#256044]",
+      className: "bg-[var(--accent-soft)] text-[var(--accent-text)]",
     },
     saving: {
       icon: Loader2,
       label: "저장 중",
-      className: "bg-[#eef2ef] text-[#58615c]",
+      className: "bg-[var(--panel-soft)] text-[var(--muted)]",
     },
     dirty: {
       icon: PencilLine,
       label: "변경사항 있음",
-      className: "bg-[#fff6df] text-[#7a4b12]",
+      className: "bg-[var(--warning-soft)] text-[var(--warning)]",
     },
   }[status];
   const Icon = config.icon;

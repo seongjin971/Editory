@@ -27,7 +27,7 @@ export function EditorToolbar({
   const disabled = !editor || busy !== null;
 
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded-t-2xl border-b border-[var(--line)] bg-[#f7faf8] px-3 py-2">
+    <div className="flex flex-wrap items-center gap-1 rounded-t-2xl border-b border-[var(--line)] bg-[var(--panel-soft)] px-3 py-2">
       <ToolbarButton
         disabled={disabled || !editor?.can().undo()}
         label="실행 취소"

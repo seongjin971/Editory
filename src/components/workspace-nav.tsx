@@ -62,7 +62,7 @@ export function WorkspaceNav({
           {!compact ? (
             <p
               className={clsx(
-                "hidden px-3 text-[11px] font-bold uppercase tracking-wide text-[#7b8580] lg:block",
+                "hidden px-3 text-[11px] font-bold uppercase tracking-wide text-[var(--muted)] lg:block",
                 groupIndex === 0 ? "pt-0" : "pt-3",
               )}
             >
@@ -99,8 +99,8 @@ export function WorkspaceNav({
                   "inline-flex shrink-0 items-center gap-2 rounded-md text-sm font-medium transition",
                   compact ? "h-10 w-10 justify-center px-0 py-0" : "px-3 py-2",
                   active
-                    ? "bg-[#d9e7e4] text-[#133f42]"
-                    : "text-[#58615c] hover:bg-white hover:text-[#25302b]",
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                    : "text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--foreground)]",
                 )}
                 href={href}
                 key={href}

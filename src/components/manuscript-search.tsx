@@ -37,7 +37,7 @@ export function ManuscriptSearch({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="rounded-lg border border-[var(--line)] bg-white p-4">
+    <div className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
       <form className="flex gap-2" onSubmit={handleSearch}>
         <input
           className="h-10 flex-1 rounded-md border border-[var(--line)] px-3 text-sm"

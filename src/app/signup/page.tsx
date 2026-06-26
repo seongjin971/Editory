@@ -11,7 +11,7 @@ export default async function SignupPage({
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-5 py-10">
-      <section className="w-full max-w-md rounded-lg border border-[var(--line)] bg-white p-7 shadow-sm">
+      <section className="w-full max-w-md rounded-lg border border-[var(--line)] bg-[var(--panel)] p-7 shadow-sm">
         <p className="text-sm font-semibold text-[var(--accent)]">Editory</p>
         <h1 className="mt-2 text-2xl font-bold">테스터 회원가입</h1>
         <p className="mt-3 text-sm leading-6 text-[var(--muted)]">

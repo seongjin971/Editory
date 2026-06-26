@@ -7,13 +7,13 @@ export default function NewProjectPage() {
   return (
     <main className="mx-auto min-h-screen w-full max-w-3xl px-5 py-8 md:px-8">
       <Link
-        className="inline-flex items-center gap-2 text-sm font-semibold text-[#58615c] hover:text-[#25302b]"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--muted)] hover:text-[var(--foreground)]"
         href="/dashboard"
       >
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         프로젝트
       </Link>
-      <section className="mt-8 rounded-lg border border-[var(--line)] bg-white p-6">
+      <section className="mt-8 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-6">
         <div>
           <p className="text-sm font-semibold text-[var(--accent)]">새 프로젝트</p>
           <h1 className="mt-2 text-2xl font-bold">분석할 작품 정보</h1>

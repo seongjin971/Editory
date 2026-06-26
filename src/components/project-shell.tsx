@@ -172,13 +172,13 @@ export function ProjectShell({
       >
         <aside
           className={clsx(
-            "relative rounded-lg border border-[var(--line)] bg-[#f9faf8] md:sticky md:top-4 md:h-[calc(100vh-32px)]",
+            "relative rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] md:sticky md:top-4 md:h-[calc(100vh-32px)]",
             workspaceMode ? "p-2 pr-3" : "p-4",
           )}
         >
           <Link
             className={clsx(
-              "inline-flex items-center gap-2 rounded-md text-sm font-semibold text-[#58615c] hover:text-[#25302b]",
+              "inline-flex items-center gap-2 rounded-md text-sm font-semibold text-[var(--muted)] hover:text-[var(--foreground)]",
               workspaceMode && !expandedWritingNav
                 ? "h-10 w-10 justify-center"
                 : "px-0",
@@ -195,7 +195,7 @@ export function ProjectShell({
           {!workspaceMode || expandedWritingNav ? (
             <div className="mt-5 border-b border-[var(--line)] pb-4">
               <p className="text-xs font-bold text-[var(--accent)]">Editory</p>
-              <h1 className="mt-2 line-clamp-2 text-xl font-bold text-[#1d2320]">
+              <h1 className="mt-2 line-clamp-2 text-xl font-bold text-[var(--foreground)]">
                 {title}
               </h1>
             </div>
@@ -213,7 +213,7 @@ export function ProjectShell({
               aria-valuemin={COLLAPSED_SIDEBAR_WIDTH}
               className={clsx(
                 "absolute right-0 top-0 hidden h-full w-5 translate-x-1/2 touch-none select-none cursor-col-resize items-center justify-center md:flex",
-                isResizing && "bg-[#d9e7e4]/60",
+                isResizing && "bg-[var(--accent-soft)]/60",
               )}
               ref={sidebarResizeHandleRef}
               role="separator"

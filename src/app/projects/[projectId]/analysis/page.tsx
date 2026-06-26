@@ -102,7 +102,7 @@ export default async function AnalysisPage({
                 <ol className="mt-4 grid gap-3 md:grid-cols-3">
                   {priorityRecommendations.map((recommendation, index) => (
                     <li
-                      className="rounded-md border border-[var(--line)] bg-white p-4 text-sm leading-6 text-[#34413b]"
+                      className="rounded-md border border-[var(--line)] bg-[var(--panel)] p-4 text-sm leading-6 text-[var(--foreground)]"
                       key={recommendation}
                     >
                       <span className="mb-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
@@ -127,7 +127,7 @@ export default async function AnalysisPage({
                   ) : null}
                 </div>
               </div>
-              <p className="mt-3 leading-7 text-[#34413b]">{analysis.summary}</p>
+              <p className="mt-3 leading-7 text-[var(--foreground)]">{analysis.summary}</p>
             </ReportSection>
 
             <ReportSection title="핵심 사건 목록">
@@ -156,7 +156,7 @@ export default async function AnalysisPage({
                 <ReportSection title="타임라인">
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full min-w-[760px] text-left text-sm">
-                      <thead className="bg-[#eef2ef] text-xs text-[#59625d]">
+                      <thead className="bg-[var(--panel-soft)] text-xs text-[var(--muted)]">
                         <tr>
                           <th className="px-3 py-3">시간순</th>
                           <th className="px-3 py-3">서술순</th>
@@ -200,7 +200,7 @@ export default async function AnalysisPage({
                           </div>
                           <Badge>{character.importanceScore}</Badge>
                         </div>
-                        <p className="mt-3 text-sm leading-6 text-[#34413b]">
+                        <p className="mt-3 text-sm leading-6 text-[var(--foreground)]">
                           욕망: {character.desire || "분석 결과 없음"}
                         </p>
                         <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
@@ -225,7 +225,7 @@ export default async function AnalysisPage({
                             {weight.percentage}%
                           </span>
                         </div>
-                        <div className="h-3 overflow-hidden rounded-full bg-[#e6ebe8]">
+                        <div className="h-3 overflow-hidden rounded-full bg-[var(--panel-soft)]">
                           <div
                             className="h-full rounded-full bg-[var(--accent)]"
                             style={{ width: `${Math.min(100, weight.percentage)}%` }}
@@ -251,7 +251,7 @@ export default async function AnalysisPage({
                   </p>
                   <div className="mt-4 space-y-4">
                     {characterArcTracks.map((track) => (
-                      <article className="rounded-md bg-[#f7f9f7] p-4" key={track.id}>
+                      <article className="rounded-md bg-[var(--panel-soft)] p-4" key={track.id}>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
@@ -329,7 +329,7 @@ export default async function AnalysisPage({
             </ReportSection>
 
             <ReportSection title="양산형 유사 전개 진단">
-              <p className="mt-3 rounded-md bg-[#fff6df] px-4 py-3 text-sm leading-6 text-[#7a4b12]">
+              <p className="mt-3 rounded-md bg-[var(--warning-soft)] px-4 py-3 text-sm leading-6 text-[var(--warning)]">
                 실제 표절 검사가 아니라 AI의 연상 기반 참고용입니다. 특정 작품이 아닌 장르 전형을 보여줍니다.
               </p>
               {analysis.similarWorks.length === 0 ? (
@@ -358,10 +358,10 @@ export default async function AnalysisPage({
             </ReportSection>
 
             <ReportSection title="다듬어보면 좋은 제안">
-              <ul className="mt-4 space-y-2 text-sm leading-6 text-[#34413b]">
+              <ul className="mt-4 space-y-2 text-sm leading-6 text-[var(--foreground)]">
                 {softenedRecommendations.map((recommendation, index) => (
                   <li
-                    className="rounded-md bg-[#f7f9f7] px-4 py-3"
+                    className="rounded-md bg-[var(--panel-soft)] px-4 py-3"
                     key={`${index}-${recommendation}`}
                   >
                     {recommendation}
@@ -389,8 +389,8 @@ function ReportSection({
 }) {
   const className =
     tone === "soft"
-      ? "rounded-lg border border-[#d9e7e4] bg-[#f7fbf9]"
-      : "rounded-lg border border-[var(--line)] bg-white";
+      ? "rounded-lg border border-[var(--line)] bg-[var(--panel-soft)]"
+      : "rounded-lg border border-[var(--line)] bg-[var(--panel)]";
 
   return (
     <details className={className} open>
@@ -426,14 +426,14 @@ function providerLabel(provider: string | undefined) {
 
 function providerClass(provider: string | undefined) {
   if (provider === "openai") {
-    return "bg-[#e4f1ec] text-[#256044]";
+    return "bg-[var(--accent-soft)] text-[var(--accent-text)]";
   }
 
   if (provider === "mock") {
-    return "bg-[#fff6df] text-[#7a4b12]";
+    return "bg-[var(--warning-soft)] text-[var(--warning)]";
   }
 
-  return "bg-[#e9eef2] text-[#40515f]";
+  return "bg-[var(--accent-soft)] text-[var(--muted)]";
 }
 
 function displayWeightCharacterCount(
@@ -590,14 +590,14 @@ function isSameCharacterName(sourceName: string, targetName: string) {
 
 function arcTrendClass(trend: ArcTrend) {
   if (trend === "상승") {
-    return "bg-[#e4f1ec] text-[#256044]";
+    return "bg-[var(--accent-soft)] text-[var(--accent-text)]";
   }
 
   if (trend === "하강") {
-    return "bg-[#fdeaea] text-[#8c3030]";
+    return "bg-[var(--danger-soft)] text-[var(--danger)]";
   }
 
-  return "bg-[#e9eef2] text-[#40515f]";
+  return "bg-[var(--accent-soft)] text-[var(--muted)]";
 }
 
 function ArcGraph({ points }: { points: ArcPoint[] }) {
@@ -611,7 +611,7 @@ function ArcGraph({ points }: { points: ArcPoint[] }) {
           <span>흔들림</span>
           <span>하강</span>
         </div>
-        <div className="relative h-28 rounded-md border border-[var(--line)] bg-white p-2">
+        <div className="relative h-28 rounded-md border border-[var(--line)] bg-[var(--panel)] p-2">
           <svg
             aria-hidden="true"
             className="h-full w-full overflow-visible"

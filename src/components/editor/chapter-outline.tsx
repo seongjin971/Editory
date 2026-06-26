@@ -22,11 +22,11 @@ export function ChapterOutline({
   selectedId: string | null;
 }) {
   return (
-    <aside className="rounded-2xl border border-[var(--line)] bg-white p-4 shadow-sm">
+    <aside className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-bold">챕터</h2>
         <button
-          className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[var(--line)] text-[#34413b] transition hover:border-[#9aa6a0]"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[var(--line)] text-[var(--foreground)] transition hover:border-[#9aa6a0]"
           disabled={busy}
           onClick={onCreateChapter}
           title="새 챕터"
@@ -39,7 +39,7 @@ export function ChapterOutline({
       <div className="mt-4 space-y-2">
         {chapters.length === 0 ? (
           <button
-            className="w-full rounded-md border border-dashed border-[#cbd4cf] px-3 py-8 text-center text-sm font-semibold text-[var(--muted)]"
+            className="w-full rounded-md border border-dashed border-[var(--line)] px-3 py-8 text-center text-sm font-semibold text-[var(--muted)]"
             disabled={busy}
             onClick={onCreateChapter}
             type="button"
@@ -54,8 +54,8 @@ export function ChapterOutline({
               <button
                 className={`w-full rounded-md border px-3 py-3 text-left transition ${
                   active
-                    ? "border-[#9cc2bc] bg-[#eef7f4]"
-                    : "border-[var(--line)] bg-white hover:border-[#b7c5bf]"
+                    ? "border-[var(--line)] bg-[var(--accent-soft)]"
+                    : "border-[var(--line)] bg-[var(--panel)] hover:border-[var(--line)]"
                 }`}
                 key={chapter.id}
                 onClick={() => onSelectChapter(chapter.id)}

@@ -9,7 +9,7 @@ export default function ErrorPage({
 }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-5">
-      <section className="w-full max-w-md rounded-lg border border-[#e2b9b9] bg-white p-6">
+      <section className="w-full max-w-md rounded-lg border border-[var(--line)] bg-[var(--panel)] p-6">
         <p className="text-sm font-semibold text-[var(--danger)]">오류</p>
         <h1 className="mt-2 text-xl font-bold">요청을 완료하지 못했습니다</h1>
         <p className="mt-3 text-sm text-[var(--muted)]">{error.message}</p>

@@ -16,11 +16,11 @@ const variantClass = {
   primary:
     "bg-[var(--accent)] text-white hover:bg-[var(--accent-strong)] disabled:bg-[#8aa7a9]",
   secondary:
-    "border border-[var(--line)] bg-white text-[#25302b] hover:border-[#9aa6a0] disabled:text-[#8b948f]",
+    "border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0] disabled:text-[var(--muted)]",
   danger:
-    "border border-[#e2b9b9] bg-white text-[var(--danger)] hover:bg-[#fff5f5] disabled:text-[#b89191]",
+    "border border-[var(--line)] bg-white text-[var(--danger)] hover:bg-[var(--danger-soft)] disabled:text-[var(--danger)]",
   cost:
-    "border border-[#f0c56b] bg-[#fff6df] text-[#7a4b12] hover:bg-[#ffe9a8] disabled:text-[#a98a48]",
+    "border border-[#f0c56b] bg-[var(--warning-soft)] text-[var(--warning)] hover:bg-[#ffe9a8] disabled:text-[#a98a48]",
 };
 
 export function SubmitButton({

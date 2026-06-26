@@ -47,7 +47,7 @@ export type StoryInsightData = {
 export function StoryInsightPanel({ insight }: { insight: StoryInsightData | null }) {
   if (!insight) {
     return (
-      <div className="rounded-md border border-dashed border-[#cbd4cf] bg-white p-5 text-sm leading-6 text-[var(--muted)]">
+      <div className="rounded-md border border-dashed border-[var(--line)] bg-[var(--panel)] p-5 text-sm leading-6 text-[var(--muted)]">
         저장된 분석 결과가 없습니다. 원고를 저장한 뒤 현재 챕터나 전체 원고를 분석해 보세요.
       </div>
     );
@@ -57,7 +57,7 @@ export function StoryInsightPanel({ insight }: { insight: StoryInsightData | nul
     <div className="space-y-4">
       <InsightSection title="핵심 사건">
         {insight.beats.slice(0, 4).map((beat) => (
-          <article className="rounded-md bg-[#f7f9f7] p-3" key={beat.id}>
+          <article className="rounded-md bg-[var(--panel-soft)] p-3" key={beat.id}>
             <h4 className="text-sm font-bold">{beat.title}</h4>
             <p className="mt-1 line-clamp-3 text-xs leading-5 text-[var(--muted)]">
               {beat.summary}
@@ -86,7 +86,7 @@ export function StoryInsightPanel({ insight }: { insight: StoryInsightData | nul
                 {weight.diagnosis}
               </Badge>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-[#e6ebe8]">
+            <div className="h-2 overflow-hidden rounded-full bg-[var(--panel-soft)]">
               <div
                 className="h-full rounded-full bg-[var(--accent)]"
                 style={{ width: `${Math.min(100, weight.percentage)}%` }}
@@ -101,7 +101,7 @@ export function StoryInsightPanel({ insight }: { insight: StoryInsightData | nul
           <p className="text-sm text-[var(--muted)]">감지된 충돌 후보가 없습니다.</p>
         ) : (
           insight.issues.slice(0, 4).map((issue) => (
-            <article className="rounded-md bg-[#f7f9f7] p-3" key={issue.id}>
+            <article className="rounded-md bg-[var(--panel-soft)] p-3" key={issue.id}>
               <div className="flex flex-wrap gap-2">
                 <Badge className={severityClass(issue.severity)}>
                   {issue.severity}
@@ -117,9 +117,9 @@ export function StoryInsightPanel({ insight }: { insight: StoryInsightData | nul
       </InsightSection>
 
       <InsightSection title="개선 제안">
-        <ul className="space-y-2 text-xs leading-5 text-[#34413b]">
+        <ul className="space-y-2 text-xs leading-5 text-[var(--foreground)]">
           {insight.recommendations.slice(0, 4).map((recommendation) => (
-            <li className="rounded-md bg-[#f7f9f7] p-3" key={recommendation}>
+            <li className="rounded-md bg-[var(--panel-soft)] p-3" key={recommendation}>
               {recommendation}
             </li>
           ))}
@@ -138,7 +138,7 @@ function InsightSection({
 }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-bold text-[#25302b]">{title}</h3>
+      <h3 className="text-sm font-bold text-[var(--foreground)]">{title}</h3>
       {children}
     </section>
   );

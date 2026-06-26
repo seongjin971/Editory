@@ -28,7 +28,7 @@ export default async function ProjectSettingsPage({
       title="프로젝트 정보"
     >
       <div className="space-y-5">
-        <section className="rounded-lg border border-[var(--line)] bg-white p-6">
+        <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-6">
           <form action={updateProject} className="space-y-5">
             <input name="projectId" type="hidden" value={project.id} />
             <label className="block space-y-2">
@@ -80,7 +80,7 @@ export default async function ProjectSettingsPage({
           </form>
         </section>
 
-        <section className="rounded-lg border border-[#e2b9b9] bg-white p-6">
+        <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-6">
           <h2 className="text-lg font-bold text-[var(--danger)]">프로젝트 삭제</h2>
           <p className="mt-2 text-sm text-[var(--muted)]">
             원고와 분석 결과가 함께 삭제됩니다. 테스트 데이터가 아니라면 신중하게 진행하세요.
