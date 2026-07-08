@@ -20,7 +20,9 @@ const authPolicies: Record<AuthRateLimitKind, RateLimitPolicy> = {
   login: { limit: 10, windowMs: AUTH_WINDOW_MS },
   signup: { limit: 5, windowMs: AUTH_WINDOW_MS },
 };
+const SWEEP_EVERY_CHECKS = 100;
 const attemptsByKey = new Map<string, number[]>();
+let checksSinceSweep = 0;
 
 export async function checkAuthRateLimit(
   kind: AuthRateLimitKind,
@@ -39,6 +41,8 @@ export function checkSlidingWindowLimit(
   policy: RateLimitPolicy,
   nowMs = Date.now(),
 ): RateLimitResult {
+  maybeSweepExpiredAttempts(policy, nowMs);
+
   const cutoff = nowMs - policy.windowMs;
   const recentAttempts = (attemptsByKey.get(key) ?? []).filter(
     (timestamp) => timestamp > cutoff,
@@ -62,6 +66,27 @@ export function checkSlidingWindowLimit(
     remaining: policy.limit - recentAttempts.length,
     resetAt: recentAttempts[0] + policy.windowMs,
   };
+}
+
+function maybeSweepExpiredAttempts(policy: RateLimitPolicy, nowMs: number) {
+  checksSinceSweep += 1;
+
+  if (checksSinceSweep < SWEEP_EVERY_CHECKS) {
+    return;
+  }
+
+  checksSinceSweep = 0;
+  const cutoff = nowMs - policy.windowMs;
+
+  for (const [key, attempts] of attemptsByKey) {
+    const recentAttempts = attempts.filter((timestamp) => timestamp > cutoff);
+
+    if (recentAttempts.length === 0) {
+      attemptsByKey.delete(key);
+    } else {
+      attemptsByKey.set(key, recentAttempts);
+    }
+  }
 }
 
 function getFirstForwardedIp(value: string | null) {
