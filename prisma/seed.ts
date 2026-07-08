@@ -7,7 +7,20 @@ const prisma = new PrismaClient();
 const testerEmail = process.env.TESTER_EMAIL ?? "test@test.com";
 const testerPassword = process.env.TESTER_PASSWORD ?? "102800";
 
+function guardProductionSeed() {
+  const databaseUrl = process.env.DATABASE_URL ?? "";
+  const looksLikeProduction =
+    process.env.NODE_ENV === "production" || databaseUrl.toLowerCase().includes("prod");
+
+  if (looksLikeProduction && process.env.SEED_FORCE !== "true") {
+    console.error("운영 DB로 보입니다. 정말 실행하려면 SEED_FORCE=true를 설정하세요");
+    process.exit(1);
+  }
+}
+
 async function main() {
+  guardProductionSeed();
+
   const passwordHash = await bcrypt.hash(testerPassword, 12);
 
   await prisma.project.deleteMany();
