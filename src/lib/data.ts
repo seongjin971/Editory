@@ -261,6 +261,7 @@ export async function saveAnalysisResult(input: {
         manuscriptId: manuscriptId ?? null,
         scope,
         status: "completed",
+        provider: analysis.metadata?.provider ?? "unknown",
         summary: analysis.summary,
         rawJson: JSON.stringify({
           metadata: analysis.metadata ?? null,

@@ -100,6 +100,7 @@ model AnalysisRun {
   manuscript     Manuscript?        @relation(fields: [manuscriptId], references: [id], onDelete: SetNull)
   scope          String
   status         String
+  provider       String             @default("mock")
   summary        String             @default("")
   rawJson        String
   createdAt      DateTime           @default(now())
@@ -110,6 +111,7 @@ model AnalysisRun {
   issues         ConsistencyIssue[]
 
   @@index([projectId, createdAt])
+  @@index([provider, createdAt])
   @@index([manuscriptId])
 }
 

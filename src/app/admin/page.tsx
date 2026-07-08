@@ -44,6 +44,7 @@ export default async function AdminPage() {
       by: ["projectId"],
       where: {
         createdAt: { gte: todayStart },
+        provider: "openai",
         status: { in: ["completed", "failed"] },
       },
       _count: { id: true },
@@ -51,6 +52,7 @@ export default async function AdminPage() {
     prisma.analysisRun.groupBy({
       by: ["projectId"],
       where: {
+        provider: "openai",
         status: { in: ["completed", "failed"] },
       },
       _count: { id: true },

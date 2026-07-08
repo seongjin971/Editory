@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getStoryAnalyzer } from "@/lib/analysis";
+import { getStoryAnalyzer, shouldUseOpenAI } from "@/lib/analysis";
 import {
   ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE,
   assertAnalysisDailyQuotaAvailable,
@@ -858,6 +858,7 @@ async function recordFailedAnalysis(
     data: {
       projectId,
       manuscriptId,
+      provider: shouldUseOpenAI(scope) ? "openai" : "mock",
       scope,
       status: "failed",
       summary: "분석 중 오류가 발생했습니다.",

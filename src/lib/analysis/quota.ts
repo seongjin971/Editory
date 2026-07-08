@@ -10,6 +10,7 @@ export const ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE =
 const DEFAULT_DAILY_LIMIT_PER_USER = 10;
 const DEFAULT_DAILY_LIMIT_GLOBAL = 40;
 const COUNTED_ANALYSIS_STATUSES = ["completed", "failed"];
+const COUNTED_ANALYSIS_PROVIDER = "openai";
 
 export class AnalysisDailyQuotaExceededError extends Error {
   constructor() {
@@ -39,12 +40,14 @@ export async function assertAnalysisDailyQuotaAvailable(input: {
   }
 
   const createdAt = { gte: getLocalDayStart() };
+  const provider = COUNTED_ANALYSIS_PROVIDER;
   const status = { in: COUNTED_ANALYSIS_STATUSES };
   const [userCount, globalCount] = await Promise.all([
     limits.perUser > 0 && input.ownerId
       ? prisma.analysisRun.count({
           where: {
             createdAt,
+            provider,
             status,
             project: {
               ownerId: input.ownerId,
@@ -56,6 +59,7 @@ export async function assertAnalysisDailyQuotaAvailable(input: {
       ? prisma.analysisRun.count({
           where: {
             createdAt,
+            provider,
             status,
           },
         })
