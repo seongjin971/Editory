@@ -74,9 +74,22 @@ PM2를 쓸 수 있는 서버라면:
 
 ```bash
 npm install -g pm2
+mkdir -p logs
 pm2 start ecosystem.config.cjs
 pm2 save
 ```
+
+PM2 로그가 계속 커지지 않도록 logrotate 모듈도 함께 설치합니다. 예시는 로그 파일이 10MB를 넘으면 회전하고 14개만 보관합니다.
+
+```bash
+pm2 install pm2-logrotate
+pm2 set pm2-logrotate:max_size 10M
+pm2 set pm2-logrotate:retain 14
+```
+
+## 헬스체크와 외부 모니터링
+
+앱은 `GET /api/health`에서 DB 연결을 확인합니다. `SELECT 1`이 성공하면 `{ "ok": true }`와 200을 반환하고, 실패하면 503을 반환합니다. 배포 후 `curl https://도메인/api/health`로 확인한 뒤 UptimeRobot 같은 외부 모니터링에서 같은 URL을 5분 간격 HTTP(s) 모니터로 등록하면 서버 다운이나 DB 연결 문제를 빨리 알 수 있습니다.
 
 ## DB 백업
 
