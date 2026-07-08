@@ -32,7 +32,7 @@ nano .env
 `.env`에서 반드시 바꿉니다.
 
 ```bash
-DATABASE_URL="file:./prod.db"
+DATABASE_URL="file:./prod.db?connection_limit=1"
 SESSION_SECRET="32자 이상 랜덤 문자열"
 ADMIN_EMAIL="관리자 이메일"
 TESTER_EMAIL="test@test.com"

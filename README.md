@@ -23,7 +23,7 @@ npm run dev
 `.env`에는 최소한 아래 값이 필요합니다. 실제 `.env`는 GitHub에 올리지 않습니다.
 
 ```bash
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="file:./dev.db?connection_limit=1"
 SESSION_SECRET="replace-with-a-random-32-byte-secret"
 ADMIN_EMAIL="admin@example.com"
 TESTER_EMAIL="test@test.com"
