@@ -736,7 +736,7 @@ function RelationshipMapEditorInner({
             인물 추가
           </button>
           <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[var(--foreground)] hover:border-[#9aa6a0]"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold text-[var(--foreground)] hover:border-[#9aa6a0]"
             disabled={nodes.length === 0}
             onClick={autoArrangeNodes}
             type="button"
@@ -745,7 +745,7 @@ function RelationshipMapEditorInner({
             자동 정렬
           </button>
           <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--accent-soft)] px-3 text-sm font-semibold text-[#256165] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--accent-soft)] px-3 text-sm font-semibold text-[var(--accent-text)] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
             disabled={analysisDraftBusy}
             onClick={() => void createAnalysisDraft()}
             type="button"
@@ -755,7 +755,7 @@ function RelationshipMapEditorInner({
           </button>
           <button
             aria-label="되돌리기"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--panel)] text-[var(--foreground)] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
             disabled={past.length === 0}
             onClick={undo}
             title="되돌리기"
@@ -765,7 +765,7 @@ function RelationshipMapEditorInner({
           </button>
           <button
             aria-label="다시 실행"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--panel)] text-[var(--foreground)] hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
             disabled={future.length === 0}
             onClick={redo}
             title="다시 실행"
@@ -805,7 +805,7 @@ function RelationshipMapEditorInner({
 
       {analysisDraftMessage ? (
         <div
-          className="rounded-lg border border-[#b7d5cf] bg-[var(--accent-soft)] px-4 py-3 text-sm font-semibold text-[#256165]"
+          className="rounded-lg border border-[var(--line)] bg-[var(--accent-soft)] px-4 py-3 text-sm font-semibold text-[var(--accent-text)]"
           role="status"
         >
           {analysisDraftMessage}
@@ -831,12 +831,12 @@ function RelationshipMapEditorInner({
         >
           {saveError ? (
             <div
-              className="absolute inset-x-4 top-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e2a85d] bg-[#fff4df] px-4 py-3 text-sm font-semibold text-[#75420a] shadow-sm"
+              className="absolute inset-x-4 top-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--warning)] bg-[var(--warning-soft)] px-4 py-3 text-sm font-semibold text-[var(--warning)] shadow-sm"
               role="alert"
             >
               <span>저장하지 못했습니다: {saveError}</span>
               <button
-                className="inline-flex h-9 items-center justify-center rounded-md border border-[#cf8f3d] bg-white px-3 text-sm font-bold hover:bg-[#fffaf2]"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-[var(--warning)] bg-[var(--panel)] px-3 text-sm font-bold hover:bg-[var(--warning-soft)]"
                 onClick={() => void flushSave()}
                 type="button"
               >
@@ -846,7 +846,7 @@ function RelationshipMapEditorInner({
           ) : null}
           {nodes.length === 0 ? (
             <div
-              className={`absolute inset-x-8 z-10 rounded-lg border border-dashed border-[var(--line)] bg-white/90 p-6 text-center text-sm leading-6 text-[var(--muted)] ${
+              className={`absolute inset-x-8 z-10 rounded-lg border border-dashed border-[var(--line)] bg-[var(--panel)]/90 p-6 text-center text-sm leading-6 text-[var(--muted)] ${
                 saveError ? "top-24" : "top-8"
               }`}
             >
@@ -916,7 +916,7 @@ function RelationshipMapEditorInner({
           >
             {RELATIONSHIP_EDITOR_V2 ? (
               <button
-                className="mb-3 inline-flex h-9 items-center gap-1 rounded-md border border-[var(--line)] bg-white px-2 text-sm font-semibold text-[var(--muted)] hover:border-[#9aa6a0] lg:hidden"
+                className="mb-3 inline-flex h-9 items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--panel)] px-2 text-sm font-semibold text-[var(--muted)] hover:border-[#9aa6a0] lg:hidden"
                 onClick={() => setSelection(null)}
                 type="button"
               >
@@ -969,7 +969,7 @@ function GroupBoxes({ nodes }: { nodes: CharacterFlowNode[] }) {
     <ViewportPortal>
       {boxes.map((box) => (
         <div
-          className="absolute rounded-[28px] border-2 border-dashed border-[#89b9b2]"
+          className="absolute rounded-[28px] border-2 border-dashed border-[var(--line)]"
           key={box.group}
           style={{
             backgroundColor: `color-mix(in srgb, var(--accent) ${
@@ -982,7 +982,7 @@ function GroupBoxes({ nodes }: { nodes: CharacterFlowNode[] }) {
             zIndex: 0,
           }}
         >
-          <span className="absolute left-4 top-[-14px] max-w-[220px] truncate rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-xs font-bold text-[#256165] shadow-sm">
+          <span className="absolute left-4 top-[-14px] max-w-[220px] truncate rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-xs font-bold text-[var(--accent-text)] shadow-sm">
             {box.group}
           </span>
         </div>
@@ -1429,7 +1429,7 @@ function NodeInspector({
               className={`inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-xs font-bold transition ${
                 node.group === group
                   ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                  : "border-[var(--line)] bg-white text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--foreground)]"
+                  : "border-[var(--line)] bg-[var(--panel)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--foreground)]"
               }`}
               key={group}
               onClick={() => onChange({ group: node.group === group ? "" : group })}
@@ -1475,7 +1475,7 @@ function NodeInspector({
             커스텀
             <input
               aria-label="커스텀 색상"
-              className="h-8 w-10 cursor-pointer rounded-md border border-[var(--line)] bg-white p-1"
+              className="h-8 w-10 cursor-pointer rounded-md border border-[var(--line)] bg-[var(--panel)] p-1"
               onChange={(event) => onChange({ color: event.target.value })}
               type="color"
               value={node.color}
@@ -1485,7 +1485,7 @@ function NodeInspector({
       </Field>
       <Field label="사진">
         <div className="flex flex-wrap gap-2">
-          <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold hover:border-[#9aa6a0]">
+          <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold hover:border-[#9aa6a0]">
             <ImagePlus aria-hidden="true" className="h-4 w-4" />
             {isResizingImage ? "처리 중" : "로컬 이미지"}
             <input
@@ -1498,7 +1498,7 @@ function NodeInspector({
           </label>
           {node.imageUrl ? (
             <button
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold hover:bg-[var(--panel-soft)]"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold hover:bg-[var(--panel-soft)]"
               onClick={() => onChange({ imageUrl: "" })}
               type="button"
             >
@@ -1514,7 +1514,7 @@ function NodeInspector({
         ) : null}
       </Field>
       <button
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
         onClick={onDelete}
         type="button"
       >
@@ -1564,7 +1564,7 @@ function EdgeInspector({
         </select>
       </Field>
       <button
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
         onClick={onDelete}
         type="button"
       >

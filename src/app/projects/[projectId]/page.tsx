@@ -56,7 +56,7 @@ export default async function ProjectOverviewPage({
             </div>
             <div className="flex flex-wrap gap-2">
               <Link
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-4 text-sm font-semibold transition hover:border-[#9aa6a0]"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-4 text-sm font-semibold transition hover:border-[#9aa6a0]"
                 href={`/projects/${project.id}/write`}
               >
                 <PencilLine aria-hidden="true" className="h-4 w-4" />

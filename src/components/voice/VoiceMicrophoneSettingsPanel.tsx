@@ -50,7 +50,7 @@ export function VoiceMicrophoneSettingsPanel() {
 
       <div className="flex flex-wrap items-center gap-2">
         <button
-          className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--line)] bg-white px-2 text-xs font-semibold disabled:opacity-50"
+          className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--panel)] px-2 text-xs font-semibold disabled:opacity-50"
           disabled={devicesLoading || voiceListening}
           onClick={() => void handleRefreshDevices()}
           type="button"
@@ -59,7 +59,7 @@ export function VoiceMicrophoneSettingsPanel() {
           장치 새로고침
         </button>
         <button
-          className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--line)] bg-white px-2 text-xs font-semibold disabled:opacity-50"
+          className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--panel)] px-2 text-xs font-semibold disabled:opacity-50"
           disabled={voiceListening}
           onClick={() => void handleMicPreviewToggle()}
           type="button"
@@ -123,7 +123,7 @@ function MicSettingToggle({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className="flex items-center justify-between gap-3 rounded-md border border-[var(--line)] bg-white px-3 py-2 text-sm font-semibold">
+    <label className="flex items-center justify-between gap-3 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm font-semibold">
       {label}
       <input
         checked={checked}

@@ -1,0 +1,106 @@
+:root {
+  --background: #f4f6f5;
+  --foreground: #1d2320;
+  --muted: #69726d;
+  --line: #dfe3de;
+  --panel: #ffffff;
+  --panel-soft: #f7f9f7;
+  --field: #ffffff;
+  --editor-shell: #f2f4f2;
+  --editor-paper: #fffefb;
+  --editor-foreground: #202722;
+  --shadow-soft: 0 18px 45px rgb(35 48 43 / 8%);
+  --accent: #235f63;
+  --accent-strong: #17484b;
+  --accent-soft: #d9e7e4;
+  --accent-text: #133f42;
+  --warning: #9d5a18;
+  --warning-soft: #fff6df;
+  --danger: #a33d3d;
+  --danger-soft: #fff5f5;
+  --rel-family: #3f9d6e;
+  --rel-ally: #3f7f9d;
+  --rel-hostile: #c0504d;
+  --rel-romance: #d9789a;
+  --rel-neutral: #9aa6a0;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --background: #0f1211;
+  --foreground: #eef3ef;
+  --muted: #a1aea7;
+  --line: #2b3631;
+  --panel: #171c1a;
+  --panel-soft: #202724;
+  --field: #111614;
+  --editor-shell: #121715;
+  --editor-paper: #181d1b;
+  --editor-foreground: #edf3ef;
+  --shadow-soft: 0 18px 45px rgb(0 0 0 / 28%);
+  --accent: #7fc9ca;
+  --accent-strong: #a8dedf;
+  --accent-soft: #1c2826;
+  --accent-text: var(--accent-strong);
+  --warning: #e2ad68;
+  --warning-soft: #2f2516;
+  --danger: #ff8e8e;
+  --danger-soft: #321d1f;
+  --rel-family: #77b894;
+  --rel-ally: #79a9c4;
+  --rel-hostile: #d28482;
+  --rel-romance: #d895ad;
+  --rel-neutral: #b2bbb5;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Geist", ui-sans-serif, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+.field-label {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.field-input,
+.field-textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--foreground);
+  outline: none;
+}
+
+.field-input {
+  min-height: 42px;
+  padding: 0 12px;
+}
+
+.field-textarea {
+  min-height: 96px;
+  padding: 12px;
+  line-height: 1.65;
+}
+
+.field-input:focus,
+.field-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(35 95 99 / 10%);
+}
+
+.alert-danger {
+  border: 1px solid var(--line);
+  background: var(--danger-soft);
+  color: var(--danger);
+}

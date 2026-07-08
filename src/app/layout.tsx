@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Nanum_Myeongjo } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeToggle } from "@/components/theme-toggle";
 import "./globals.css";
 
@@ -16,12 +16,6 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
-});
-
-const nanumMyeongjo = Nanum_Myeongjo({
-  display: "swap",
-  variable: "--font-nanum-myeongjo",
-  weight: ["400", "700", "800"],
 });
 
 export default function RootLayout({
@@ -102,9 +96,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} ${nanumMyeongjo.variable}`}
-      >
+      <body className={`${geistSans.variable} ${geistMono.variable}`}>
         {children}
         <ThemeToggle />
       </body>

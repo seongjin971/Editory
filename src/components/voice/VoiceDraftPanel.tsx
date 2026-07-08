@@ -185,7 +185,7 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
             <p>{visibleError}</p>
             <div className="flex flex-wrap items-center gap-2">
               <button
-                className="inline-flex h-8 items-center gap-1 rounded-md border border-red-200 bg-white px-2 text-xs font-bold text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-red-200 bg-[var(--panel)] px-2 text-xs font-bold text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={devicesLoading || starting}
                 onClick={() => void handleRetryMicrophone()}
                 type="button"
@@ -194,7 +194,7 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
                 마이크 다시 확인
               </button>
               <Link
-                className="inline-flex h-8 items-center rounded-md border border-red-200 bg-white px-2 text-xs font-bold text-red-700"
+                className="inline-flex h-8 items-center rounded-md border border-red-200 bg-[var(--panel)] px-2 text-xs font-bold text-red-700"
                 href="/settings"
               >
                 전역 설정 열기

@@ -1,0 +1,8 @@
+{
+  "pkg": "editory",
+  "projectId": "b11b2468-eeb6-49f8-9a4c-e42e4a2169f2",
+  "shape": "package",
+  "cssEntry": ".design-sync/tokens.css",
+  "guidelinesGlob": [],
+  "readmeHeader": ".design-sync/conventions.md"
+}

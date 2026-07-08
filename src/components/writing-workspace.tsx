@@ -836,7 +836,7 @@ export function WritingWorkspace({
           </CommandMenuButton>
 
           <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
             onClick={() => setFocusMode(true)}
             type="button"
           >
@@ -845,7 +845,7 @@ export function WritingWorkspace({
           </button>
 
           <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold transition hover:border-[#9aa6a0] disabled:cursor-not-allowed disabled:opacity-50"
             disabled={busy !== null}
             onClick={handleSave}
             type="button"
@@ -1294,7 +1294,7 @@ function ImageReferencePanel({
         />
       </label>
 
-      <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]">
+      <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold transition hover:border-[#9aa6a0]">
         <Upload aria-hidden="true" className="h-4 w-4" />
         로컬 이미지 불러오기
         <input
@@ -1330,7 +1330,7 @@ function ImageReferencePanel({
 
       {reference.url || reference.memo ? (
         <button
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)]"
           onClick={() => onChange({ memo: "", url: "" })}
           type="button"
         >
@@ -1365,7 +1365,7 @@ function ChapterReferencePanel({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <button
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white text-sm font-semibold transition hover:border-[#9aa6a0]"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] text-sm font-semibold transition hover:border-[#9aa6a0]"
           disabled={busy}
           onClick={onCreateChapter}
           type="button"
@@ -1374,7 +1374,7 @@ function ChapterReferencePanel({
           새 챕터
         </button>
         <button
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white text-sm font-semibold transition hover:border-[#9aa6a0]"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] text-sm font-semibold transition hover:border-[#9aa6a0]"
           disabled={busy}
           onClick={onImportWord}
           type="button"
@@ -1447,7 +1447,7 @@ function CommandMenuButton({
           "inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition",
           tone === "cost"
             ? "border border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)] hover:brightness-95"
-            : "border border-[var(--line)] bg-white text-[var(--foreground)] hover:border-[#9aa6a0]",
+            : "border border-[var(--line)] bg-[var(--panel)] text-[var(--foreground)] hover:border-[#9aa6a0]",
         )}
         onClick={() => onToggle(open ? null : menu)}
         type="button"
@@ -1507,7 +1507,7 @@ function MenuItem({
         <span className="flex items-center gap-2">
           <span className="truncate">{children}</span>
           {cost ? (
-            <span className="shrink-0 rounded-full bg-white/75 px-1.5 py-0.5 text-[10px] font-bold">
+            <span className="shrink-0 rounded-full bg-[var(--panel)]/75 px-1.5 py-0.5 text-[10px] font-bold">
               API 비용
             </span>
           ) : null}
@@ -1571,7 +1571,7 @@ function ChapterMemoPanel({
       <section className="rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] p-4">
         <h2 className="font-bold">챕터 메모</h2>
         <textarea
-          className="mt-3 min-h-36 w-full rounded-md border border-[var(--line)] bg-white p-3 text-sm leading-6 outline-none focus:border-[var(--accent)]"
+          className="mt-3 min-h-36 w-full rounded-md border border-[var(--line)] bg-[var(--panel)] p-3 text-sm leading-6 outline-none focus:border-[var(--accent)]"
           onChange={(event) => onMemoChange(event.target.value)}
           value={draft.memo}
         />
@@ -1580,7 +1580,7 @@ function ChapterMemoPanel({
       <section className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
         <h2 className="font-bold text-[var(--danger)]">챕터 삭제</h2>
         <button
-          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-4 text-sm font-semibold text-[var(--danger)] transition hover:bg-[var(--danger-soft)] disabled:cursor-not-allowed disabled:text-[var(--danger)]"
+          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-4 text-sm font-semibold text-[var(--danger)] transition hover:bg-[var(--danger-soft)] disabled:cursor-not-allowed disabled:text-[var(--danger)]"
           disabled={busy !== null || !draft.manuscriptId}
           onClick={onDeleteChapter}
           type="button"

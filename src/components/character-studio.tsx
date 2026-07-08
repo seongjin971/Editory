@@ -145,7 +145,7 @@ export function CharacterStudio({
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-3">
         <button
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--accent-soft)] px-3 text-sm font-semibold text-[#256165] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--accent-soft)] px-3 text-sm font-semibold text-[var(--accent-text)] hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
           disabled={busy !== null}
           onClick={handleImportAnalyzedCharacters}
           type="button"
@@ -155,7 +155,7 @@ export function CharacterStudio({
         </button>
         {importMessage ? (
           <p
-            className="text-sm font-semibold text-[#256165]"
+            className="text-sm font-semibold text-[var(--accent-text)]"
             role="status"
           >
             {importMessage}

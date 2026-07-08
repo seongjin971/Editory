@@ -190,7 +190,7 @@ export function ProjectWorkspaceFrame({
           <div className="relative flex flex-wrap items-center gap-2">
             {hasCompanion ? (
               <button
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
                 onClick={() => setMenuOpen((current) => !current)}
                 type="button"
               >
