@@ -18,7 +18,10 @@ export type ManagedAccount = {
   id: string;
   isAdmin: boolean;
   isCurrent: boolean;
+  lastActivityLabel: string;
   projectCount: number;
+  todayAnalysisCount: number;
+  totalAnalysisCount: number;
 };
 
 export function AdminAccountManager({
@@ -110,7 +113,7 @@ function AccountRow({ account }: { account: ManagedAccount }) {
   );
 
   return (
-    <article className="grid gap-4 px-5 py-4 lg:grid-cols-[minmax(220px,1fr)_110px_170px_minmax(280px,1fr)] lg:items-start">
+    <article className="grid gap-4 px-5 py-4 xl:grid-cols-[minmax(220px,1fr)_minmax(360px,1.4fr)_150px_minmax(280px,1fr)] xl:items-start">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="truncate font-semibold text-[var(--foreground)]">
@@ -132,12 +135,22 @@ function AccountRow({ account }: { account: ManagedAccount }) {
         </p>
       </div>
 
-      <div>
-        <p className="text-xs font-semibold text-[var(--muted)]">프로젝트</p>
-        <p className="mt-1 text-sm font-bold tabular-nums text-[var(--foreground)]">
-          {account.projectCount}개
-        </p>
-      </div>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <AccountMetric label="프로젝트" value={`${account.projectCount}개`} />
+        <AccountMetric
+          label="오늘 분석"
+          value={`${account.todayAnalysisCount}회`}
+        />
+        <AccountMetric
+          label="누적 분석"
+          value={`${account.totalAnalysisCount}회`}
+        />
+        <AccountMetric
+          label="마지막 활동"
+          value={account.lastActivityLabel}
+          valueClassName="text-xs leading-5"
+        />
+      </dl>
 
       <div>
         {!account.isAdmin && !account.isCurrent ? (
@@ -189,6 +202,27 @@ function AccountRow({ account }: { account: ManagedAccount }) {
         <ActionMessage state={state} />
       </div>
     </article>
+  );
+}
+
+function AccountMetric({
+  label,
+  value,
+  valueClassName = "text-sm",
+}: {
+  label: string;
+  value: string;
+  valueClassName?: string;
+}) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-[var(--muted)]">{label}</dt>
+      <dd
+        className={`mt-1 font-bold tabular-nums text-[var(--foreground)] ${valueClassName}`}
+      >
+        {value}
+      </dd>
+    </div>
   );
 }
 
