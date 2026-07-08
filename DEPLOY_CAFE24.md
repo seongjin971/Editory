@@ -78,6 +78,21 @@ pm2 start ecosystem.config.cjs
 pm2 save
 ```
 
+## DB 백업
+
+운영 DB는 배포 폴더의 `prisma/prod.db`를 사용합니다. 서버에서 `sqlite3` CLI를 설치한 뒤 백업 스크립트를 실행합니다.
+
+```bash
+sudo apt install -y sqlite3
+bash scripts/backup-db.sh
+```
+
+백업 파일은 `backups/`에 생성되며 최근 14개만 보관합니다. 매일 새벽 4시에 자동 백업하려면 `crontab -e`에 아래 예시를 등록합니다.
+
+```cron
+0 4 * * * cd /path/to/Editory && bash scripts/backup-db.sh
+```
+
 ## 업데이트 배포
 
 운영 데이터가 있는 서버에서는 `npx prisma db seed`를 반복 실행하지 않습니다. 개발용 seed는 샘플 데이터를 다시 만들 수 있습니다.

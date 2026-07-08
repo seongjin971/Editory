@@ -15,5 +15,6 @@ prisma/prod.db
 prisma/prod.db-journal
 prisma/prod.db-shm
 prisma/prod.db-wal
+backups/
 
 /src/generated/prisma
