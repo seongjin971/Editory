@@ -103,6 +103,8 @@ OPENAI_API_KEY="sk-..."
 OPENAI_MODEL="gpt-5-mini"
 OPENAI_ANALYSIS_MAX_CHARS="18000"
 OPENAI_SMOKE_MAX_CHARS="6000"
+ANALYSIS_DAILY_LIMIT_PER_USER="10"
+ANALYSIS_DAILY_LIMIT_GLOBAL="40"
 ```
 
 - `STORY_ANALYZER_PROVIDER="mock"`이면 항상 로컬 Mock 분석기를 사용합니다.
@@ -111,6 +113,7 @@ OPENAI_SMOKE_MAX_CHARS="6000"
 - OpenAI 호출 실패, 키 누락, 응답 검증 실패 시 기존 Mock analyzer로 자동 fallback됩니다.
 - provider 응답은 `StoryAnalysisSchema.parse(...)`로 검증한 뒤 `src/lib/data.ts`의 `saveAnalysisResult()`가 그대로 저장합니다.
 - 분석 리포트 상단에는 `OpenAI 분석` 또는 `Mock 분석` 배지가 표시됩니다. 오래된 결과는 저장 당시 metadata가 없을 수 있어 환경 설정을 바탕으로 추정 표시됩니다.
+- 실제 OpenAI 분석에는 서버측 일일 쿼터가 적용됩니다. `ANALYSIS_DAILY_LIMIT_PER_USER`는 사용자별 기본 10회, `ANALYSIS_DAILY_LIMIT_GLOBAL`은 전체 기본 40회이며, 각 값을 `0`으로 두면 해당 한도를 적용하지 않습니다. Mock 분석에는 이 쿼터가 적용되지 않습니다.
 
 API 키가 실제로 동작하는지 확인하려면 앱 버튼을 누르기 전에 스모크 테스트를 먼저 실행합니다. 이 테스트는 fallback 없이 OpenAI만 호출하고, 결과 개수만 출력합니다.
 

@@ -212,6 +212,7 @@ export function WritingWorkspace({
   const [draftBackup, setDraftBackup] = useState<DraftBackup | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [chapterLoadError, setChapterLoadError] = useState<string | null>(null);
   const [imageReference, setImageReference] = useState<ImageReference>({
     memo: "",
@@ -841,13 +842,20 @@ export function WritingWorkspace({
 
     try {
       setBusy("chapter");
+      setAnalysisError(null);
       const manuscriptId = await persistDraft();
-      await analyzeChapterFromWorkspace({ projectId, manuscriptId });
+      const result = await analyzeChapterFromWorkspace({ projectId, manuscriptId });
+
+      if (!result.ok) {
+        setAnalysisError(result.error);
+        return;
+      }
+
       router.push(`${basePath}/analysis`);
       router.refresh();
     } catch (error) {
       if (!isSessionExpiredSaveError(error)) {
-        setSaveError("분석을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        setAnalysisError("분석을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       }
     } finally {
       setBusy(null);
@@ -861,13 +869,20 @@ export function WritingWorkspace({
 
     try {
       setBusy("project");
+      setAnalysisError(null);
       await persistDraft();
-      await analyzeProjectFromWorkspace(projectId);
+      const result = await analyzeProjectFromWorkspace(projectId);
+
+      if (!result.ok) {
+        setAnalysisError(result.error);
+        return;
+      }
+
       router.push(`${basePath}/analysis`);
       router.refresh();
     } catch (error) {
       if (!isSessionExpiredSaveError(error)) {
-        setSaveError("분석을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        setAnalysisError("분석을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       }
     } finally {
       setBusy(null);
@@ -1140,6 +1155,15 @@ export function WritingWorkspace({
       {importError ? (
         <div className="mb-4 rounded-xl border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]">
           {importError}
+        </div>
+      ) : null}
+
+      {analysisError ? (
+        <div
+          className="mb-4 rounded-xl border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
+          role="alert"
+        >
+          {analysisError}
         </div>
       ) : null}
 

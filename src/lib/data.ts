@@ -353,10 +353,6 @@ export async function saveAnalysisResult(input: {
       });
     }
 
-    await tx.analysisRun.deleteMany({
-      where: { projectId, scope, id: { not: run.id } },
-    });
-
     return run;
   });
 }

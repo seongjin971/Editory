@@ -20,7 +20,7 @@ export type { StoryAnalyzer } from "./story-analyzer";
 export type { StoryAnalysis } from "./schema";
 export { StoryAnalysisSchema } from "./schema";
 
-function shouldUseOpenAI(scope: StoryAnalyzerScope) {
+export function shouldUseOpenAI(scope: StoryAnalyzerScope) {
   const provider = process.env.STORY_ANALYZER_PROVIDER?.trim().toLowerCase();
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   const llmScope =

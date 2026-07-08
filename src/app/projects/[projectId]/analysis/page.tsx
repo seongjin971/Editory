@@ -5,6 +5,7 @@ import { Badge } from "@/components/badge";
 import { EmptyState } from "@/components/empty-state";
 import { ProjectWorkspaceFrame } from "@/components/project-workspace-frame";
 import { SubmitButton } from "@/components/submit-button";
+import { ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE } from "@/lib/analysis/quota";
 import { getLatestAnalysis, getProjectOverview } from "@/lib/data";
 import { countCharacters, formatDate, formatNumber } from "@/lib/format";
 import {
@@ -17,10 +18,17 @@ import {
 
 export default async function AnalysisPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectId: string }>;
+  searchParams?: Promise<{ analysisError?: string | string[] }>;
 }) {
   const { projectId } = await params;
+  const query = searchParams ? await searchParams : {};
+  const analysisError =
+    query.analysisError === "quota"
+      ? ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE
+      : null;
   const [analysis, project] = await Promise.all([
     getLatestAnalysis(projectId),
     getProjectOverview(projectId),
@@ -86,6 +94,15 @@ export default async function AnalysisPage({
             </SubmitButton>
           </form>
         </div>
+
+        {analysisError ? (
+          <div
+            className="rounded-lg border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
+            role="alert"
+          >
+            {analysisError}
+          </div>
+        ) : null}
 
         {!analysis ? (
           <EmptyState title="분석 리포트가 없습니다">

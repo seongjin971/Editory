@@ -4,6 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getStoryAnalyzer } from "@/lib/analysis";
+import {
+  ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE,
+  assertAnalysisDailyQuotaAvailable,
+  isAnalysisDailyQuotaExceededError,
+} from "@/lib/analysis/quota";
 import { getCurrentSession, requireUser } from "@/lib/auth";
 import {
   getLatestAnalysis,
@@ -45,6 +50,9 @@ const SaveRelationshipMapSchema = z.object({
   mapJson: z.string(),
 });
 const NO_ANALYSIS_ERROR = "분석 결과가 없습니다. 먼저 분석을 실행해 주세요.";
+type WorkspaceAnalysisActionResult =
+  | { error: string; ok: false }
+  | { ok: true };
 const roleColors: Record<string, string> = {
   protagonist: "#7fc9ca",
   antagonist: "#c0504d",
@@ -176,7 +184,15 @@ export async function analyzeProject(formData: FormData) {
   const projectId = IdSchema.parse(formData.get("projectId"));
 
   await requireOwnedProject(projectId);
-  await runProjectAnalysis(projectId);
+  try {
+    await runProjectAnalysis(projectId);
+  } catch (error) {
+    if (isAnalysisDailyQuotaExceededError(error)) {
+      redirect(`/projects/${projectId}/analysis?analysisError=quota`);
+    }
+
+    throw error;
+  }
 
   revalidateProject(projectId);
   redirect(`/projects/${projectId}/analysis`);
@@ -187,7 +203,15 @@ export async function analyzeChapter(formData: FormData) {
   const manuscriptId = IdSchema.parse(formData.get("manuscriptId"));
 
   await requireOwnedProject(projectId);
-  await runChapterAnalysis(projectId, manuscriptId);
+  try {
+    await runChapterAnalysis(projectId, manuscriptId);
+  } catch (error) {
+    if (isAnalysisDailyQuotaExceededError(error)) {
+      redirect(`/projects/${projectId}/analysis?analysisError=quota`);
+    }
+
+    throw error;
+  }
 
   revalidateProject(projectId);
   redirect(`/projects/${projectId}/analysis`);
@@ -356,11 +380,21 @@ export async function deleteWritingManuscript(input: {
   return { nextManuscriptId: next?.id ?? null };
 }
 
-export async function analyzeProjectFromWorkspace(projectIdInput: string) {
+export async function analyzeProjectFromWorkspace(
+  projectIdInput: string,
+): Promise<WorkspaceAnalysisActionResult> {
   const projectId = IdSchema.parse(projectIdInput);
 
   await requireOwnedProject(projectId);
-  await runProjectAnalysis(projectId);
+  try {
+    await runProjectAnalysis(projectId);
+  } catch (error) {
+    if (isAnalysisDailyQuotaExceededError(error)) {
+      return { error: ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE, ok: false };
+    }
+
+    throw error;
+  }
   revalidateProject(projectId);
 
   return { ok: true };
@@ -369,12 +403,20 @@ export async function analyzeProjectFromWorkspace(projectIdInput: string) {
 export async function analyzeChapterFromWorkspace(input: {
   projectId: string;
   manuscriptId: string;
-}) {
+}): Promise<WorkspaceAnalysisActionResult> {
   const projectId = IdSchema.parse(input.projectId);
   const manuscriptId = IdSchema.parse(input.manuscriptId);
 
   await requireOwnedProject(projectId);
-  await runChapterAnalysis(projectId, manuscriptId);
+  try {
+    await runChapterAnalysis(projectId, manuscriptId);
+  } catch (error) {
+    if (isAnalysisDailyQuotaExceededError(error)) {
+      return { error: ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE, ok: false };
+    }
+
+    throw error;
+  }
   revalidateProject(projectId);
 
   return { ok: true };
@@ -750,6 +792,10 @@ async function runProjectAnalysis(projectId: string) {
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
   });
+  await assertAnalysisDailyQuotaAvailable({
+    ownerId: project.ownerId,
+    scope: "project",
+  });
   const manuscripts = await prisma.manuscript.findMany({
     where: { projectId },
     orderBy: { chapterNumber: "asc" },
@@ -772,6 +818,10 @@ async function runProjectAnalysis(projectId: string) {
 async function runChapterAnalysis(projectId: string, manuscriptId: string) {
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
+  });
+  await assertAnalysisDailyQuotaAvailable({
+    ownerId: project.ownerId,
+    scope: "chapter",
   });
   const manuscript = await prisma.manuscript.findFirstOrThrow({
     where: {
@@ -804,7 +854,7 @@ async function recordFailedAnalysis(
   scope: "project" | "chapter",
   error: unknown,
 ) {
-  const run = await prisma.analysisRun.create({
+  await prisma.analysisRun.create({
     data: {
       projectId,
       manuscriptId,
@@ -814,15 +864,6 @@ async function recordFailedAnalysis(
       rawJson: JSON.stringify({
         message: error instanceof Error ? error.message : "Unknown error",
       }),
-    },
-  });
-
-  await prisma.analysisRun.deleteMany({
-    where: {
-      projectId,
-      scope,
-      status: "failed",
-      id: { not: run.id },
     },
   });
 }
