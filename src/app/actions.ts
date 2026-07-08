@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getStoryAnalyzer } from "@/lib/analysis";
-import { requireUser } from "@/lib/auth";
+import { getCurrentSession, requireUser } from "@/lib/auth";
 import {
   getLatestAnalysis,
   getManuscript,
@@ -81,6 +81,12 @@ export async function createProject(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/dashboard");
   redirect(`/projects/${project.id}/write`);
+}
+
+export async function verifyWritingSession() {
+  const session = await getCurrentSession();
+
+  return { ok: Boolean(session) };
 }
 
 export async function updateProject(formData: FormData) {

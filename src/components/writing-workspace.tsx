@@ -26,7 +26,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   ReactNode,
 } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
 import {
   analyzeChapterFromWorkspace,
@@ -36,6 +36,7 @@ import {
   importWordManuscript,
   loadWritingManuscript,
   saveWritingManuscript,
+  verifyWritingSession,
 } from "@/app/actions";
 import { EditorSettingsPanel } from "@/components/editor/editor-settings-panel";
 import { EditorToolbar } from "@/components/editor/editor-toolbar";
@@ -89,6 +90,12 @@ type Draft = {
   manuscriptId: string | null;
   memo: string;
   title: string;
+};
+
+type DraftBackup = {
+  draft: Draft;
+  editorSettings: string;
+  savedAt: string;
 };
 
 type EditorSeed = {
@@ -151,6 +158,8 @@ const focusMvpCompanionViews = new Set<CompanionView>([
   "assistant",
   "insight",
 ]);
+const SESSION_EXPIRED_SAVE_MESSAGE =
+  "로그인이 만료되었습니다. 원고를 복사해 두고 다시 로그인해 주세요.";
 
 type WritingWorkspaceProps = {
   initialManuscript: WritingManuscriptDetail | null;
@@ -200,6 +209,8 @@ export function WritingWorkspace({
   const [draggingSplit, setDraggingSplit] = useState(false);
   const [openMenu, setOpenMenu] = useState<CommandMenu>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [draftBackup, setDraftBackup] = useState<DraftBackup | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [chapterLoadError, setChapterLoadError] = useState<string | null>(null);
   const [imageReference, setImageReference] = useState<ImageReference>({
@@ -216,9 +227,16 @@ export function WritingWorkspace({
     .split(/\r?\n\s*\r?\n|\r?\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean).length;
-  const saveStatus = busy === "save" ? "saving" : dirty ? "dirty" : "saved";
+  const saveStatus = saveError
+    ? "error"
+    : busy === "save"
+      ? "saving"
+      : dirty
+        ? "dirty"
+        : "saved";
   const showCompanion = layoutMode !== "draft";
   const imageStorageKey = `editory:image-reference:${projectId}`;
+  const draftBackupKey = makeDraftBackupKey(projectId, draft.manuscriptId);
   const initialContent = editorSeed.content;
 
   useEffect(() => {
@@ -325,6 +343,21 @@ export function WritingWorkspace({
 
     window.localStorage.setItem(imageStorageKey, JSON.stringify(imageReference));
   }, [imageReference, imageStorageKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const backup = readDraftBackup(draftBackupKey);
+
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setDraftBackup(backup);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftBackupKey]);
 
   useEffect(() => {
     return () => {
@@ -442,6 +475,50 @@ export function WritingWorkspace({
     }
   }
 
+  const getCurrentDraftSnapshot = useCallback((): Draft => {
+    const liveEditor = editorRef.current ?? editor;
+    const editorSnapshot = liveEditor
+      ? makeEditorSnapshot(liveEditor)
+      : editorSnapshotRef.current;
+
+    return {
+      ...draft,
+      body: editorSnapshot?.body ?? draft.body,
+      contentHtml: editorSnapshot?.contentHtml ?? draft.contentHtml,
+      contentJson: editorSnapshot?.contentJson ?? draft.contentJson,
+    };
+  }, [draft, editor]);
+
+  const saveDraftBackup = useCallback((nextDraft: Draft) => {
+    const backup: DraftBackup = {
+      draft: nextDraft,
+      editorSettings: JSON.stringify(settings),
+      savedAt: new Date().toISOString(),
+    };
+
+    writeDraftBackup(makeDraftBackupKey(projectId, nextDraft.manuscriptId), backup);
+    setDraftBackup(backup);
+  }, [projectId, settings]);
+
+  function restoreDraftBackup() {
+    if (!draftBackup) {
+      return;
+    }
+
+    setDraft(draftBackup.draft);
+    setSelectedId(draftBackup.draft.manuscriptId);
+    setEditorSeed(makeEditorSeed(draftBackup.draft));
+    setSettings(parseEditorSettings(draftBackup.editorSettings));
+    setDirty(true);
+    setSaveError(null);
+    setDraftBackup(null);
+  }
+
+  function dismissDraftBackup() {
+    window.localStorage.removeItem(draftBackupKey);
+    setDraftBackup(null);
+  }
+
   function handleInsertVoiceText(text: string) {
     const trimmedText = text.trim();
 
@@ -533,6 +610,7 @@ export function WritingWorkspace({
       setDirty(false);
       setEditor(null);
       setLastSavedAt(null);
+      setSaveError(null);
       router.replace(`${basePath}/write?manuscriptId=${manuscriptId}`, {
         scroll: false,
       });
@@ -547,55 +625,93 @@ export function WritingWorkspace({
     }
   }
 
-  async function persistDraft() {
-    const title = draft.title.trim();
+  const persistDraft = useCallback(async () => {
+    const currentDraft = getCurrentDraftSnapshot();
+    const title = currentDraft.title.trim();
 
     if (!title) {
       throw new Error("챕터 제목을 입력해 주세요.");
     }
 
-    const liveEditor = editorRef.current ?? editor;
-    const editorSnapshot = liveEditor
-      ? makeEditorSnapshot(liveEditor)
-      : editorSnapshotRef.current;
-    const body = editorSnapshot?.body ?? draft.body;
-    const contentHtml = editorSnapshot?.contentHtml ?? draft.contentHtml;
-    const contentJson = editorSnapshot?.contentJson ?? draft.contentJson;
-    const saved = await saveWritingManuscript({
-      projectId,
-      manuscriptId: draft.manuscriptId,
-      chapterNumber: draft.chapterNumber,
+    const draftSnapshot = {
+      ...currentDraft,
       title,
-      body,
-      contentHtml,
-      contentJson,
-      editorSettings: JSON.stringify(settings),
-      memo: draft.memo,
-    });
+    };
 
-    setSelectedId(saved.manuscriptId);
-    setDraft((current) => ({
-      ...current,
-      body,
-      contentHtml,
-      contentJson,
-      manuscriptId: saved.manuscriptId,
-      title,
-    }));
-    setDirty(false);
-    setLastSavedAt(saved.updatedAt);
-    router.replace(`${basePath}/write?manuscriptId=${saved.manuscriptId}`, {
-      scroll: false,
-    });
-    router.refresh();
+    try {
+      const session = await verifyWritingSession();
 
-    return saved.manuscriptId;
-  }
+      if (!session.ok) {
+        throw new Error(SESSION_EXPIRED_SAVE_MESSAGE);
+      }
+
+      const saved = await saveWritingManuscript({
+        projectId,
+        manuscriptId: draftSnapshot.manuscriptId,
+        chapterNumber: draftSnapshot.chapterNumber,
+        title,
+        body: draftSnapshot.body,
+        contentHtml: draftSnapshot.contentHtml,
+        contentJson: draftSnapshot.contentJson,
+        editorSettings: JSON.stringify(settings),
+        memo: draftSnapshot.memo,
+      });
+
+      window.localStorage.removeItem(draftBackupKey);
+      window.localStorage.removeItem(
+        makeDraftBackupKey(projectId, saved.manuscriptId),
+      );
+      setDraftBackup(null);
+      setSaveError(null);
+      setSelectedId(saved.manuscriptId);
+      setDraft((current) => ({
+        ...current,
+        body: draftSnapshot.body,
+        contentHtml: draftSnapshot.contentHtml,
+        contentJson: draftSnapshot.contentJson,
+        manuscriptId: saved.manuscriptId,
+        title,
+      }));
+      setDirty(false);
+      setLastSavedAt(saved.updatedAt);
+      router.replace(`${basePath}/write?manuscriptId=${saved.manuscriptId}`, {
+        scroll: false,
+      });
+      router.refresh();
+
+      return saved.manuscriptId;
+    } catch (error) {
+      saveDraftBackup(draftSnapshot);
+      setSaveError(
+        isSessionExpiredSaveError(error)
+          ? SESSION_EXPIRED_SAVE_MESSAGE
+          : "원고를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      );
+
+      throw error;
+    }
+  }, [
+    basePath,
+    draftBackupKey,
+    getCurrentDraftSnapshot,
+    projectId,
+    router,
+    saveDraftBackup,
+    settings,
+  ]);
 
   async function handleSave() {
     try {
       setBusy("save");
       await persistDraft();
+    } catch (error) {
+      if (!isSessionExpiredSaveError(error)) {
+        setSaveError(
+          error instanceof Error && error.message
+            ? error.message
+            : "원고를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        );
+      }
     } finally {
       setBusy(null);
     }
@@ -613,6 +729,7 @@ export function WritingWorkspace({
       setSelectedId(result.manuscriptId);
       setDirty(false);
       setEditor(null);
+      setSaveError(null);
       router.replace(`${basePath}/write?manuscriptId=${result.manuscriptId}`, {
         scroll: false,
       });
@@ -728,6 +845,10 @@ export function WritingWorkspace({
       await analyzeChapterFromWorkspace({ projectId, manuscriptId });
       router.push(`${basePath}/analysis`);
       router.refresh();
+    } catch (error) {
+      if (!isSessionExpiredSaveError(error)) {
+        setSaveError("분석을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      }
     } finally {
       setBusy(null);
     }
@@ -744,10 +865,59 @@ export function WritingWorkspace({
       await analyzeProjectFromWorkspace(projectId);
       router.push(`${basePath}/analysis`);
       router.refresh();
+    } catch (error) {
+      if (!isSessionExpiredSaveError(error)) {
+        setSaveError("분석을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      }
     } finally {
       setBusy(null);
     }
   }
+
+  useEffect(() => {
+    if (!saveError) {
+      return;
+    }
+
+    const liveEditor = editorRef.current ?? editor;
+    const editorSnapshot = liveEditor
+      ? makeEditorSnapshot(liveEditor)
+      : editorSnapshotRef.current;
+    const nextDraft = {
+      ...draft,
+      body: editorSnapshot?.body ?? draft.body,
+      contentHtml: editorSnapshot?.contentHtml ?? draft.contentHtml,
+      contentJson: editorSnapshot?.contentJson ?? draft.contentJson,
+    };
+    const backup: DraftBackup = {
+      draft: nextDraft,
+      editorSettings: JSON.stringify(settings),
+      savedAt: new Date().toISOString(),
+    };
+
+    writeDraftBackup(makeDraftBackupKey(projectId, nextDraft.manuscriptId), backup);
+  }, [draft, editor, projectId, saveError, settings]);
+
+  useEffect(() => {
+    if (!dirty || busy !== null || saveError) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          setBusy("save");
+          await persistDraft();
+        } catch {
+          // persistDraft가 저장 상태 배지와 localStorage 백업을 처리합니다.
+        } finally {
+          setBusy(null);
+        }
+      })();
+    }, 1800);
+
+    return () => window.clearTimeout(timer);
+  }, [busy, dirty, draft, persistDraft, saveError, settings]);
 
   const commandBar = (
     <header className="mb-4 rounded-2xl border border-[var(--line)] bg-white px-3 py-3 shadow-sm">
@@ -886,7 +1056,7 @@ export function WritingWorkspace({
               value={draft.title}
             />
           </div>
-          <SaveStatusBadge status={saveStatus} />
+          <SaveStatusBadge label={saveError ?? undefined} status={saveStatus} />
         </div>
       </div>
 
@@ -970,6 +1140,33 @@ export function WritingWorkspace({
       {importError ? (
         <div className="mb-4 rounded-xl border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]">
           {importError}
+        </div>
+      ) : null}
+
+      {draftBackup ? (
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#f0c56b] bg-[#fff8e8] px-4 py-3 text-sm text-[#6f4a16] md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="font-bold">임시 백업된 원고가 있습니다.</p>
+            <p className="mt-1 leading-6">
+              {formatSavedAt(draftBackup.savedAt)}에 저장하지 못한 내용을 복원할 수 있습니다.
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <button
+              className="inline-flex h-9 items-center justify-center rounded-md bg-[#7a4b12] px-3 text-sm font-semibold text-white"
+              onClick={restoreDraftBackup}
+              type="button"
+            >
+              복원
+            </button>
+            <button
+              className="inline-flex h-9 items-center justify-center rounded-md border border-[#e7c678] bg-white px-3 text-sm font-semibold text-[#6f4a16]"
+              onClick={dismissDraftBackup}
+              type="button"
+            >
+              삭제
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -1604,6 +1801,75 @@ function makeDraft(
     memo: manuscript?.memo ?? "",
     title: manuscript?.title ?? `${nextChapterNumber}장 초안`,
   };
+}
+
+function makeDraftBackupKey(projectId: string, manuscriptId: string | null) {
+  return `editory:write-draft-backup:${projectId}:${manuscriptId ?? "new"}`;
+}
+
+function readDraftBackup(key: string): DraftBackup | null {
+  const stored = window.localStorage.getItem(key);
+
+  if (!stored) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(stored) as Partial<DraftBackup>;
+
+    if (!parsed.draft || typeof parsed.savedAt !== "string") {
+      return null;
+    }
+
+    return {
+      draft: {
+        body: typeof parsed.draft.body === "string" ? parsed.draft.body : "",
+        chapterNumber:
+          typeof parsed.draft.chapterNumber === "number"
+            ? parsed.draft.chapterNumber
+            : 1,
+        contentHtml:
+          typeof parsed.draft.contentHtml === "string"
+            ? parsed.draft.contentHtml
+            : "",
+        contentJson:
+          typeof parsed.draft.contentJson === "string"
+            ? parsed.draft.contentJson
+            : "",
+        manuscriptId:
+          typeof parsed.draft.manuscriptId === "string"
+            ? parsed.draft.manuscriptId
+            : null,
+        memo: typeof parsed.draft.memo === "string" ? parsed.draft.memo : "",
+        title:
+          typeof parsed.draft.title === "string" ? parsed.draft.title : "임시 백업",
+      },
+      editorSettings:
+        typeof parsed.editorSettings === "string" ? parsed.editorSettings : "{}",
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeDraftBackup(key: string, backup: DraftBackup) {
+  window.localStorage.setItem(key, JSON.stringify(backup));
+}
+
+function isSessionExpiredSaveError(error: unknown) {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  const digest =
+    "digest" in error && typeof error.digest === "string" ? error.digest : "";
+
+  return (
+    error.message === SESSION_EXPIRED_SAVE_MESSAGE ||
+    error.message.includes("redirect:/login") ||
+    (digest.includes("NEXT_REDIRECT") && digest.includes("/login"))
+  );
 }
 
 function makeEditorSeed(draft: Draft): EditorSeed {

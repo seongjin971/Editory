@@ -1,9 +1,11 @@
-import { Check, Loader2, PencilLine } from "lucide-react";
+import { AlertTriangle, Check, Loader2, PencilLine } from "lucide-react";
 
 export function SaveStatusBadge({
+  label,
   status,
 }: {
-  status: "saved" | "saving" | "dirty";
+  label?: string;
+  status: "saved" | "saving" | "dirty" | "error";
 }) {
   const config = {
     saved: {
@@ -21,18 +23,23 @@ export function SaveStatusBadge({
       label: "변경사항 있음",
       className: "bg-[#fff6df] text-[#7a4b12]",
     },
+    error: {
+      icon: AlertTriangle,
+      label: "저장 실패",
+      className: "bg-[#fff5f5] text-[var(--danger)]",
+    },
   }[status];
   const Icon = config.icon;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${config.className}`}
+      className={`inline-flex max-w-full items-start gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold leading-5 ${config.className}`}
     >
       <Icon
         aria-hidden="true"
-        className={`h-3.5 w-3.5 ${status === "saving" ? "animate-spin" : ""}`}
+        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${status === "saving" ? "animate-spin" : ""}`}
       />
-      {config.label}
+      <span className="min-w-0 whitespace-normal">{label ?? config.label}</span>
     </span>
   );
 }
