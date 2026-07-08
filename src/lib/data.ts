@@ -1,11 +1,15 @@
 import "server-only";
 
+import type { Prisma } from "@prisma/client";
+import { getLocalDayStart } from "@/lib/analysis/quota";
 import type { StoryAnalysis } from "@/lib/analysis/schema";
 import { requireUser } from "@/lib/auth";
 import { countCharacters, parseStringList } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { getOwnedProject, requireOwnedProject } from "@/lib/project-access";
 import { parseRelationshipMapJson } from "@/lib/validation";
+
+const MAX_ANALYSIS_RUNS_PER_PROJECT_SCOPE = 20;
 
 export async function getDashboardProjects() {
   const user = await requireUser();
@@ -354,7 +358,39 @@ export async function saveAnalysisResult(input: {
       });
     }
 
+    await pruneOldAnalysisRuns(tx, projectId, scope);
+
     return run;
+  });
+}
+
+async function pruneOldAnalysisRuns(
+  tx: Prisma.TransactionClient,
+  projectId: string,
+  scope: "project" | "chapter",
+) {
+  const keepRuns = await tx.analysisRun.findMany({
+    where: {
+      projectId,
+      scope,
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true },
+    take: MAX_ANALYSIS_RUNS_PER_PROJECT_SCOPE,
+  });
+  const keepIds = keepRuns.map((run) => run.id);
+
+  if (keepIds.length < MAX_ANALYSIS_RUNS_PER_PROJECT_SCOPE) {
+    return;
+  }
+
+  await tx.analysisRun.deleteMany({
+    where: {
+      projectId,
+      scope,
+      createdAt: { lt: getLocalDayStart() },
+      id: { notIn: keepIds },
+    },
   });
 }
 
