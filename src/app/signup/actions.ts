@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { checkAuthRateLimit } from "@/lib/rate-limit";
 
 export type SignupState = {
   error: string;
@@ -46,6 +47,12 @@ export async function signupAction(
         ? "비밀번호가 일치하지 않습니다."
         : "이메일과 8자 이상의 비밀번호를 확인해 주세요.",
     };
+  }
+
+  const rateLimit = await checkAuthRateLimit("signup", parsed.data.email);
+
+  if (rateLimit.limited) {
+    return { error: "잠시 후 다시 시도해 주세요." };
   }
 
   const configuredInviteCode = process.env.TESTER_SIGNUP_INVITE_CODE;
