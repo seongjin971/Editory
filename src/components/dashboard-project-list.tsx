@@ -91,22 +91,18 @@ export function DashboardProjectList({ projects }: DashboardProjectListProps) {
   return (
     <div className="space-y-3">
       <form
+        aria-label="프로젝트 제목 검색"
         className="flex flex-col gap-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-3 lg:flex-row lg:items-center"
         onSubmit={handleQuickOpen}
       >
-        <label
-          className="shrink-0 text-sm font-bold text-[var(--foreground)]"
-          htmlFor="project-quick-open"
-        >
-          빠른 열기
-        </label>
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
           />
           <input
-            className="field-input pl-9"
+            aria-label="프로젝트 제목 검색"
+            className="field-input !pl-11"
             id="project-quick-open"
             onChange={(event) => {
               setQuery(event.target.value);

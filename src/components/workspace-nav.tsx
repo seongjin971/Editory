@@ -13,7 +13,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { clsx } from "clsx";
-import { Fragment } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const navGroups = [
   {
@@ -49,6 +49,59 @@ export function WorkspaceNav({
   const pathname = usePathname();
   const router = useRouter();
   const base = `/projects/${projectId}`;
+  const prefetchedLinksRef = useRef(new Set<string>());
+  const [pendingLink, setPendingLink] = useState<{
+    fromPathname: string;
+    href: string;
+  } | null>(null);
+  const linksByGroup = useMemo(
+    () =>
+      navGroups.map((group) => ({
+        ...group,
+        links: group.links.map((link) => {
+          const href =
+            "global" in link && link.global
+              ? `${link.href}?returnTo=${encodeURIComponent(pathname)}`
+              : `${base}${link.href}`;
+          const active =
+            "global" in link && link.global
+              ? pathname === link.href || pathname.startsWith(`${link.href}/`)
+              : link.href === ""
+                ? pathname === base
+                : pathname === href || pathname.startsWith(`${href}/`);
+
+          return {
+            ...link,
+            active,
+            href,
+          };
+        }),
+      })),
+    [base, pathname],
+  );
+  const prefetchLink = useCallback(
+    (href: string, global?: boolean) => {
+      if (global || prefetchedLinksRef.current.has(href)) {
+        return;
+      }
+
+      prefetchedLinksRef.current.add(href);
+      router.prefetch(href);
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      for (const group of linksByGroup) {
+        for (const link of group.links) {
+          prefetchLink(link.href, "global" in link && link.global);
+        }
+      }
+    }, 250);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [linksByGroup, prefetchLink]);
 
   return (
     <nav
@@ -57,7 +110,7 @@ export function WorkspaceNav({
         compact && "items-center",
       )}
     >
-      {navGroups.map((group, groupIndex) => (
+      {linksByGroup.map((group, groupIndex) => (
         <Fragment key={group.title}>
           {!compact ? (
             <p
@@ -76,37 +129,39 @@ export function WorkspaceNav({
           ) : null}
 
           {group.links.map((link) => {
-            const href =
-              "global" in link && link.global
-                ? `${link.href}?returnTo=${encodeURIComponent(pathname)}`
-                : `${base}${link.href}`;
-            const active =
-              "global" in link && link.global
-                ? pathname === link.href || pathname.startsWith(`${link.href}/`)
-                : link.href === ""
-                  ? pathname === base
-                  : pathname === href || pathname.startsWith(`${href}/`);
             const Icon = link.icon;
-            const prefetch = () => {
-              if (!("global" in link && link.global)) {
-                router.prefetch(href);
-              }
-            };
+            const isPending =
+              pendingLink?.href === link.href &&
+              pendingLink.fromPathname === pathname &&
+              !link.active;
+            const prefetch = () => prefetchLink(link.href, "global" in link && link.global);
 
             return (
               <Link
+                aria-busy={isPending || undefined}
                 className={clsx(
                   "inline-flex shrink-0 items-center gap-2 rounded-md text-sm font-medium transition",
                   compact ? "h-10 w-10 justify-center px-0 py-0" : "px-3 py-2",
-                  active
+                  link.active || isPending
                     ? "bg-[#d9e7e4] text-[#133f42]"
                     : "text-[#58615c] hover:bg-white hover:text-[#25302b]",
+                  isPending && "animate-pulse",
                 )}
-                href={href}
-                key={href}
+                href={link.href}
+                key={link.href}
+                onClick={() => {
+                  if (!link.active) {
+                    setPendingLink({
+                      fromPathname: pathname,
+                      href: link.href,
+                    });
+                  }
+                }}
                 onFocus={prefetch}
                 onMouseEnter={prefetch}
+                onPointerDown={prefetch}
                 onTouchStart={prefetch}
+                prefetch
                 title={link.label}
               >
                 <Icon aria-hidden="true" className="h-4 w-4" />
