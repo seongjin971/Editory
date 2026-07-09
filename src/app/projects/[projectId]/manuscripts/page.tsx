@@ -7,7 +7,7 @@ import { ManuscriptSearch } from "@/components/manuscript-search";
 import { ProjectWorkspaceFrame } from "@/components/project-workspace-frame";
 import { SubmitButton } from "@/components/submit-button";
 import { getManuscriptSummaries } from "@/lib/data";
-import { countCharacters, formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 
 export default async function ManuscriptListPage({
   params,
@@ -17,7 +17,7 @@ export default async function ManuscriptListPage({
   const { projectId } = await params;
   const manuscripts = await getManuscriptSummaries(projectId);
   const totalCharacters = manuscripts.reduce(
-    (sum, manuscript) => sum + countCharacters(manuscript.body),
+    (sum, manuscript) => sum + manuscript.characterCount,
     0,
   );
 
@@ -90,7 +90,7 @@ export default async function ManuscriptListPage({
                     ) : null}
                   </div>
                   <span className="text-sm text-[#59625d]">
-                    {formatNumber(countCharacters(manuscript.body))}
+                    {formatNumber(manuscript.characterCount)}
                   </span>
                   <span className="text-sm text-[#59625d]">
                     {formatDate(manuscript.updatedAt)}

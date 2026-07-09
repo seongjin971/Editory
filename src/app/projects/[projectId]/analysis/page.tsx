@@ -7,7 +7,7 @@ import { ProjectWorkspaceFrame } from "@/components/project-workspace-frame";
 import { SubmitButton } from "@/components/submit-button";
 import { ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE } from "@/lib/analysis/quota";
 import { getLatestAnalysis, getProjectOverview } from "@/lib/data";
-import { countCharacters, formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import {
   diagnosisClass,
   issueTypeLabels,
@@ -35,7 +35,7 @@ export default async function AnalysisPage({
   ]);
   const totalCharacterCount =
     project?.manuscripts.reduce(
-      (sum, manuscript) => sum + countCharacters(manuscript.body),
+      (sum, manuscript) => sum + manuscript.characterCount,
       0,
     ) ?? 0;
   const eventWeights =

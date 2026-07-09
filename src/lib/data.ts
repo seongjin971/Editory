@@ -4,12 +4,29 @@ import type { Prisma } from "@prisma/client";
 import { getLocalDayStart } from "@/lib/analysis/quota";
 import type { StoryAnalysis } from "@/lib/analysis/schema";
 import { requireUser } from "@/lib/auth";
-import { countCharacters, parseStringList } from "@/lib/format";
+import { parseStringList } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { getOwnedProject, requireOwnedProject } from "@/lib/project-access";
 import { parseRelationshipMapJson } from "@/lib/validation";
 
 const MAX_ANALYSIS_RUNS_PER_PROJECT_SCOPE = 20;
+
+type ManuscriptCharacterCountRow = {
+  characterCount: bigint | number | null;
+  id: string;
+};
+
+async function getManuscriptCharacterCounts(projectId: string) {
+  const rows = await prisma.$queryRaw<ManuscriptCharacterCountRow[]>`
+    SELECT id, length(body) AS characterCount
+    FROM Manuscript
+    WHERE projectId = ${projectId}
+  `;
+
+  return new Map(
+    rows.map((row) => [row.id, Number(row.characterCount ?? 0)]),
+  );
+}
 
 export async function getDashboardProjects() {
   const user = await requireUser();
@@ -62,45 +79,59 @@ export async function getProject(projectId: string) {
 export async function getProjectOverview(projectId: string) {
   const user = await requireUser();
 
-  return prisma.project.findFirst({
-    where: {
-      id: projectId,
-      ownerId: user.sub,
-    },
-    select: {
-      description: true,
-      genre: true,
-      id: true,
-      targetAudience: true,
-      title: true,
-      manuscripts: {
-        orderBy: { chapterNumber: "asc" },
-        select: {
-          body: true,
-          chapterNumber: true,
-          id: true,
-          memo: true,
-          title: true,
-          updatedAt: true,
-        },
+  const [project, characterCounts] = await Promise.all([
+    prisma.project.findFirst({
+      where: {
+        id: projectId,
+        ownerId: user.sub,
       },
-      analysisRuns: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        include: {
-          _count: {
-            select: {
-              storyBeats: true,
-              timelineEvents: true,
-              characters: true,
-              eventWeights: true,
-              issues: true,
+      select: {
+        description: true,
+        genre: true,
+        id: true,
+        targetAudience: true,
+        title: true,
+        manuscripts: {
+          orderBy: { chapterNumber: "asc" },
+          select: {
+            chapterNumber: true,
+            id: true,
+            memo: true,
+            title: true,
+            updatedAt: true,
+          },
+        },
+        analysisRuns: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          include: {
+            _count: {
+              select: {
+                storyBeats: true,
+                timelineEvents: true,
+                characters: true,
+                eventWeights: true,
+                issues: true,
+              },
             },
           },
         },
       },
-    },
-  });
+    }),
+    getManuscriptCharacterCounts(projectId),
+  ]);
+
+  if (!project) {
+    return null;
+  }
+
+  return {
+    ...project,
+    manuscripts: project.manuscripts.map((manuscript) => ({
+      ...manuscript,
+      characterCount: characterCounts.get(manuscript.id) ?? 0,
+    })),
+  };
 }
 
 export async function getManuscripts(projectId: string) {
@@ -115,23 +146,25 @@ export async function getManuscripts(projectId: string) {
 export async function getWritingManuscriptSummaries(projectId: string) {
   await requireOwnedProject(projectId);
 
-  const manuscripts = await prisma.manuscript.findMany({
-    where: { projectId },
-    orderBy: { chapterNumber: "asc" },
-    select: {
-      body: true,
-      chapterNumber: true,
-      id: true,
-      title: true,
-      updatedAt: true,
-    },
-  });
+  const [manuscripts, characterCounts] = await Promise.all([
+    prisma.manuscript.findMany({
+      where: { projectId },
+      orderBy: { chapterNumber: "asc" },
+      select: {
+        chapterNumber: true,
+        id: true,
+        title: true,
+        updatedAt: true,
+      },
+    }),
+    getManuscriptCharacterCounts(projectId),
+  ]);
 
   return manuscripts.map((manuscript) => ({
     id: manuscript.id,
     chapterNumber: manuscript.chapterNumber,
     title: manuscript.title,
-    characterCount: countCharacters(manuscript.body),
+    characterCount: characterCounts.get(manuscript.id) ?? 0,
     updatedAt: manuscript.updatedAt,
   }));
 }
@@ -139,18 +172,25 @@ export async function getWritingManuscriptSummaries(projectId: string) {
 export async function getManuscriptSummaries(projectId: string) {
   await requireOwnedProject(projectId);
 
-  return prisma.manuscript.findMany({
-    where: { projectId },
-    orderBy: { chapterNumber: "asc" },
-    select: {
-      body: true,
-      chapterNumber: true,
-      id: true,
-      memo: true,
-      title: true,
-      updatedAt: true,
-    },
-  });
+  const [manuscripts, characterCounts] = await Promise.all([
+    prisma.manuscript.findMany({
+      where: { projectId },
+      orderBy: { chapterNumber: "asc" },
+      select: {
+        chapterNumber: true,
+        id: true,
+        memo: true,
+        title: true,
+        updatedAt: true,
+      },
+    }),
+    getManuscriptCharacterCounts(projectId),
+  ]);
+
+  return manuscripts.map((manuscript) => ({
+    ...manuscript,
+    characterCount: characterCounts.get(manuscript.id) ?? 0,
+  }));
 }
 
 export async function getNextChapterNumber(projectId: string) {

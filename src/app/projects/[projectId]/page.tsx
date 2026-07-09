@@ -5,7 +5,7 @@ import { analyzeProject } from "@/app/actions";
 import { ProjectWorkspaceFrame } from "@/components/project-workspace-frame";
 import { SubmitButton } from "@/components/submit-button";
 import { getProjectOverview } from "@/lib/data";
-import { countCharacters, formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 
 export default async function ProjectOverviewPage({
   params,
@@ -21,7 +21,7 @@ export default async function ProjectOverviewPage({
 
   const latestRun = project.analysisRuns[0];
   const totalCharacters = project.manuscripts.reduce(
-    (sum, manuscript) => sum + countCharacters(manuscript.body),
+    (sum, manuscript) => sum + manuscript.characterCount,
     0,
   );
   const projectGenre = meaningfulProjectText(project.genre, "장르 미지정");
@@ -112,7 +112,7 @@ export default async function ProjectOverviewPage({
                         {manuscript.chapterNumber}. {manuscript.title}
                       </p>
                       <p className="mt-1 text-sm text-[var(--muted)]">
-                        {formatNumber(countCharacters(manuscript.body))}자
+                        {formatNumber(manuscript.characterCount)}자
                       </p>
                     </div>
                     <span className="text-xs text-[var(--muted)]">
