@@ -5,6 +5,7 @@ import "@xyflow/react/dist/style.css";
 import {
   Background,
   BaseEdge,
+  ConnectionMode,
   Controls,
   EdgeLabelRenderer,
   Handle,
@@ -24,6 +25,7 @@ import type {
   EdgeChange,
   EdgeProps,
   EdgeTypes,
+  IsValidConnection,
   InternalNode,
   Node,
   NodeChange,
@@ -133,6 +135,8 @@ const autoLayoutMaxNodesPerRow = 3;
 const characterNodeFallbackWidth = 148;
 const characterNodeFallbackHeight = 154;
 const characterNodeHandleTop = 48;
+const characterNodeHandleClass =
+  "!h-3 !w-3 !border-2 !border-white !bg-[var(--accent)] !transition-all group-hover:!h-[17px] group-hover:!w-[17px] group-hover:!bg-[var(--accent-strong)] group-hover:!shadow-[0_0_0_4px_rgba(127,201,202,0.4)]";
 
 export function RelationshipMapEditor({
   initialMap,
@@ -504,6 +508,11 @@ function RelationshipMapEditorInner({
     },
     [markDirty, pushHistory, setEdges, setNodes],
   );
+  const isValidRelationshipConnection =
+    useCallback<IsValidConnection<RelationshipFlowEdge>>(
+      (connection) => connection.source !== connection.target,
+      [],
+    );
 
   function addNode() {
     pushHistory();
@@ -834,6 +843,7 @@ function RelationshipMapEditorInner({
           ) : null}
           <ReactFlow<CharacterFlowNode, RelationshipFlowEdge>
             className="bg-[var(--panel-soft)]"
+            connectionMode={ConnectionMode.Loose}
             edgeTypes={relationshipEdgeTypes}
             edges={edges}
             fitView
@@ -843,6 +853,7 @@ function RelationshipMapEditorInner({
             nodeOrigin={nodeOrigin}
             nodeTypes={nodeTypes}
             nodes={nodes}
+            isValidConnection={isValidRelationshipConnection}
             onConnect={handleConnect}
             onEdgesChange={handleEdgesChange}
             onNodeDragStart={() => pushHistory()}
@@ -1113,7 +1124,7 @@ function CharacterNode({
       }`}
     >
       <Handle
-        className="!h-3 !w-3 !border-2 !border-white !bg-[var(--accent)] !transition-all group-hover:!h-[17px] group-hover:!w-[17px] group-hover:!bg-[var(--accent-strong)] group-hover:!shadow-[0_0_0_4px_rgba(127,201,202,0.4)]"
+        className={characterNodeHandleClass}
         isConnectable={isConnectable}
         position={Position.Left}
         style={{ top: 48 }}
@@ -1151,10 +1162,26 @@ function CharacterNode({
         ) : null}
       </div>
       <Handle
-        className="!h-3 !w-3 !border-2 !border-white !bg-[var(--accent)] !transition-all group-hover:!h-[17px] group-hover:!w-[17px] group-hover:!bg-[var(--accent-strong)] group-hover:!shadow-[0_0_0_4px_rgba(127,201,202,0.4)]"
+        className={characterNodeHandleClass}
         isConnectable={isConnectable}
         position={Position.Right}
         style={{ top: 48 }}
+        title="끌어서 다른 인물과 연결"
+        type="source"
+      />
+      <Handle
+        className={characterNodeHandleClass}
+        id="top"
+        isConnectable={isConnectable}
+        position={Position.Top}
+        title="끌어서 다른 인물과 연결"
+        type="source"
+      />
+      <Handle
+        className={characterNodeHandleClass}
+        id="bottom"
+        isConnectable={isConnectable}
+        position={Position.Bottom}
         title="끌어서 다른 인물과 연결"
         type="source"
       />
