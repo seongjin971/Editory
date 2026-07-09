@@ -14,6 +14,7 @@ import {
   ViewportPortal,
   getBezierPath,
   useEdgesState,
+  useInternalNode,
   useNodesState,
   useReactFlow,
 } from "@xyflow/react";
@@ -23,6 +24,7 @@ import type {
   EdgeChange,
   EdgeProps,
   EdgeTypes,
+  InternalNode,
   Node,
   NodeChange,
   NodeOrigin,
@@ -128,6 +130,8 @@ const autoLayoutNodeGapY = 170;
 const autoLayoutClusterGapX = 300;
 const autoLayoutClusterGapY = 260;
 const autoLayoutMaxNodesPerRow = 3;
+const characterNodeFallbackWidth = 148;
+const characterNodeHandleTop = 48;
 
 export function RelationshipMapEditor({
   initialMap,
@@ -1161,23 +1165,36 @@ function RelationshipEdge({
   data,
   id,
   selected,
-  sourcePosition,
-  sourceX,
-  sourceY,
-  targetPosition,
-  targetX,
-  targetY,
+  source,
+  sourceX: fallbackSourceX,
+  sourceY: fallbackSourceY,
+  target,
+  targetX: fallbackTargetX,
+  targetY: fallbackTargetY,
 }: EdgeProps<RelationshipFlowEdge>) {
   const relType = data?.relType ?? "neutral";
   const label = data?.label ?? "";
   const color = edgeColors[relType];
+  const sourceNode = useInternalNode<CharacterFlowNode>(source);
+  const targetNode = useInternalNode<CharacterFlowNode>(target);
+  const sourceOnLeft = sourceNode && targetNode
+    ? getFloatingNodeCenterX(sourceNode) <= getFloatingNodeCenterX(targetNode)
+    : fallbackSourceX <= fallbackTargetX;
+  const floatingSourcePosition = sourceOnLeft ? Position.Right : Position.Left;
+  const floatingTargetPosition = sourceOnLeft ? Position.Left : Position.Right;
+  const sourcePoint = sourceNode
+    ? getFloatingConnectionPoint(sourceNode, floatingSourcePosition)
+    : { x: fallbackSourceX, y: fallbackSourceY };
+  const targetPoint = targetNode
+    ? getFloatingConnectionPoint(targetNode, floatingTargetPosition)
+    : { x: fallbackTargetX, y: fallbackTargetY };
   const [edgePath, labelX, labelY] = getBezierPath({
-    sourcePosition,
-    sourceX,
-    sourceY,
-    targetPosition,
-    targetX,
-    targetY,
+    sourcePosition: floatingSourcePosition,
+    sourceX: sourcePoint.x,
+    sourceY: sourcePoint.y,
+    targetPosition: floatingTargetPosition,
+    targetX: targetPoint.x,
+    targetY: targetPoint.y,
   });
 
   return (
@@ -1210,6 +1227,39 @@ function RelationshipEdge({
       ) : null}
     </>
   );
+}
+
+function getFloatingNodeCenterX(node: InternalNode<CharacterFlowNode>) {
+  const leftPoint = getFloatingConnectionPoint(node, Position.Left);
+  const rightPoint = getFloatingConnectionPoint(node, Position.Right);
+
+  return (leftPoint.x + rightPoint.x) / 2;
+}
+
+function getFloatingConnectionPoint(
+  node: InternalNode<CharacterFlowNode>,
+  position: Position.Left | Position.Right,
+) {
+  const absolutePosition = node.internals.positionAbsolute;
+  const measuredWidth =
+    node.measured.width ?? node.width ?? characterNodeFallbackWidth;
+  const handles = [
+    ...(node.internals.handleBounds?.source ?? []),
+    ...(node.internals.handleBounds?.target ?? []),
+  ];
+  const handle = handles.find((candidate) => candidate.position === position);
+
+  if (handle) {
+    return {
+      x: absolutePosition.x + handle.x + handle.width / 2,
+      y: absolutePosition.y + handle.y + handle.height / 2,
+    };
+  }
+
+  return {
+    x: absolutePosition.x + (position === Position.Left ? 0 : measuredWidth),
+    y: absolutePosition.y + characterNodeHandleTop,
+  };
 }
 
 function RelationshipLineSample({ type }: { type: EdgeType }) {
