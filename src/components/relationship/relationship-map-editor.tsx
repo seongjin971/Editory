@@ -131,6 +131,7 @@ const autoLayoutClusterGapX = 300;
 const autoLayoutClusterGapY = 260;
 const autoLayoutMaxNodesPerRow = 3;
 const characterNodeFallbackWidth = 148;
+const characterNodeFallbackHeight = 154;
 const characterNodeHandleTop = 48;
 
 export function RelationshipMapEditor({
@@ -1177,24 +1178,22 @@ function RelationshipEdge({
   const color = edgeColors[relType];
   const sourceNode = useInternalNode<CharacterFlowNode>(source);
   const targetNode = useInternalNode<CharacterFlowNode>(target);
-  const sourceOnLeft = sourceNode && targetNode
-    ? getFloatingNodeCenterX(sourceNode) <= getFloatingNodeCenterX(targetNode)
-    : fallbackSourceX <= fallbackTargetX;
-  const floatingSourcePosition = sourceOnLeft ? Position.Right : Position.Left;
-  const floatingTargetPosition = sourceOnLeft ? Position.Left : Position.Right;
-  const sourcePoint = sourceNode
-    ? getFloatingConnectionPoint(sourceNode, floatingSourcePosition)
-    : { x: fallbackSourceX, y: fallbackSourceY };
-  const targetPoint = targetNode
-    ? getFloatingConnectionPoint(targetNode, floatingTargetPosition)
-    : { x: fallbackTargetX, y: fallbackTargetY };
+  const floatingConnection =
+    sourceNode && targetNode
+      ? getFloatingEdgeConnection(sourceNode, targetNode)
+      : getFallbackFloatingEdgeConnection({
+          sourceX: fallbackSourceX,
+          sourceY: fallbackSourceY,
+          targetX: fallbackTargetX,
+          targetY: fallbackTargetY,
+        });
   const [edgePath, labelX, labelY] = getBezierPath({
-    sourcePosition: floatingSourcePosition,
-    sourceX: sourcePoint.x,
-    sourceY: sourcePoint.y,
-    targetPosition: floatingTargetPosition,
-    targetX: targetPoint.x,
-    targetY: targetPoint.y,
+    sourcePosition: floatingConnection.sourcePosition,
+    sourceX: floatingConnection.sourcePoint.x,
+    sourceY: floatingConnection.sourcePoint.y,
+    targetPosition: floatingConnection.targetPosition,
+    targetX: floatingConnection.targetPoint.x,
+    targetY: floatingConnection.targetPoint.y,
   });
 
   return (
@@ -1229,20 +1228,95 @@ function RelationshipEdge({
   );
 }
 
-function getFloatingNodeCenterX(node: InternalNode<CharacterFlowNode>) {
-  const leftPoint = getFloatingConnectionPoint(node, Position.Left);
-  const rightPoint = getFloatingConnectionPoint(node, Position.Right);
+type FloatingConnectionPosition =
+  | Position.Bottom
+  | Position.Left
+  | Position.Right
+  | Position.Top;
 
-  return (leftPoint.x + rightPoint.x) / 2;
+type FloatingConnectionPoint = {
+  x: number;
+  y: number;
+};
+
+function getFloatingEdgeConnection(
+  sourceNode: InternalNode<CharacterFlowNode>,
+  targetNode: InternalNode<CharacterFlowNode>,
+) {
+  const candidates: Array<{
+    sourcePosition: FloatingConnectionPosition;
+    targetPosition: FloatingConnectionPosition;
+  }> = [
+    { sourcePosition: Position.Right, targetPosition: Position.Left },
+    { sourcePosition: Position.Left, targetPosition: Position.Right },
+    { sourcePosition: Position.Bottom, targetPosition: Position.Top },
+    { sourcePosition: Position.Top, targetPosition: Position.Bottom },
+  ];
+
+  return candidates
+    .map((candidate) => {
+      const sourcePoint = getFloatingConnectionPoint(
+        sourceNode,
+        candidate.sourcePosition,
+      );
+      const targetPoint = getFloatingConnectionPoint(
+        targetNode,
+        candidate.targetPosition,
+      );
+
+      return {
+        ...candidate,
+        distance: getDistanceSquared(sourcePoint, targetPoint),
+        sourcePoint,
+        targetPoint,
+      };
+    })
+    .sort((left, right) => left.distance - right.distance)[0];
+}
+
+function getFallbackFloatingEdgeConnection({
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+}: {
+  sourceX: number;
+  sourceY: number;
+  targetX: number;
+  targetY: number;
+}) {
+  const horizontal = Math.abs(sourceX - targetX) >= Math.abs(sourceY - targetY);
+
+  if (horizontal) {
+    const sourceOnLeft = sourceX <= targetX;
+
+    return {
+      sourcePoint: { x: sourceX, y: sourceY },
+      sourcePosition: sourceOnLeft ? Position.Right : Position.Left,
+      targetPoint: { x: targetX, y: targetY },
+      targetPosition: sourceOnLeft ? Position.Left : Position.Right,
+    };
+  }
+
+  const sourceOnTop = sourceY <= targetY;
+
+  return {
+    sourcePoint: { x: sourceX, y: sourceY },
+    sourcePosition: sourceOnTop ? Position.Bottom : Position.Top,
+    targetPoint: { x: targetX, y: targetY },
+    targetPosition: sourceOnTop ? Position.Top : Position.Bottom,
+  };
 }
 
 function getFloatingConnectionPoint(
   node: InternalNode<CharacterFlowNode>,
-  position: Position.Left | Position.Right,
+  position: FloatingConnectionPosition,
 ) {
   const absolutePosition = node.internals.positionAbsolute;
   const measuredWidth =
     node.measured.width ?? node.width ?? characterNodeFallbackWidth;
+  const measuredHeight =
+    node.measured.height ?? node.height ?? characterNodeFallbackHeight;
   const handles = [
     ...(node.internals.handleBounds?.source ?? []),
     ...(node.internals.handleBounds?.target ?? []),
@@ -1257,9 +1331,31 @@ function getFloatingConnectionPoint(
   }
 
   return {
-    x: absolutePosition.x + (position === Position.Left ? 0 : measuredWidth),
-    y: absolutePosition.y + characterNodeHandleTop,
+    x:
+      absolutePosition.x +
+      (position === Position.Left
+        ? 0
+        : position === Position.Right
+          ? measuredWidth
+          : measuredWidth / 2),
+    y:
+      absolutePosition.y +
+      (position === Position.Top
+        ? 0
+        : position === Position.Bottom
+          ? measuredHeight
+          : characterNodeHandleTop),
   };
+}
+
+function getDistanceSquared(
+  sourcePoint: FloatingConnectionPoint,
+  targetPoint: FloatingConnectionPoint,
+) {
+  return (
+    (sourcePoint.x - targetPoint.x) ** 2 +
+    (sourcePoint.y - targetPoint.y) ** 2
+  );
 }
 
 function RelationshipLineSample({ type }: { type: EdgeType }) {
