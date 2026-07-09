@@ -14,6 +14,7 @@ import {
   ReactFlowProvider,
   ViewportPortal,
   getBezierPath,
+  useConnection,
   useEdgesState,
   useInternalNode,
   useNodesState,
@@ -136,7 +137,8 @@ const characterNodeFallbackWidth = 148;
 const characterNodeFallbackHeight = 154;
 const characterNodeHandleTop = 48;
 const characterNodeHandleClass =
-  "!h-3 !w-3 !border-2 !border-white !bg-[var(--accent)] !transition-all group-hover:!h-[17px] group-hover:!w-[17px] group-hover:!bg-[var(--accent-strong)] group-hover:!shadow-[0_0_0_4px_rgba(127,201,202,0.4)]";
+  "!h-3 !w-3 !border-2 !border-white !bg-[var(--accent)] !opacity-0 !transition-all group-hover:!h-[17px] group-hover:!w-[17px] group-hover:!bg-[var(--accent-strong)] group-hover:!opacity-100 group-hover:!shadow-[0_0_0_4px_rgba(127,201,202,0.4)]";
+const selectedCharacterNodeHandleClass = `${characterNodeHandleClass} !opacity-100`;
 
 export function RelationshipMapEditor({
   initialMap,
@@ -1116,6 +1118,12 @@ function CharacterNode({
   selected,
 }: NodeProps<CharacterFlowNode>) {
   const initial = data.label.trim().charAt(0) || "?";
+  const connectionInProgress = useConnection(
+    (connection) => connection.inProgress,
+  );
+  const handleClassName = selected || connectionInProgress
+    ? selectedCharacterNodeHandleClass
+    : characterNodeHandleClass;
 
   return (
     <div
@@ -1124,7 +1132,7 @@ function CharacterNode({
       }`}
     >
       <Handle
-        className={characterNodeHandleClass}
+        className={handleClassName}
         isConnectable={isConnectable}
         position={Position.Left}
         style={{ top: 48 }}
@@ -1162,7 +1170,7 @@ function CharacterNode({
         ) : null}
       </div>
       <Handle
-        className={characterNodeHandleClass}
+        className={handleClassName}
         isConnectable={isConnectable}
         position={Position.Right}
         style={{ top: 48 }}
@@ -1170,7 +1178,7 @@ function CharacterNode({
         type="source"
       />
       <Handle
-        className={characterNodeHandleClass}
+        className={handleClassName}
         id="top"
         isConnectable={isConnectable}
         position={Position.Top}
@@ -1178,7 +1186,7 @@ function CharacterNode({
         type="source"
       />
       <Handle
-        className={characterNodeHandleClass}
+        className={handleClassName}
         id="bottom"
         isConnectable={isConnectable}
         position={Position.Bottom}
