@@ -135,10 +135,11 @@ const autoLayoutClusterGapY = 260;
 const autoLayoutMaxNodesPerRow = 3;
 const characterNodeFallbackWidth = 148;
 const characterNodeFallbackHeight = 154;
-const characterNodeHandleTop = 48;
 const characterNodeHandleClass =
-  "!h-3 !w-3 !border-2 !border-white !bg-[var(--accent)] !opacity-0 !transition-all group-hover:!h-[17px] group-hover:!w-[17px] group-hover:!bg-[var(--accent-strong)] group-hover:!opacity-100 group-hover:!shadow-[0_0_0_4px_rgba(127,201,202,0.4)]";
+  "!flex !h-7 !w-7 !items-center !justify-center !border-0 !bg-transparent !opacity-0 !transition-opacity group-hover:!opacity-100";
 const selectedCharacterNodeHandleClass = `${characterNodeHandleClass} !opacity-100`;
+const characterNodeHandleDotClass =
+  "pointer-events-none h-3 w-3 rounded-full border-2 border-white bg-[var(--accent)] transition-all group-hover:h-[17px] group-hover:w-[17px] group-hover:bg-[var(--accent-strong)] group-hover:shadow-[0_0_0_4px_rgba(127,201,202,0.4)]";
 
 export function RelationshipMapEditor({
   initialMap,
@@ -846,6 +847,7 @@ function RelationshipMapEditorInner({
           <ReactFlow<CharacterFlowNode, RelationshipFlowEdge>
             className="bg-[var(--panel-soft)]"
             connectionMode={ConnectionMode.Loose}
+            connectionRadius={40}
             edgeTypes={relationshipEdgeTypes}
             edges={edges}
             fitView
@@ -1135,10 +1137,11 @@ function CharacterNode({
         className={handleClassName}
         isConnectable={isConnectable}
         position={Position.Left}
-        style={{ top: 48 }}
         title="끌어서 다른 인물과 연결"
         type="target"
-      />
+      >
+        <span aria-hidden="true" className={characterNodeHandleDotClass} />
+      </Handle>
       <div
         className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--panel)] text-2xl font-extrabold text-white shadow-sm"
         style={{ backgroundColor: data.color }}
@@ -1173,10 +1176,11 @@ function CharacterNode({
         className={handleClassName}
         isConnectable={isConnectable}
         position={Position.Right}
-        style={{ top: 48 }}
         title="끌어서 다른 인물과 연결"
         type="source"
-      />
+      >
+        <span aria-hidden="true" className={characterNodeHandleDotClass} />
+      </Handle>
       <Handle
         className={handleClassName}
         id="top"
@@ -1184,7 +1188,9 @@ function CharacterNode({
         position={Position.Top}
         title="끌어서 다른 인물과 연결"
         type="source"
-      />
+      >
+        <span aria-hidden="true" className={characterNodeHandleDotClass} />
+      </Handle>
       <Handle
         className={handleClassName}
         id="bottom"
@@ -1192,7 +1198,9 @@ function CharacterNode({
         position={Position.Bottom}
         title="끌어서 다른 인물과 연결"
         type="source"
-      />
+      >
+        <span aria-hidden="true" className={characterNodeHandleDotClass} />
+      </Handle>
     </div>
   );
 }
@@ -1379,7 +1387,7 @@ function getFloatingConnectionPoint(
         ? 0
         : position === Position.Bottom
           ? measuredHeight
-          : characterNodeHandleTop),
+          : measuredHeight / 2),
   };
 }
 
