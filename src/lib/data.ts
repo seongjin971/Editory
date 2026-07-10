@@ -40,7 +40,10 @@ export async function getDashboardProjects() {
         },
       },
       analysisRuns: {
-        where: { status: "completed" },
+        where: {
+          scope: "project",
+          status: "completed",
+        },
         orderBy: { createdAt: "desc" },
         take: 1,
         include: {
@@ -102,6 +105,10 @@ export async function getProjectOverview(projectId: string) {
           },
         },
         analysisRuns: {
+          where: {
+            scope: "project",
+            status: "completed",
+          },
           orderBy: { createdAt: "desc" },
           take: 1,
           include: {
@@ -237,16 +244,26 @@ export async function getRelationshipMap(projectId: string) {
   return parseRelationshipMapJson(project?.relationshipMapJson);
 }
 
-export async function getLatestAnalysis(projectId: string) {
+export async function getLatestAnalysis(
+  projectId: string,
+  scope: "project" | "chapter",
+) {
   await requireOwnedProject(projectId);
 
   const run = await prisma.analysisRun.findFirst({
     where: {
       projectId,
+      scope,
       status: "completed",
     },
     orderBy: { createdAt: "desc" },
     include: {
+      manuscript: {
+        select: {
+          chapterNumber: true,
+          title: true,
+        },
+      },
       storyBeats: {
         orderBy: { beatOrder: "asc" },
       },

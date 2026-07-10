@@ -489,7 +489,7 @@ export async function importAnalyzedCharactersAsConcepts(input: {
   const data = ImportAnalyzedCharactersAsConceptsSchema.parse(input);
 
   await requireUser();
-  const analysis = await getLatestAnalysis(data.projectId);
+  const analysis = await getLatestAnalysis(data.projectId, "project");
 
   if (!analysis) {
     return { error: NO_ANALYSIS_ERROR };
@@ -539,7 +539,7 @@ export async function generateRelationshipMapFromAnalysis(input: {
   const data = GenerateRelationshipMapFromAnalysisSchema.parse(input);
 
   await requireUser();
-  const analysis = await getLatestAnalysis(data.projectId);
+  const analysis = await getLatestAnalysis(data.projectId, "project");
 
   if (!analysis) {
     return { error: NO_ANALYSIS_ERROR };

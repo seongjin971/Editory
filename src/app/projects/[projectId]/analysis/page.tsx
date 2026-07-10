@@ -1,4 +1,5 @@
 import { WandSparkles } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { analyzeProject } from "@/app/actions";
 import { Badge } from "@/components/badge";
@@ -21,18 +22,33 @@ export default async function AnalysisPage({
   searchParams,
 }: {
   params: Promise<{ projectId: string }>;
-  searchParams?: Promise<{ analysisError?: string | string[] }>;
+  searchParams?: Promise<{
+    analysisError?: string | string[];
+    scope?: string | string[];
+  }>;
 }) {
   const { projectId } = await params;
   const query = searchParams ? await searchParams : {};
+  const requestedScope = Array.isArray(query.scope) ? query.scope[0] : query.scope;
+  const requestedAnalysisError = Array.isArray(query.analysisError)
+    ? query.analysisError[0]
+    : query.analysisError;
+  const analysisScope = requestedScope === "chapter" ? "chapter" : "project";
   const analysisError =
-    query.analysisError === "quota"
+    requestedAnalysisError === "quota"
       ? ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE
       : null;
   const [analysis, project] = await Promise.all([
-    getLatestAnalysis(projectId),
+    getLatestAnalysis(projectId, analysisScope),
     getProjectOverview(projectId),
   ]);
+  const analysisScopeLabel = analysisScope === "chapter" ? "챕터" : "전체";
+  const analysisTargetLabel =
+    analysisScope === "chapter"
+      ? analysis?.manuscript
+        ? `${analysis.manuscript.chapterNumber}. ${analysis.manuscript.title}`
+        : "대상 챕터 정보 없음"
+      : "전체 원고";
   const totalCharacterCount =
     project?.manuscripts.reduce(
       (sum, manuscript) => sum + manuscript.characterCount,
@@ -71,16 +87,46 @@ export default async function AnalysisPage({
       eyebrow="분석 리포트"
       meta={
         analysis
-          ? `${formatDate(analysis.createdAt)} 생성 · ${providerLabel(
-              analysis.metadata?.provider,
-            )}`
-          : "분석 결과 없음"
+          ? `${analysisScopeLabel} · ${formatDate(
+              analysis.createdAt,
+            )} 생성 · ${
+              analysisScope === "chapter" ? "대상 챕터" : "대상"
+            }: ${analysisTargetLabel}`
+          : `${analysisScopeLabel} 분석 결과 없음`
       }
       pageKey="analysis"
       projectId={projectId}
       title="서사 구조 분석 리포트"
     >
       <div className="space-y-5">
+        <nav
+          aria-label="분석 리포트 범위"
+          className="flex w-fit rounded-lg border border-[var(--line)] bg-white p-1"
+        >
+          <Link
+            aria-current={analysisScope === "project" ? "page" : undefined}
+            className={
+              analysisScope === "project"
+                ? "rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white"
+                : "rounded-md px-4 py-2 text-sm font-semibold text-[var(--muted)] transition hover:bg-[var(--panel-soft)]"
+            }
+            href={`/projects/${projectId}/analysis?scope=project`}
+          >
+            전체 리포트
+          </Link>
+          <Link
+            aria-current={analysisScope === "chapter" ? "page" : undefined}
+            className={
+              analysisScope === "chapter"
+                ? "rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white"
+                : "rounded-md px-4 py-2 text-sm font-semibold text-[var(--muted)] transition hover:bg-[var(--panel-soft)]"
+            }
+            href={`/projects/${projectId}/analysis?scope=chapter`}
+          >
+            챕터 리포트
+          </Link>
+        </nav>
+
         <div className="flex justify-end">
           <form action={analyzeProject}>
             <input name="projectId" type="hidden" value={projectId} />

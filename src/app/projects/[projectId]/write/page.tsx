@@ -19,7 +19,7 @@ export default async function WritePage({
   const [project, manuscripts, latestAnalysis] = await Promise.all([
     getProject(projectId),
     getWritingManuscriptSummaries(projectId),
-    getLatestAnalysis(projectId),
+    getLatestAnalysis(projectId, "project"),
   ]);
 
   if (!project) {

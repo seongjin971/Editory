@@ -856,7 +856,7 @@ export function WritingWorkspace({
         return;
       }
 
-      router.push(`${projectBasePath}/analysis`);
+      router.push(`${projectBasePath}/analysis?scope=chapter`);
       router.refresh();
     } catch (error) {
       if (!isSessionExpiredSaveError(error)) {
