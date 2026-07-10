@@ -53,7 +53,6 @@ export function applyThemePreference(preference: ThemePreference) {
   const resolved = resolveTheme(preference);
 
   document.documentElement.dataset.theme = resolved;
-  document.documentElement.classList.toggle("dark", resolved === "dark");
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(
