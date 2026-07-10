@@ -1,6 +1,7 @@
 import { FilePlus2, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { deleteManuscript } from "@/app/actions";
+import { redirect } from "next/navigation";
+import { createBlankManuscript, deleteManuscript } from "@/app/actions";
 import { EmptyState } from "@/components/empty-state";
 import { ManuscriptExportButton } from "@/components/manuscript-export-button";
 import { ManuscriptSearch } from "@/components/manuscript-search";
@@ -15,6 +16,14 @@ export default async function ManuscriptListPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
+
+  async function createAndOpenManuscript() {
+    "use server";
+
+    const { manuscriptId } = await createBlankManuscript(projectId);
+    redirect(`/projects/${projectId}/write?manuscriptId=${manuscriptId}`);
+  }
+
   const manuscripts = await getManuscriptSummaries(projectId);
   const totalCharacters = manuscripts.reduce(
     (sum, manuscript) => sum + manuscript.characterCount,
@@ -44,26 +53,24 @@ export default async function ManuscriptListPage({
             projectId={projectId}
             size="md"
           />
-          <Link
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-white"
-            href={`/projects/${projectId}/manuscripts/new`}
-          >
-            <FilePlus2 aria-hidden="true" className="h-4 w-4" />
-            새 원고
-          </Link>
+          <form action={createAndOpenManuscript}>
+            <SubmitButton pendingText="원고 만드는 중">
+              <FilePlus2 aria-hidden="true" className="h-4 w-4" />
+              새 원고
+            </SubmitButton>
+          </form>
         </div>
 
         <ManuscriptSearch projectId={projectId} />
 
         {manuscripts.length === 0 ? (
           <EmptyState title="원고가 비어 있습니다">
-            <Link
-              className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-white"
-              href={`/projects/${projectId}/manuscripts/new`}
-            >
-              <FilePlus2 aria-hidden="true" className="h-4 w-4" />
-              첫 챕터 만들기
-            </Link>
+            <form action={createAndOpenManuscript}>
+              <SubmitButton className="mt-4" pendingText="챕터 만드는 중">
+                <FilePlus2 aria-hidden="true" className="h-4 w-4" />
+                첫 챕터 만들기
+              </SubmitButton>
+            </form>
           </EmptyState>
         ) : (
           <section className="overflow-hidden rounded-lg border border-[var(--line)] bg-white">

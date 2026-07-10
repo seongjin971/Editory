@@ -125,42 +125,6 @@ export async function deleteProject(formData: FormData) {
   redirect("/dashboard");
 }
 
-export async function createManuscript(formData: FormData) {
-  const data = ManuscriptInputSchema.parse(formDataToObject(formData));
-
-  await requireOwnedProject(data.projectId);
-  const manuscript = await prisma.manuscript.create({ data });
-
-  revalidateWritingScope(data.projectId);
-  redirect(`/projects/${data.projectId}/manuscripts/${manuscript.id}`);
-}
-
-export async function updateManuscript(formData: FormData) {
-  const manuscriptId = IdSchema.parse(formData.get("manuscriptId"));
-  const data = ManuscriptInputSchema.parse(formDataToObject(formData));
-
-  await requireOwnedProject(data.projectId);
-  await prisma.manuscript.findFirstOrThrow({
-    where: {
-      id: manuscriptId,
-      projectId: data.projectId,
-    },
-  });
-  await prisma.manuscript.update({
-    where: { id: manuscriptId },
-    data: {
-      chapterNumber: data.chapterNumber,
-      title: data.title,
-      body: data.body,
-      memo: data.memo,
-    },
-  });
-
-  revalidateWritingScope(data.projectId);
-  revalidatePath(`/projects/${data.projectId}/manuscripts/${manuscriptId}`);
-  redirect(`/projects/${data.projectId}/manuscripts/${manuscriptId}`);
-}
-
 export async function deleteManuscript(formData: FormData) {
   const projectId = IdSchema.parse(formData.get("projectId"));
   const manuscriptId = IdSchema.parse(formData.get("manuscriptId"));
@@ -186,25 +150,6 @@ export async function analyzeProject(formData: FormData) {
   await requireOwnedProject(projectId);
   try {
     await runProjectAnalysis(projectId);
-  } catch (error) {
-    if (isAnalysisDailyQuotaExceededError(error)) {
-      redirect(`/projects/${projectId}/analysis?analysisError=quota`);
-    }
-
-    throw error;
-  }
-
-  revalidateProject(projectId);
-  redirect(`/projects/${projectId}/analysis`);
-}
-
-export async function analyzeChapter(formData: FormData) {
-  const projectId = IdSchema.parse(formData.get("projectId"));
-  const manuscriptId = IdSchema.parse(formData.get("manuscriptId"));
-
-  await requireOwnedProject(projectId);
-  try {
-    await runChapterAnalysis(projectId, manuscriptId);
   } catch (error) {
     if (isAnalysisDailyQuotaExceededError(error)) {
       redirect(`/projects/${projectId}/analysis?analysisError=quota`);
