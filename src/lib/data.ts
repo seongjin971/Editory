@@ -16,6 +16,8 @@ type ManuscriptCharacterCountRow = {
   id: string;
 };
 
+type ManuscriptQueryClient = Pick<Prisma.TransactionClient, "manuscript">;
+
 async function getManuscriptCharacterCounts(projectId: string) {
   const rows = await prisma.$queryRaw<ManuscriptCharacterCountRow[]>`
     SELECT id, length(body) AS characterCount
@@ -150,32 +152,6 @@ export async function getManuscripts(projectId: string) {
   });
 }
 
-export async function getWritingManuscriptSummaries(projectId: string) {
-  await requireOwnedProject(projectId);
-
-  const [manuscripts, characterCounts] = await Promise.all([
-    prisma.manuscript.findMany({
-      where: { projectId },
-      orderBy: { chapterNumber: "asc" },
-      select: {
-        chapterNumber: true,
-        id: true,
-        title: true,
-        updatedAt: true,
-      },
-    }),
-    getManuscriptCharacterCounts(projectId),
-  ]);
-
-  return manuscripts.map((manuscript) => ({
-    id: manuscript.id,
-    chapterNumber: manuscript.chapterNumber,
-    title: manuscript.title,
-    characterCount: characterCounts.get(manuscript.id) ?? 0,
-    updatedAt: manuscript.updatedAt,
-  }));
-}
-
 export async function getManuscriptSummaries(projectId: string) {
   await requireOwnedProject(projectId);
 
@@ -200,9 +176,16 @@ export async function getManuscriptSummaries(projectId: string) {
   }));
 }
 
-export async function getNextChapterNumber(projectId: string) {
-  await requireOwnedProject(projectId);
-  const latest = await prisma.manuscript.findFirst({
+export async function getNextChapterNumber(
+  projectId: string,
+  transaction?: ManuscriptQueryClient,
+) {
+  if (!transaction) {
+    await requireOwnedProject(projectId);
+  }
+
+  const client = transaction ?? prisma;
+  const latest = await client.manuscript.findFirst({
     where: { projectId },
     orderBy: { chapterNumber: "desc" },
     select: { chapterNumber: true },

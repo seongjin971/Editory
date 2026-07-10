@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { THEME_STORAGE_KEY } from "@/lib/global-settings";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,6 +19,26 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const themeInitializationScript = `
+(function () {
+  var preference;
+
+  try {
+    preference = window.localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
+  } catch (_) {
+    preference = "system";
+  }
+
+  var theme = preference === "dark" || preference === "light"
+    ? preference
+    : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+
+  document.documentElement.dataset.theme = theme;
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -28,71 +49,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `
-(function () {
-  var key = "editory:theme";
-
-  function readPreference() {
-    try {
-      var storedTheme = window.localStorage.getItem(key);
-      return storedTheme === "dark" || storedTheme === "light" || storedTheme === "system"
-        ? storedTheme
-        : "system";
-    } catch (_) {
-      return "system";
-    }
-  }
-
-  function resolveTheme(preference) {
-    if (preference === "dark" || preference === "light") {
-      return preference;
-    }
-
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-
-  function applyTheme(preference) {
-    var theme = resolveTheme(preference);
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.classList.toggle("dark", theme === "dark");
-  }
-
-  function savePreference(preference) {
-    try {
-      window.localStorage.setItem(key, preference);
-    } catch (_) {}
-  }
-
-  function emitThemeChange(preference) {
-    try {
-      window.dispatchEvent(new CustomEvent("editory:theme-change", {
-        detail: {
-          preference: preference,
-          resolvedTheme: resolveTheme(preference)
-        }
-      }));
-    } catch (_) {}
-  }
-
-  applyTheme(readPreference());
-
-  document.addEventListener("click", function (event) {
-    var target = event.target;
-
-    if (!target || !target.closest || !target.closest("[data-theme-toggle]")) {
-      return;
-    }
-
-    var currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-    var nextTheme = currentTheme === "dark" ? "light" : "dark";
-    applyTheme(nextTheme);
-    savePreference(nextTheme);
-    emitThemeChange(nextTheme);
-  });
-})();
-            `,
+            __html: themeInitializationScript,
           }}
         />
       </head>

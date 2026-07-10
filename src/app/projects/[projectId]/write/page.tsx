@@ -3,8 +3,9 @@ import { WritingWorkspace } from "@/components/writing-workspace";
 import {
   getLatestAnalysis,
   getManuscript,
+  getManuscriptSummaries,
+  getNextChapterNumber,
   getProject,
-  getWritingManuscriptSummaries,
 } from "@/lib/data";
 
 export default async function WritePage({
@@ -16,10 +17,11 @@ export default async function WritePage({
 }) {
   const { projectId } = await params;
   const { manuscriptId } = await searchParams;
-  const [project, manuscripts, latestAnalysis] = await Promise.all([
+  const [project, manuscripts, latestAnalysis, nextChapterNumber] = await Promise.all([
     getProject(projectId),
-    getWritingManuscriptSummaries(projectId),
+    getManuscriptSummaries(projectId),
     getLatestAnalysis(projectId, "project"),
+    getNextChapterNumber(projectId),
   ]);
 
   if (!project) {
@@ -33,11 +35,6 @@ export default async function WritePage({
   const initialManuscript = initialManuscriptId
     ? await getManuscript(projectId, initialManuscriptId)
     : null;
-  const nextChapterNumber =
-    manuscripts.reduce(
-      (maxChapter, manuscript) => Math.max(maxChapter, manuscript.chapterNumber),
-      0,
-    ) + 1;
   const workspaceKey = project.id;
 
   return (

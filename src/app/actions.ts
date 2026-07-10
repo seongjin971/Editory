@@ -14,6 +14,7 @@ import {
   getLatestAnalysis,
   getManuscript,
   getManuscripts,
+  getNextChapterNumber,
   getProject,
   saveAnalysisResult,
 } from "@/lib/data";
@@ -140,19 +141,12 @@ export async function deleteManuscript(formData: FormData) {
 
 export async function analyzeProject(formData: FormData) {
   const projectId = IdSchema.parse(formData.get("projectId"));
+  const result = await analyzeProjectWithResult(projectId);
 
-  await requireOwnedProject(projectId);
-  try {
-    await runProjectAnalysis(projectId);
-  } catch (error) {
-    if (isAnalysisDailyQuotaExceededError(error)) {
-      redirect(`/projects/${projectId}/analysis?analysisError=quota`);
-    }
-
-    throw error;
+  if (!result.ok) {
+    redirect(`/projects/${projectId}/analysis?analysisError=quota`);
   }
 
-  revalidateProject(projectId);
   redirect(`/projects/${projectId}/analysis`);
 }
 
@@ -160,19 +154,18 @@ export async function createBlankManuscript(projectIdInput: string) {
   const projectId = IdSchema.parse(projectIdInput);
 
   await requireOwnedProject(projectId);
-  const latest = await prisma.manuscript.findFirst({
-    where: { projectId },
-    orderBy: { chapterNumber: "desc" },
-  });
-  const chapterNumber = (latest?.chapterNumber ?? 0) + 1;
-  const manuscript = await prisma.manuscript.create({
-    data: {
-      projectId,
-      chapterNumber,
-      title: `${chapterNumber}장 초안`,
-      body: "",
-      memo: "",
-    },
+  const manuscript = await prisma.$transaction(async (transaction) => {
+    const chapterNumber = await getNextChapterNumber(projectId, transaction);
+
+    return transaction.manuscript.create({
+      data: {
+        projectId,
+        chapterNumber,
+        title: `${chapterNumber}장 초안`,
+        body: "",
+        memo: "",
+      },
+    });
   });
 
   revalidateWritingScope(projectId);
@@ -192,21 +185,20 @@ export async function importWordManuscript(formData: FormData) {
     await requireOwnedProject(projectId);
 
     const imported = await parseWordDocument(file);
-    const latest = await prisma.manuscript.findFirst({
-      where: { projectId },
-      orderBy: { chapterNumber: "desc" },
-    });
-    const chapterNumber = (latest?.chapterNumber ?? 0) + 1;
-    const manuscript = await prisma.manuscript.create({
-      data: {
-        projectId,
-        chapterNumber,
-        title: imported.fileBaseName,
-        body: imported.plainText,
-        contentHtml: imported.contentHtml,
-        contentJson: null,
-        memo: `Word 문서에서 가져옴: ${file.name}`,
-      },
+    const manuscript = await prisma.$transaction(async (transaction) => {
+      const chapterNumber = await getNextChapterNumber(projectId, transaction);
+
+      return transaction.manuscript.create({
+        data: {
+          projectId,
+          chapterNumber,
+          title: imported.fileBaseName,
+          body: imported.plainText,
+          contentHtml: imported.contentHtml,
+          contentJson: null,
+          memo: `Word 문서에서 가져옴: ${file.name}`,
+        },
+      });
     });
 
     revalidateWritingScope(projectId);
@@ -315,6 +307,12 @@ export async function loadWritingManuscript(input: unknown) {
 }
 
 export async function analyzeProjectFromWorkspace(
+  projectIdInput: string,
+): Promise<WorkspaceAnalysisActionResult> {
+  return analyzeProjectWithResult(projectIdInput);
+}
+
+async function analyzeProjectWithResult(
   projectIdInput: string,
 ): Promise<WorkspaceAnalysisActionResult> {
   const projectId = IdSchema.parse(projectIdInput);

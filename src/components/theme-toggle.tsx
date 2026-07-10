@@ -1,11 +1,23 @@
+"use client";
+
 import { Moon, Sun } from "lucide-react";
+import { applyThemePreference, saveThemePreference } from "@/lib/global-settings";
 
 export function ThemeToggle() {
+  function handleClick() {
+    const currentTheme =
+      document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    const nextTheme = currentTheme === "dark" ? "light" : "dark";
+
+    saveThemePreference(nextTheme);
+    applyThemePreference(nextTheme);
+  }
+
   return (
     <button
       aria-label="화면 테마 전환"
       className="theme-toggle"
-      data-theme-toggle
+      onClick={handleClick}
       title="화면 테마 전환"
       type="button"
     >

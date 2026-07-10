@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { setSessionCookie } from "@/lib/auth";
+import { getSafeNextPath } from "@/lib/navigation";
 import { prisma } from "@/lib/prisma";
 import { checkAuthRateLimit } from "@/lib/rate-limit";
 
@@ -95,12 +96,4 @@ export async function signupAction(
 
   await setSessionCookie(user);
   redirect(getSafeNextPath(parsed.data.next));
-}
-
-function getSafeNextPath(value: string | undefined) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/";
-  }
-
-  return value;
 }
