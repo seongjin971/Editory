@@ -35,6 +35,10 @@ export async function proxy(request: NextRequest) {
   );
 
   if (!session) {
+    if (request.method === "POST" && request.headers.has("next-action")) {
+      return NextResponse.next();
+    }
+
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";

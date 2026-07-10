@@ -91,12 +91,6 @@ export async function createProject(formData: FormData) {
   redirect(`/projects/${project.id}/write`);
 }
 
-export async function verifyWritingSession() {
-  const session = await getCurrentSession();
-
-  return { ok: Boolean(session) };
-}
-
 export async function updateProject(formData: FormData) {
   const projectId = IdSchema.parse(formData.get("projectId"));
   const data = ProjectInputSchema.parse(formDataToObject(formData));
@@ -229,7 +223,26 @@ export async function importWordManuscript(formData: FormData) {
   }
 }
 
-export async function saveWritingManuscript(input: unknown) {
+export type SaveWritingManuscriptResult =
+  | {
+      ok: true;
+      manuscriptId: string;
+      updatedAt: string;
+    }
+  | {
+      ok: false;
+      error: "session-expired";
+    };
+
+export async function saveWritingManuscript(
+  input: unknown,
+): Promise<SaveWritingManuscriptResult> {
+  const session = await getCurrentSession();
+
+  if (!session) {
+    return { ok: false, error: "session-expired" };
+  }
+
   const data = SaveWritingManuscriptSchema.parse(input);
   const manuscriptId = data.manuscriptId ?? null;
 
@@ -269,9 +282,10 @@ export async function saveWritingManuscript(input: unknown) {
         },
       });
 
-  revalidateWritingScope(data.projectId);
+  revalidateWritingScope(data.projectId, { includeWorkspace: false });
 
   return {
+    ok: true,
     manuscriptId: manuscript.id,
     updatedAt: manuscript.updatedAt.toISOString(),
   };
@@ -799,11 +813,18 @@ function revalidateProject(projectId: string) {
   revalidatePath(`/projects/${projectId}/relationships`);
 }
 
-function revalidateWritingScope(projectId: string) {
+function revalidateWritingScope(
+  projectId: string,
+  { includeWorkspace = true }: { includeWorkspace?: boolean } = {},
+) {
   revalidatePath("/");
   revalidatePath("/dashboard");
-  revalidatePath(`/projects/${projectId}`);
-  revalidatePath(`/projects/${projectId}/write`);
+
+  if (includeWorkspace) {
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath(`/projects/${projectId}/write`);
+  }
+
   revalidatePath(`/projects/${projectId}/manuscripts`);
 }
 

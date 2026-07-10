@@ -38,12 +38,7 @@ export default async function WritePage({
       (maxChapter, manuscript) => Math.max(maxChapter, manuscript.chapterNumber),
       0,
     ) + 1;
-  const workspaceKey = [
-    project.id,
-    initialManuscriptId ?? "",
-    manuscripts.length,
-    ...manuscripts.map((manuscript) => manuscript.updatedAt.getTime()),
-  ].join(":");
+  const workspaceKey = project.id;
 
   return (
     <WritingWorkspace

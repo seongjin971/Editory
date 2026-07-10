@@ -35,7 +35,6 @@ import {
   importWordManuscript,
   loadWritingManuscript,
   saveWritingManuscript,
-  verifyWritingSession,
 } from "@/app/actions";
 import { EditorSettingsPanel } from "@/components/editor/editor-settings-panel";
 import { EditorToolbar } from "@/components/editor/editor-toolbar";
@@ -579,6 +578,19 @@ export function WritingWorkspace({
     return draft.body.trim();
   }
 
+  function applyLoadedManuscript(manuscript: WritingManuscriptDetail) {
+    const nextDraft = makeDraft(manuscript, nextChapterNumber);
+
+    setSelectedId(manuscript.id);
+    setDraft(nextDraft);
+    setEditorSeed(makeEditorSeed(nextDraft));
+    setSettings(parseEditorSettings(manuscript.editorSettings));
+    setDirty(false);
+    setEditor(null);
+    setLastSavedAt(null);
+    setSaveError(null);
+  }
+
   async function selectManuscript(manuscriptId: string) {
     if (manuscriptId === selectedId || busy !== null) {
       return;
@@ -604,15 +616,7 @@ export function WritingWorkspace({
         return;
       }
 
-      const nextDraft = makeDraft(manuscript, nextChapterNumber);
-      setSelectedId(manuscriptId);
-      setDraft(nextDraft);
-      setEditorSeed(makeEditorSeed(nextDraft));
-      setSettings(parseEditorSettings(manuscript.editorSettings));
-      setDirty(false);
-      setEditor(null);
-      setLastSavedAt(null);
-      setSaveError(null);
+      applyLoadedManuscript(manuscript);
       window.history.replaceState(
         null,
         "",
@@ -644,12 +648,6 @@ export function WritingWorkspace({
     };
 
     try {
-      const session = await verifyWritingSession();
-
-      if (!session.ok) {
-        throw new Error(SESSION_EXPIRED_SAVE_MESSAGE);
-      }
-
       const saved = await saveWritingManuscript({
         projectId,
         manuscriptId: draftSnapshot.manuscriptId,
@@ -661,6 +659,10 @@ export function WritingWorkspace({
         editorSettings: JSON.stringify(settings),
         memo: draftSnapshot.memo,
       });
+
+      if (!saved.ok) {
+        throw new Error(SESSION_EXPIRED_SAVE_MESSAGE);
+      }
 
       window.localStorage.removeItem(draftBackupKey);
       window.localStorage.removeItem(
@@ -679,11 +681,16 @@ export function WritingWorkspace({
       }));
       setDirty(false);
       setLastSavedAt(saved.updatedAt);
-      router.replace(
-        `${projectBasePath}/write?manuscriptId=${saved.manuscriptId}`,
-        { scroll: false },
-      );
-      router.refresh();
+
+      if (!draftSnapshot.manuscriptId) {
+        window.history.replaceState(
+          null,
+          "",
+          withBasePath(
+            `${projectBasePath}/write?manuscriptId=${saved.manuscriptId}`,
+          ),
+        );
+      }
 
       return saved.manuscriptId;
     } catch (error) {
@@ -701,7 +708,6 @@ export function WritingWorkspace({
     draftBackupKey,
     getCurrentDraftSnapshot,
     projectId,
-    router,
     saveDraftBackup,
     settings,
   ]);
@@ -732,13 +738,22 @@ export function WritingWorkspace({
       setOpenMenu(null);
       setBusy("new");
       const result = await createBlankManuscript(projectId);
-      setSelectedId(result.manuscriptId);
-      setDirty(false);
-      setEditor(null);
-      setSaveError(null);
-      router.replace(
-        `${projectBasePath}/write?manuscriptId=${result.manuscriptId}`,
-        { scroll: false },
+      const manuscript = await loadWritingManuscript({
+        projectId,
+        manuscriptId: result.manuscriptId,
+      });
+
+      if (!manuscript) {
+        throw new Error("새 챕터를 불러오지 못했습니다.");
+      }
+
+      applyLoadedManuscript(manuscript);
+      window.history.replaceState(
+        null,
+        "",
+        withBasePath(
+          `${projectBasePath}/write?manuscriptId=${result.manuscriptId}`,
+        ),
       );
       router.refresh();
     } finally {
@@ -794,12 +809,23 @@ export function WritingWorkspace({
         return;
       }
 
-      setSelectedId(importedManuscriptId);
-      setDirty(false);
-      setEditor(null);
-      router.replace(
-        `${projectBasePath}/write?manuscriptId=${importedManuscriptId}`,
-        { scroll: false },
+      const manuscript = await loadWritingManuscript({
+        projectId,
+        manuscriptId: importedManuscriptId,
+      });
+
+      if (!manuscript) {
+        setImportError("가져온 원고를 불러오지 못했습니다.");
+        return;
+      }
+
+      applyLoadedManuscript(manuscript);
+      window.history.replaceState(
+        null,
+        "",
+        withBasePath(
+          `${projectBasePath}/write?manuscriptId=${importedManuscriptId}`,
+        ),
       );
       router.refresh();
     } catch (error) {
