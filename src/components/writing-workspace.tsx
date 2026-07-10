@@ -54,6 +54,7 @@ import { WritingStatsBar } from "@/components/editor/writing-stats-bar";
 import { TextToSpeechControls } from "@/components/voice/TextToSpeechControls";
 import { VoiceDraftPanel } from "@/components/voice/VoiceDraftPanel";
 import { VoiceMicProvider } from "@/components/voice/voice-mic-context";
+import { withBasePath } from "@/lib/base-path";
 import {
   parseEditorSettings,
   type EditorSettings,
@@ -175,7 +176,7 @@ export function WritingWorkspace({
   projectId,
 }: WritingWorkspaceProps) {
   const router = useRouter();
-  const basePath = `/projects/${projectId}`;
+  const projectBasePath = `/projects/${projectId}`;
   const initialDraft = makeDraft(initialManuscript, nextChapterNumber);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialManuscript?.id ?? null,
@@ -615,7 +616,7 @@ export function WritingWorkspace({
       window.history.replaceState(
         null,
         "",
-        `${basePath}/write?manuscriptId=${manuscriptId}`,
+        withBasePath(`${projectBasePath}/write?manuscriptId=${manuscriptId}`),
       );
     } catch (error) {
       setChapterLoadError(
@@ -678,9 +679,10 @@ export function WritingWorkspace({
       }));
       setDirty(false);
       setLastSavedAt(saved.updatedAt);
-      router.replace(`${basePath}/write?manuscriptId=${saved.manuscriptId}`, {
-        scroll: false,
-      });
+      router.replace(
+        `${projectBasePath}/write?manuscriptId=${saved.manuscriptId}`,
+        { scroll: false },
+      );
       router.refresh();
 
       return saved.manuscriptId;
@@ -695,7 +697,7 @@ export function WritingWorkspace({
       throw error;
     }
   }, [
-    basePath,
+    projectBasePath,
     draftBackupKey,
     getCurrentDraftSnapshot,
     projectId,
@@ -734,9 +736,10 @@ export function WritingWorkspace({
       setDirty(false);
       setEditor(null);
       setSaveError(null);
-      router.replace(`${basePath}/write?manuscriptId=${result.manuscriptId}`, {
-        scroll: false,
-      });
+      router.replace(
+        `${projectBasePath}/write?manuscriptId=${result.manuscriptId}`,
+        { scroll: false },
+      );
       router.refresh();
     } finally {
       setBusy(null);
@@ -794,9 +797,10 @@ export function WritingWorkspace({
       setSelectedId(importedManuscriptId);
       setDirty(false);
       setEditor(null);
-      router.replace(`${basePath}/write?manuscriptId=${importedManuscriptId}`, {
-        scroll: false,
-      });
+      router.replace(
+        `${projectBasePath}/write?manuscriptId=${importedManuscriptId}`,
+        { scroll: false },
+      );
       router.refresh();
     } catch (error) {
       setImportError(
@@ -826,7 +830,7 @@ export function WritingWorkspace({
         return;
       }
 
-      router.push(`${basePath}/analysis`);
+      router.push(`${projectBasePath}/analysis`);
       router.refresh();
     } catch (error) {
       if (!isSessionExpiredSaveError(error)) {
@@ -853,7 +857,7 @@ export function WritingWorkspace({
         return;
       }
 
-      router.push(`${basePath}/analysis`);
+      router.push(`${projectBasePath}/analysis`);
       router.refresh();
     } catch (error) {
       if (!isSessionExpiredSaveError(error)) {
@@ -989,7 +993,7 @@ export function WritingWorkspace({
               전체 프로젝트 분석
             </MenuItem>
             <MenuDivider />
-            <MenuItem onClick={() => router.push(`${basePath}/analysis`)}>
+            <MenuItem onClick={() => router.push(`${projectBasePath}/analysis`)}>
               최신 리포트 보기
             </MenuItem>
           </CommandMenuButton>

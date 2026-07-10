@@ -19,7 +19,11 @@ export async function proxy(request: NextRequest) {
       );
 
       if (session) {
-        return NextResponse.redirect(new URL("/", request.url));
+        const homeUrl = request.nextUrl.clone();
+        homeUrl.pathname = "/";
+        homeUrl.search = "";
+
+        return NextResponse.redirect(homeUrl);
       }
     }
 
@@ -31,7 +35,9 @@ export async function proxy(request: NextRequest) {
   );
 
   if (!session) {
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = "";
     loginUrl.searchParams.set("next", `${pathname}${search}`);
 
     return NextResponse.redirect(loginUrl);
