@@ -180,6 +180,8 @@ export function WritingWorkspace({
   const [selectedId, setSelectedId] = useState<string | null>(
     initialManuscript?.id ?? null,
   );
+  const [chapterList, setChapterList] =
+    useState<WritingManuscriptSummary[]>(manuscripts);
   const [draft, setDraft] = useState<Draft>(() => initialDraft);
   const [editorSeed, setEditorSeed] = useState<EditorSeed>(() =>
     makeEditorSeed(initialDraft),
@@ -219,8 +221,8 @@ export function WritingWorkspace({
   });
 
   const selectedManuscript = useMemo(
-    () => manuscripts.find((manuscript) => manuscript.id === selectedId) ?? null,
-    [manuscripts, selectedId],
+    () => chapterList.find((manuscript) => manuscript.id === selectedId) ?? null,
+    [chapterList, selectedId],
   );
   const characterCount = countCharacters(draft.body);
   const paragraphCount = draft.body
@@ -238,6 +240,12 @@ export function WritingWorkspace({
   const imageStorageKey = `editory:image-reference:${projectId}`;
   const draftBackupKey = makeDraftBackupKey(projectId, draft.manuscriptId);
   const initialContent = editorSeed.content;
+
+  useEffect(() => {
+    // Server refreshes replace the local chapter cache after create/import actions.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setChapterList(manuscripts);
+  }, [manuscripts]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -600,7 +608,7 @@ export function WritingWorkspace({
       return;
     }
 
-    const chapter = manuscripts.find((item) => item.id === manuscriptId);
+    const chapter = chapterList.find((item) => item.id === manuscriptId);
     if (!chapter) {
       return;
     }
@@ -671,6 +679,24 @@ export function WritingWorkspace({
       setDraftBackup(null);
       setSaveError(null);
       setSelectedId(saved.manuscriptId);
+      setChapterList((current) => {
+        const savedChapter: WritingManuscriptSummary = {
+          characterCount: countCharacters(draftSnapshot.body),
+          chapterNumber: draftSnapshot.chapterNumber,
+          id: saved.manuscriptId,
+          title,
+          updatedAt: saved.updatedAt,
+        };
+        const next = current.some((chapter) => chapter.id === saved.manuscriptId)
+          ? current.map((chapter) =>
+              chapter.id === saved.manuscriptId
+                ? { ...chapter, ...savedChapter }
+                : chapter,
+            )
+          : [...current, savedChapter];
+
+        return next.sort((a, b) => a.chapterNumber - b.chapterNumber);
+      });
       setDraft((current) => ({
         ...current,
         body: draftSnapshot.body,
@@ -1111,7 +1137,7 @@ export function WritingWorkspace({
       insight={insight}
       lastSavedAt={lastSavedAt}
       loadingManuscriptId={loadingManuscriptId}
-      manuscripts={manuscripts}
+      manuscripts={chapterList}
       onCreateChapter={handleCreateChapter}
       onImportWord={handleOpenWordImport}
       onInsertVoiceText={handleInsertVoiceText}
