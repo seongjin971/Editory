@@ -2,7 +2,6 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { WorkspaceNav } from "@/components/workspace-nav";
@@ -17,12 +16,9 @@ export function ProjectShell({
   title,
 }: {
   children: React.ReactNode;
-  genre: string;
   projectId: string;
   title: string;
 }) {
-  const pathname = usePathname();
-  const workspaceMode = pathname.startsWith(`/projects/${projectId}`);
   const storageKey = `editory:project-sidebar-width:${projectId}`;
   const [sidebarWidth, setSidebarWidth] = useState(COLLAPSED_SIDEBAR_WIDTH);
   const [isResizing, setIsResizing] = useState(false);
@@ -30,13 +26,9 @@ export function ProjectShell({
   const sidebarWidthRef = useRef(sidebarWidth);
   const sidebarDragCleanupRef = useRef<(() => void) | null>(null);
   const storageReadyRef = useRef(false);
-  const expandedWritingNav = workspaceMode && sidebarWidth >= LABEL_VISIBLE_WIDTH;
+  const expandedWritingNav = sidebarWidth >= LABEL_VISIBLE_WIDTH;
 
   useEffect(() => {
-    if (!workspaceMode) {
-      return;
-    }
-
     const timeoutId = window.setTimeout(() => {
       const savedWidth = window.localStorage.getItem(storageKey);
 
@@ -48,15 +40,15 @@ export function ProjectShell({
     }, 0);
 
     return () => window.clearTimeout(timeoutId);
-  }, [storageKey, workspaceMode]);
+  }, [storageKey]);
 
   useEffect(() => {
-    if (!workspaceMode || !storageReadyRef.current) {
+    if (!storageReadyRef.current) {
       return;
     }
 
     window.localStorage.setItem(storageKey, String(Math.round(sidebarWidth)));
-  }, [sidebarWidth, storageKey, workspaceMode]);
+  }, [sidebarWidth, storageKey]);
 
   useEffect(() => {
     sidebarWidthRef.current = sidebarWidth;
@@ -71,7 +63,7 @@ export function ProjectShell({
   useEffect(() => {
     const handle = sidebarResizeHandleRef.current;
 
-    if (!workspaceMode || !handle) {
+    if (!handle) {
       return;
     }
 
@@ -151,78 +143,70 @@ export function ProjectShell({
       handle.removeEventListener("touchstart", start);
       handle.removeEventListener("keydown", handleKeyDown);
     };
-  }, [workspaceMode]);
+  }, []);
 
   return (
     <div className="min-h-screen bg-[var(--background)]">
       <div
-        className={clsx(
-          "mx-auto grid w-full gap-4 px-4 py-4 md:px-6",
-          workspaceMode
-            ? "max-w-[1760px] md:grid-cols-[var(--project-sidebar-width)_minmax(0,1fr)]"
-            : "max-w-[1560px] lg:grid-cols-[260px_minmax(0,1fr)]",
-        )}
+        className="mx-auto grid w-full max-w-[1760px] gap-4 px-4 py-4 md:grid-cols-[var(--project-sidebar-width)_minmax(0,1fr)] md:px-6"
         style={
-          workspaceMode
-            ? ({
-                "--project-sidebar-width": `${sidebarWidth}px`,
-              } as React.CSSProperties)
-            : undefined
+          {
+            "--project-sidebar-width": `${sidebarWidth}px`,
+          } as React.CSSProperties
         }
       >
         <aside
-          className={clsx(
-            "relative rounded-lg border border-[var(--line)] bg-[#f9faf8] md:sticky md:top-4 md:h-[calc(100vh-32px)]",
-            workspaceMode ? "p-2 pr-3" : "p-4",
-          )}
+          className="relative min-w-0 rounded-lg border border-[var(--line)] bg-[#f9faf8] p-2 pr-3 md:sticky md:top-4 md:h-[calc(100vh-32px)]"
         >
           <Link
             className={clsx(
               "inline-flex items-center gap-2 rounded-md text-sm font-semibold text-[#58615c] hover:text-[#25302b]",
-              workspaceMode && !expandedWritingNav
-                ? "h-10 w-10 justify-center"
-                : "px-0",
+              !expandedWritingNav && "md:h-10 md:w-10 md:justify-center",
             )}
             href="/dashboard"
             title="프로젝트"
           >
             <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-            <span className={workspaceMode && !expandedWritingNav ? "sr-only" : ""}>
+            <span className={!expandedWritingNav ? "md:sr-only" : ""}>
               프로젝트
             </span>
           </Link>
 
-          {!workspaceMode || expandedWritingNav ? (
-            <div className="mt-5 border-b border-[var(--line)] pb-4">
-              <p className="text-xs font-bold text-[var(--accent)]">Editory</p>
-              <h1 className="mt-2 line-clamp-2 text-xl font-bold text-[#1d2320]">
-                {title}
-              </h1>
-            </div>
-          ) : null}
-
-          <div className={workspaceMode ? "mt-3" : "mt-4"}>
-            <WorkspaceNav compact={workspaceMode && !expandedWritingNav} projectId={projectId} />
+          <div
+            className={clsx(
+              "mt-5 border-b border-[var(--line)] pb-4",
+              !expandedWritingNav && "md:hidden",
+            )}
+          >
+            <p className="text-xs font-bold text-[var(--accent)]">Editory</p>
+            <h1 className="mt-2 line-clamp-2 text-xl font-bold text-[#1d2320]">
+              {title}
+            </h1>
           </div>
 
-          {workspaceMode ? (
-            <div
-              aria-label="사이드바 폭 조절"
-              aria-orientation="vertical"
-              aria-valuemax={MAX_WRITING_SIDEBAR_WIDTH}
-              aria-valuemin={COLLAPSED_SIDEBAR_WIDTH}
-              className={clsx(
-                "absolute right-0 top-0 hidden h-full w-5 translate-x-1/2 touch-none select-none cursor-col-resize items-center justify-center md:flex",
-                isResizing && "bg-[#d9e7e4]/60",
-              )}
-              ref={sidebarResizeHandleRef}
-              role="separator"
-              tabIndex={0}
-              title="드래그해서 메뉴 폭 조절"
-            >
-              <span className="h-12 w-1 rounded-full bg-[#c3cec8]" />
-            </div>
-          ) : null}
+          <div className="mt-3 md:hidden">
+            <WorkspaceNav projectId={projectId} />
+          </div>
+          <div className="mt-3 hidden md:block">
+            <WorkspaceNav compact={!expandedWritingNav} projectId={projectId} />
+          </div>
+
+          <div
+            aria-label="사이드바 폭 조절"
+            aria-orientation="vertical"
+            aria-valuemax={MAX_WRITING_SIDEBAR_WIDTH}
+            aria-valuemin={COLLAPSED_SIDEBAR_WIDTH}
+            className={clsx(
+              "absolute right-0 top-0 hidden h-full w-5 translate-x-1/2 touch-none select-none cursor-col-resize items-center justify-center md:flex",
+              isResizing && "bg-[#d9e7e4]/60",
+            )}
+            ref={sidebarResizeHandleRef}
+            role="separator"
+            tabIndex={0}
+            title="드래그해서 메뉴 폭 조절"
+          >
+            <span className="h-12 w-1 rounded-full bg-[#c3cec8]" />
+          </div>
         </aside>
         <main className="min-w-0">{children}</main>
       </div>

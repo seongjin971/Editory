@@ -458,29 +458,6 @@ export async function deleteCharacterConcept(input: {
   return { ok: true };
 }
 
-export async function importAnalyzedCharacterAsConcept(input: {
-  characterId: string;
-  projectId: string;
-}) {
-  const projectId = IdSchema.parse(input.projectId);
-  const characterId = IdSchema.parse(input.characterId);
-
-  await requireOwnedProject(projectId);
-  const character = await prisma.characterProfile.findFirstOrThrow({
-    where: {
-      id: characterId,
-      projectId,
-    },
-  });
-
-  const concept = await prisma.characterConcept.create({
-    data: createAnalyzedCharacterConceptData(projectId, character),
-  });
-
-  revalidateProject(projectId);
-  return { conceptId: concept.id };
-}
-
 export async function importAnalyzedCharactersAsConcepts(input: {
   projectId: string;
 }) {

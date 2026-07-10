@@ -17,7 +17,7 @@ export default async function ProjectLayout({
   }
 
   return (
-    <ProjectShell genre={project.genre} projectId={project.id} title={project.title}>
+    <ProjectShell projectId={project.id} title={project.title}>
       {children}
     </ProjectShell>
   );
