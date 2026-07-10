@@ -128,17 +128,29 @@ export default async function AnalysisPage({
         </nav>
 
         <div className="flex justify-end">
-          <form action={analyzeProject}>
-            <input name="projectId" type="hidden" value={projectId} />
-            <SubmitButton
-              confirmMessage={"스토리 분석을 실행할까요?\n\nOpenAI 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."}
-              pendingText="분석 중"
-              variant="cost"
-            >
-              <WandSparkles aria-hidden="true" className="h-4 w-4" />
-              API 분석 다시 실행
-            </SubmitButton>
-          </form>
+          {analysisScope === "project" ? (
+            <form action={analyzeProject}>
+              <input name="projectId" type="hidden" value={projectId} />
+              <SubmitButton
+                confirmMessage={"스토리 분석을 실행할까요?\n\nOpenAI 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."}
+                pendingText="분석 중"
+                variant="cost"
+              >
+                <WandSparkles aria-hidden="true" className="h-4 w-4" />
+                API 분석 다시 실행
+              </SubmitButton>
+            </form>
+          ) : (
+            <p className="text-sm text-[var(--muted)]">
+              챕터 분석은 쓰기 화면의 분석 메뉴에서 실행할 수 있습니다.{" "}
+              <Link
+                className="font-semibold text-[var(--accent)] underline underline-offset-4"
+                href={`/projects/${projectId}/write`}
+              >
+                쓰기 화면으로 이동
+              </Link>
+            </p>
+          )}
         </div>
 
         {analysisError ? (
