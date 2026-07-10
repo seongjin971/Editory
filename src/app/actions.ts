@@ -355,31 +355,6 @@ export async function loadWritingManuscript(input: unknown) {
   };
 }
 
-export async function deleteWritingManuscript(input: {
-  projectId: string;
-  manuscriptId: string;
-}) {
-  const projectId = IdSchema.parse(input.projectId);
-  const manuscriptId = IdSchema.parse(input.manuscriptId);
-
-  await requireOwnedProject(projectId);
-  await prisma.manuscript.deleteMany({
-    where: {
-      id: manuscriptId,
-      projectId,
-    },
-  });
-
-  const next = await prisma.manuscript.findFirst({
-    where: { projectId },
-    orderBy: { chapterNumber: "asc" },
-  });
-
-  revalidateWritingScope(projectId);
-
-  return { nextManuscriptId: next?.id ?? null };
-}
-
 export async function analyzeProjectFromWorkspace(
   projectIdInput: string,
 ): Promise<WorkspaceAnalysisActionResult> {

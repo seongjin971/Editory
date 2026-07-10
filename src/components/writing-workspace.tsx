@@ -11,11 +11,11 @@ import {
   FilePlus2,
   FileUp,
   Focus,
+  LoaderCircle,
   PanelLeft,
   PanelRight,
   Save,
   Sparkles,
-  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -32,7 +32,6 @@ import {
   analyzeChapterFromWorkspace,
   analyzeProjectFromWorkspace,
   createBlankManuscript,
-  deleteWritingManuscript,
   importWordManuscript,
   loadWritingManuscript,
   saveWritingManuscript,
@@ -107,7 +106,6 @@ type BusyState =
   | null
   | "save"
   | "new"
-  | "delete"
   | "chapter"
   | "project"
   | "import"
@@ -214,6 +212,7 @@ export function WritingWorkspace({
   const [importError, setImportError] = useState<string | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [chapterLoadError, setChapterLoadError] = useState<string | null>(null);
+  const [loadingManuscriptId, setLoadingManuscriptId] = useState<string | null>(null);
   const [imageReference, setImageReference] = useState<ImageReference>({
     memo: "",
     url: "",
@@ -580,7 +579,7 @@ export function WritingWorkspace({
   }
 
   async function selectManuscript(manuscriptId: string) {
-    if (busy !== null) {
+    if (manuscriptId === selectedId || busy !== null) {
       return;
     }
 
@@ -595,6 +594,7 @@ export function WritingWorkspace({
 
     try {
       setBusy("load");
+      setLoadingManuscriptId(manuscriptId);
       setChapterLoadError(null);
       const manuscript = await loadWritingManuscript({ projectId, manuscriptId });
 
@@ -612,9 +612,11 @@ export function WritingWorkspace({
       setEditor(null);
       setLastSavedAt(null);
       setSaveError(null);
-      router.replace(`${basePath}/write?manuscriptId=${manuscriptId}`, {
-        scroll: false,
-      });
+      window.history.replaceState(
+        null,
+        "",
+        `${basePath}/write?manuscriptId=${manuscriptId}`,
+      );
     } catch (error) {
       setChapterLoadError(
         error instanceof Error
@@ -622,6 +624,7 @@ export function WritingWorkspace({
           : "챕터를 불러오는 중 오류가 발생했습니다.",
       );
     } finally {
+      setLoadingManuscriptId(null);
       setBusy(null);
     }
   }
@@ -803,34 +806,6 @@ export function WritingWorkspace({
       );
     } finally {
       input.value = "";
-      setBusy(null);
-    }
-  }
-
-  async function handleDeleteChapter() {
-    if (!draft.manuscriptId || !window.confirm("이 챕터를 삭제할까요?")) {
-      return;
-    }
-
-    try {
-      setOpenMenu(null);
-      setBusy("delete");
-      const result = await deleteWritingManuscript({
-        projectId,
-        manuscriptId: draft.manuscriptId,
-      });
-
-      setSelectedId(result.nextManuscriptId);
-      setDirty(false);
-      setEditor(null);
-      router.replace(
-        result.nextManuscriptId
-          ? `${basePath}/write?manuscriptId=${result.nextManuscriptId}`
-          : `${basePath}/write`,
-        { scroll: false },
-      );
-      router.refresh();
-    } finally {
       setBusy(null);
     }
   }
@@ -1105,9 +1080,9 @@ export function WritingWorkspace({
       draft={draft}
       insight={insight}
       lastSavedAt={lastSavedAt}
+      loadingManuscriptId={loadingManuscriptId}
       manuscripts={manuscripts}
       onCreateChapter={handleCreateChapter}
-      onDeleteChapter={handleDeleteChapter}
       onImportWord={handleOpenWordImport}
       onInsertVoiceText={handleInsertVoiceText}
       onMemoChange={(memo) => updateDraft({ memo })}
@@ -1292,9 +1267,9 @@ function CompanionPanel({
   imageReference,
   insight,
   lastSavedAt,
+  loadingManuscriptId,
   manuscripts,
   onCreateChapter,
-  onDeleteChapter,
   onImageReferenceChange,
   onImportWord,
   onInsertVoiceText,
@@ -1318,9 +1293,9 @@ function CompanionPanel({
   imageReference: ImageReference;
   insight: StoryInsightData | null;
   lastSavedAt: string | null;
+  loadingManuscriptId: string | null;
   manuscripts: WritingManuscriptSummary[];
   onCreateChapter: () => void;
-  onDeleteChapter: () => void;
   onImageReferenceChange: (reference: ImageReference) => void;
   onImportWord: () => void;
   onInsertVoiceText: (text: string) => void;
@@ -1346,9 +1321,9 @@ function CompanionPanel({
       <div className="min-h-0 flex-1 overflow-auto p-4">
         {companionView === "chapters" ? (
           <ChapterReferencePanel
-            busy={busy !== null}
+            busy={busy}
             error={chapterLoadError}
-            loading={busy === "load"}
+            loadingManuscriptId={loadingManuscriptId}
             chapters={manuscripts}
             onCreateChapter={onCreateChapter}
             onImportWord={onImportWord}
@@ -1378,13 +1353,11 @@ function CompanionPanel({
           />
         ) : (
           <ChapterMemoPanel
-            busy={busy}
             characterCount={characterCount}
             dirty={dirty}
             draft={draft}
             lastSavedAt={lastSavedAt}
             manuscriptCount={manuscripts.length}
-            onDeleteChapter={onDeleteChapter}
             onMemoChange={onMemoChange}
             paragraphCount={paragraphCount}
             selectedManuscript={selectedManuscript}
@@ -1446,14 +1419,15 @@ function CompanionTabs({
           <p className="mb-1.5 text-[11px] font-bold text-[var(--muted)]">
             {group.label}
           </p>
-          <div className="flex flex-wrap gap-1 rounded-md bg-[#eef2ef] p-1 text-sm font-semibold">
+          <div className="flex flex-wrap gap-1 rounded-md bg-[var(--panel-soft)] p-1 text-sm font-semibold">
             {group.views.map((tab) => (
               <button
+                aria-pressed={activeView === tab.value}
                 className={clsx(
-                  "shrink-0 rounded px-3 py-2",
+                  "shrink-0 rounded px-3 py-2 transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--panel-soft)]",
                   activeView === tab.value
-                    ? "bg-white text-[#17484b] shadow-sm"
-                    : "text-[#58615c]",
+                    ? "cursor-default bg-[var(--panel)] text-[var(--accent-strong)] shadow-sm"
+                    : "cursor-pointer text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--accent-strong)] hover:shadow-sm",
                 )}
                 key={tab.value}
                 onClick={() => onViewChange(tab.value)}
@@ -1562,16 +1536,16 @@ function ChapterReferencePanel({
   busy,
   chapters,
   error,
-  loading,
+  loadingManuscriptId,
   onCreateChapter,
   onImportWord,
   onSelectChapter,
   selectedId,
 }: {
-  busy: boolean;
+  busy: BusyState;
   chapters: WritingManuscriptSummary[];
   error: string | null;
-  loading: boolean;
+  loadingManuscriptId: string | null;
   onCreateChapter: () => void;
   onImportWord: () => void;
   onSelectChapter: (manuscriptId: string) => Promise<void>;
@@ -1582,7 +1556,7 @@ function ChapterReferencePanel({
       <div className="grid grid-cols-2 gap-2">
         <button
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white text-sm font-semibold transition hover:border-[#9aa6a0]"
-          disabled={busy}
+          disabled={busy !== null}
           onClick={onCreateChapter}
           type="button"
         >
@@ -1591,7 +1565,7 @@ function ChapterReferencePanel({
         </button>
         <button
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white text-sm font-semibold transition hover:border-[#9aa6a0]"
-          disabled={busy}
+          disabled={busy !== null}
           onClick={onImportWord}
           type="button"
         >
@@ -1599,11 +1573,6 @@ function ChapterReferencePanel({
           Word
         </button>
       </div>
-      {loading ? (
-        <div className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] px-3 py-2 text-xs font-semibold text-[var(--muted)]">
-          챕터 불러오는 중
-        </div>
-      ) : null}
       {error ? (
         <div className="rounded-lg border border-[#efcaca] bg-[#fff7f7] px-3 py-2 text-xs font-semibold text-[var(--danger)]">
           {error}
@@ -1612,12 +1581,13 @@ function ChapterReferencePanel({
       {chapters.map((chapter) => (
         <button
           className={clsx(
-            "w-full rounded-lg border px-3 py-3 text-left transition",
+            "relative w-full rounded-lg border px-3 py-3 pr-10 text-left transition",
             chapter.id === selectedId
               ? "border-[#9cc2bc] bg-[#eef7f4]"
               : "border-[var(--line)] bg-white hover:border-[#b7c5bf]",
           )}
-          disabled={busy}
+          disabled={busy !== null}
+          aria-busy={chapter.id === loadingManuscriptId}
           key={chapter.id}
           onClick={() => {
             void onSelectChapter(chapter.id);
@@ -1633,6 +1603,15 @@ function ChapterReferencePanel({
           <span className="mt-1 block text-xs text-[var(--muted)]">
             {formatNumber(chapter.characterCount)}자
           </span>
+          {chapter.id === loadingManuscriptId ? (
+            <span
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--accent)]"
+              role="status"
+            >
+              <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+              <span className="sr-only">챕터 불러오는 중</span>
+            </span>
+          ) : null}
         </button>
       ))}
     </div>
@@ -1743,30 +1722,26 @@ function MenuDivider() {
 }
 
 function ChapterMemoPanel({
-  busy,
   characterCount,
   dirty,
   draft,
   lastSavedAt,
   manuscriptCount,
-  onDeleteChapter,
   onMemoChange,
   paragraphCount,
   selectedManuscript,
 }: {
-  busy: BusyState;
   characterCount: number;
   dirty: boolean;
   draft: Draft;
   lastSavedAt: string | null;
   manuscriptCount: number;
-  onDeleteChapter: () => void;
   onMemoChange: (memo: string) => void;
   paragraphCount: number;
   selectedManuscript: WritingManuscriptSummary | null;
 }) {
   return (
-    <>
+    <div className="space-y-3">
       <section className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-4">
         <h2 className="font-bold">작업 상태</h2>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -1792,20 +1767,7 @@ function ChapterMemoPanel({
           value={draft.memo}
         />
       </section>
-
-      <section className="rounded-lg border border-[#e2b9b9] bg-white p-4">
-        <h2 className="font-bold text-[var(--danger)]">챕터 삭제</h2>
-        <button
-          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[#e2b9b9] bg-white px-4 text-sm font-semibold text-[var(--danger)] transition hover:bg-[#fff5f5] disabled:cursor-not-allowed disabled:text-[#b89191]"
-          disabled={busy !== null || !draft.manuscriptId}
-          onClick={onDeleteChapter}
-          type="button"
-        >
-          <Trash2 aria-hidden="true" className="h-4 w-4" />
-          {busy === "delete" ? "삭제 중" : "삭제"}
-        </button>
-      </section>
-    </>
+    </div>
   );
 }
 
