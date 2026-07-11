@@ -31,7 +31,7 @@ export function ProjectWorkspaceFrame({
   companion?: ReactNode;
   companionTitle?: string;
   defaultLayout?: WorkspaceLayout;
-  eyebrow: string;
+  eyebrow?: string;
   meta?: ReactNode;
   pageKey: string;
   projectId: string;
@@ -145,8 +145,7 @@ export function ProjectWorkspaceFrame({
 
   const companionPanel = showCompanion ? (
     <aside className="h-full min-w-0 rounded-lg border border-[var(--line)] bg-white p-4">
-      <p className="text-xs font-bold text-[var(--accent)]">자료</p>
-      <h2 className="mt-1 text-lg font-bold">{companionTitle}</h2>
+      <h2 className="text-lg font-bold">{companionTitle}</h2>
       <div className="mt-4">{companion}</div>
     </aside>
   ) : null;
@@ -181,8 +180,10 @@ export function ProjectWorkspaceFrame({
       <header className="rounded-lg border border-[var(--line)] bg-white p-4 shadow-[var(--shadow-soft)]">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <p className="text-xs font-bold text-[var(--accent)]">{eyebrow}</p>
-            <h1 className="mt-1 text-2xl font-bold">{title}</h1>
+            {eyebrow ? (
+              <p className="text-xs font-bold text-[var(--accent)]">{eyebrow}</p>
+            ) : null}
+            <h1 className={clsx("text-2xl font-bold", eyebrow && "mt-1")}>{title}</h1>
             {meta ? <div className="mt-2 text-sm text-[var(--muted)]">{meta}</div> : null}
           </div>
 

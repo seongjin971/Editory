@@ -32,19 +32,10 @@ export default async function ManuscriptListPage({
 
   return (
     <ProjectWorkspaceFrame
-      companion={
-        <ManuscriptCompanion
-          manuscriptCount={manuscripts.length}
-          projectId={projectId}
-          totalCharacters={totalCharacters}
-        />
-      }
-      companionTitle="원고 현황"
-      eyebrow="원고"
       meta={`${manuscripts.length}개 챕터 · ${formatNumber(totalCharacters)}자`}
       pageKey="manuscripts"
       projectId={projectId}
-      title="챕터 목록"
+      title="원고"
     >
       <div className="space-y-5">
         <div className="flex flex-wrap justify-end gap-2">
@@ -54,9 +45,9 @@ export default async function ManuscriptListPage({
             size="md"
           />
           <form action={createAndOpenManuscript}>
-            <SubmitButton pendingText="원고 만드는 중">
+            <SubmitButton pendingText="챕터 만드는 중">
               <FilePlus2 aria-hidden="true" className="h-4 w-4" />
-              새 원고
+              새 챕터
             </SubmitButton>
           </form>
         </div>
@@ -64,7 +55,7 @@ export default async function ManuscriptListPage({
         <ManuscriptSearch projectId={projectId} />
 
         {manuscripts.length === 0 ? (
-          <EmptyState title="원고가 비어 있습니다">
+          <EmptyState title="챕터가 없습니다">
             <form action={createAndOpenManuscript}>
               <SubmitButton className="mt-4" pendingText="챕터 만드는 중">
                 <FilePlus2 aria-hidden="true" className="h-4 w-4" />
@@ -131,34 +122,5 @@ export default async function ManuscriptListPage({
         )}
       </div>
     </ProjectWorkspaceFrame>
-  );
-}
-
-function ManuscriptCompanion({
-  manuscriptCount,
-  projectId,
-  totalCharacters,
-}: {
-  manuscriptCount: number;
-  projectId: string;
-  totalCharacters: number;
-}) {
-  return (
-    <div className="space-y-3 text-sm">
-      <div className="rounded-md bg-[var(--panel-soft)] p-3">
-        <p className="text-xs font-bold text-[var(--accent)]">챕터</p>
-        <p className="mt-1 text-2xl font-bold">{manuscriptCount}</p>
-      </div>
-      <div className="rounded-md bg-[var(--panel-soft)] p-3">
-        <p className="text-xs font-bold text-[var(--accent)]">총 글자 수</p>
-        <p className="mt-1 text-2xl font-bold">{formatNumber(totalCharacters)}</p>
-      </div>
-      <Link
-        className="flex h-10 items-center justify-center rounded-md border border-[var(--line)] font-semibold"
-        href={`/projects/${projectId}/write`}
-      >
-        집필 화면으로 이동
-      </Link>
-    </div>
   );
 }

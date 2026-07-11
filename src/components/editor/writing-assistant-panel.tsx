@@ -21,12 +21,7 @@ export function WritingAssistantPanel({ text }: WritingAssistantPanelProps) {
   const hasText = text.trim().length > 0;
 
   return (
-    <details className="rounded-xl border border-[var(--line)] bg-[var(--panel-soft)] p-3" open>
-      <summary className="cursor-pointer select-none text-sm font-bold text-[var(--foreground)]">
-        집필 점검
-      </summary>
-
-      <div className="mt-3 space-y-4">
+    <div className="space-y-4">
         {!hasText ? (
           <p className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-3 text-sm text-[var(--muted)]">
             원고를 입력하면 문체, 반복 어휘, 문장 개선 단서가 여기에 표시됩니다.
@@ -144,8 +139,7 @@ export function WritingAssistantPanel({ text }: WritingAssistantPanelProps) {
             )}
           </div>
         </section>
-      </div>
-    </details>
+    </div>
   );
 }
 

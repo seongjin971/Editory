@@ -145,8 +145,8 @@ export function DashboardProjectList({ projects }: DashboardProjectListProps) {
         <div className="grid grid-cols-[minmax(360px,1.6fr)_170px_90px_100px_90px_120px] border-b border-[var(--line)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-bold text-[var(--muted)] max-lg:hidden">
           <span>프로젝트</span>
           <span>수정일</span>
-          <span className="text-center">원고</span>
-          <span className="text-center">등장인물</span>
+          <span className="text-center">챕터</span>
+          <span className="text-center">인물</span>
           <span className="text-center">사건</span>
           <span />
         </div>

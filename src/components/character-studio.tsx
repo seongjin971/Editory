@@ -101,7 +101,7 @@ export function CharacterStudio({
   }
 
   async function handleDeleteConcept(conceptId: string) {
-    if (!window.confirm("이 캐릭터 설정을 삭제할까요?")) {
+    if (!window.confirm("이 인물 설정을 삭제할까요?")) {
       return;
     }
 
@@ -121,17 +121,12 @@ export function CharacterStudio({
       <header className="rounded-lg border border-[var(--line)] bg-white p-6">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div>
-            <p className="text-sm font-semibold text-[var(--accent)]">작가 설계</p>
-            <h2 className="mt-2 text-2xl font-bold">캐릭터 설계실</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">
-              이곳은 작가가 직접 정하는 인물 설정만 다룹니다. 원고를 읽고 추정한
-              AI 결과는 분석 리포트에서 따로 확인하세요.
-            </p>
+            <h2 className="text-2xl font-bold">인물 설계</h2>
             <Link
               className="mt-4 inline-flex h-9 items-center justify-center rounded-md border border-[var(--line)] px-3 text-sm font-semibold text-[#34413b] hover:border-[#9aa6a0]"
               href={`/projects/${projectId}/analysis`}
             >
-              AI 분석 리포트 보기
+              분석 리포트 보기
             </Link>
           </div>
           <div className="grid w-full grid-cols-3 gap-2 text-sm xl:max-w-sm">
@@ -214,7 +209,7 @@ export function CharacterStudio({
           />
         ) : (
           <section className="rounded-lg border border-dashed border-[#cbd4cf] bg-white p-8 text-center">
-            <p className="text-sm font-semibold text-[var(--accent)]">컨셉 시트</p>
+            <p className="text-sm font-semibold text-[var(--accent)]">인물 콘셉트 시트</p>
             <h3 className="mt-2 text-xl font-bold">아직 설계된 인물이 없습니다</h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">
               먼저 주요 인물을 하나 만들고 욕망, 약점, 관계, 아크를 채워보세요.
@@ -226,7 +221,7 @@ export function CharacterStudio({
               type="button"
             >
               <Plus aria-hidden="true" className="h-4 w-4" />
-              첫 캐릭터 만들기
+              첫 인물 만들기
             </button>
           </section>
         )}
@@ -257,7 +252,7 @@ function CharacterConceptForm({
 
       <div className="border-b border-[var(--line)] pb-5">
         <div>
-          <p className="text-sm font-semibold text-[var(--accent)]">컨셉 시트</p>
+          <p className="text-sm font-semibold text-[var(--accent)]">인물 콘셉트 시트</p>
           <h3 className="mt-1 text-2xl font-bold">{concept.name || "새 인물"}</h3>
         </div>
         <div className="mt-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
@@ -300,7 +295,7 @@ function CharacterConceptForm({
             여러 태그는 #으로 구분해 붙입니다. 예: #외부자 #라이벌 #숨은비밀
           </p>
         </Field>
-        <Field label="한 줄 컨셉">
+        <Field label="한 줄 콘셉트">
           <input
             className="field-input"
             defaultValue={concept.logline}
@@ -412,7 +407,7 @@ function CharacterConceptForm({
           className="inline-flex h-10 items-center justify-center rounded-md bg-[var(--accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--accent-strong)]"
           type="submit"
         >
-          캐릭터 설정 저장
+          인물 설정 저장
         </button>
       </div>
     </form>

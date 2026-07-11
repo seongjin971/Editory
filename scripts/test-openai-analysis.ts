@@ -51,7 +51,7 @@ async function main() {
       {
         ok: true,
         provider: "openai",
-        model: process.env.OPENAI_MODEL ?? "gpt-5-mini",
+        model: process.env.OPENAI_MODEL ?? "gpt-5.6-luna",
         elapsedMs,
         project: {
           id: project.id,

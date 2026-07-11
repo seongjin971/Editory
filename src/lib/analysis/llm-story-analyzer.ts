@@ -25,9 +25,10 @@ If the manuscript is short, produce fewer high-confidence items instead of paddi
 `;
 
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
-const DEFAULT_MODEL = "gpt-5-mini";
+const DEFAULT_MODEL = "gpt-5.6-luna";
 const DEFAULT_MAX_INPUT_CHARS = 18_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
+const DEFAULT_REASONING_EFFORT = "low";
 const TRUNCATED_OUTPUT_ERROR_MESSAGE =
   "분석 출력이 토큰 한도에서 잘렸습니다. 챕터를 더 짧게 나누거나 OPENAI_MAX_OUTPUT_TOKENS 를 높여 주세요.";
 
@@ -36,7 +37,16 @@ type LlmStoryAnalyzerOptions = {
   fallback?: StoryAnalyzer;
   maxInputChars?: number;
   model?: string;
+  reasoningEffort?: OpenAiReasoningEffort;
 };
+
+type OpenAiReasoningEffort =
+  | "none"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max";
 
 type OpenAiResponseContent = {
   refusal?: string;
@@ -315,10 +325,15 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
 
   private readonly model: string;
 
+  private readonly reasoningEffort: OpenAiReasoningEffort;
+
   constructor(options: LlmStoryAnalyzerOptions = {}) {
     this.apiKey = options.apiKey ?? process.env.OPENAI_API_KEY;
     this.fallback = options.fallback;
     this.model = options.model ?? process.env.OPENAI_MODEL ?? DEFAULT_MODEL;
+    this.reasoningEffort =
+      options.reasoningEffort ??
+      readReasoningEffort(process.env.OPENAI_REASONING_EFFORT);
     this.maxInputChars =
       options.maxInputChars ??
       readPositiveInteger(
@@ -361,6 +376,9 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
         instructions: STORY_ANALYSIS_PROMPT_TEMPLATE,
         input: buildUserPrompt(input, this.maxInputChars),
         max_output_tokens: this.maxOutputTokens,
+        reasoning: {
+          effort: this.reasoningEffort,
+        },
         text: {
           format: {
             type: "json_schema",
@@ -529,4 +547,23 @@ function parseJsonText(text: string) {
 function readPositiveInteger(value: string | undefined, fallback: number) {
   const parsed = Number.parseInt(value ?? "", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function readReasoningEffort(
+  value: string | undefined,
+): OpenAiReasoningEffort {
+  const normalized = value?.trim().toLowerCase();
+
+  if (
+    normalized === "none" ||
+    normalized === "low" ||
+    normalized === "medium" ||
+    normalized === "high" ||
+    normalized === "xhigh" ||
+    normalized === "max"
+  ) {
+    return normalized;
+  }
+
+  return DEFAULT_REASONING_EFFORT;
 }

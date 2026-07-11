@@ -839,11 +839,6 @@ function RelationshipMapEditorInner({
               </button>
             </div>
           ) : null}
-          {nodes.length > 0 ? (
-            <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-[var(--line)] bg-[var(--panel)]/90 px-3 py-1 text-xs font-semibold text-[var(--muted)] shadow-sm">
-              노드 가장자리의 점을 끌어 인물을 연결하세요
-            </div>
-          ) : null}
           <ReactFlow<CharacterFlowNode, RelationshipFlowEdge>
             className="bg-[var(--panel-soft)]"
             connectionMode={ConnectionMode.Loose}

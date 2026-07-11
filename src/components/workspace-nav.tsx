@@ -17,12 +17,10 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 
 const navGroups = [
   {
-    title: "집필/설계",
+    title: "쓰기/설계",
     links: [
       { label: "쓰기", href: "/write", icon: PencilLine },
-      { label: "개요", href: "", icon: LayoutDashboard },
-      { label: "원고", href: "/manuscripts", icon: FileText },
-      { label: "캐릭터 설계", href: "/characters", icon: Users },
+      { label: "인물 설계", href: "/characters", icon: Users },
       { label: "인물 관계도", href: "/relationships", icon: Share2 },
     ],
   },
@@ -33,6 +31,8 @@ const navGroups = [
   {
     title: "관리",
     links: [
+      { label: "개요", href: "", icon: LayoutDashboard },
+      { label: "원고", href: "/manuscripts", icon: FileText },
       { label: "프로젝트 설정", href: "/settings", icon: Settings },
       { label: "전역 설정", href: "/settings", global: true, icon: Globe2 },
     ],

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>집필 작업공간 · 레이아웃 탐색 — Editory</title>
+  <script>
+    try { var t = localStorage.getItem("editory.wf.theme"); if (t === "dark") document.documentElement.setAttribute("data-theme", "dark"); } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="wireframes.css">
+</head>
+<body>
+  <header class="appbar">
+    <div class="appbar-in">
+      <div class="brand">
+        <div class="mark"></div>
+        <div>
+          <h1>집필 작업공간 · 레이아웃 탐색</h1>
+          <div class="sub">와이어프레임 3안 비교 — 데스크톱 우선 / 모바일 축소형 / 라이트·다크</div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn theme-toggle" id="themeToggle"><span class="ic"></span><span class="lbl">다크</span></button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 인트로 -->
+    <section class="lede">
+      <h2>본문을 압박하지 않으면서 도구를 부르는 법</h2>
+      <p>장편 원고 집필 화면을 세 가지 레이아웃·인터랙션 방향으로 비교합니다. 공통 과제는 좁은 화면에서 좌네비와 우패널이 ‘종이’를 밀어내는 문제, 몰입 집필과 AI 도구 활용 사이의 전환, 그리고 툴바·저장상태·통계의 시각 위계입니다. 모든 화면은 Editory 토큰만 사용하며 상단 토글로 라이트·다크를 전환할 수 있습니다.</p>
+    </section>
+
+    <!-- 현재 구조 -->
+    <div style="margin-top:26px">
+      <div class="mobile-row" style="margin:0 0 8px"><p class="mhead" style="margin:0">현재 구조 — 본문이 양쪽에서 눌림</p></div>
+      <div class="now">
+        <div class="n-nav">좌측 네비<br>(쓰기·개요·원고·캐릭터)</div>
+        <div class="n-body">본문 폭 부족<div class="pinch"></div></div>
+        <div class="n-panel">우측 컴패니언<br>(설정·인사이트·도우미)</div>
+      </div>
+    </div>
+
+    <!-- 개선 목표 -->
+    <div class="goalrow">
+      <div class="goal">
+        <div class="k">목표 01</div>
+        <h3>본문 압박 해소</h3>
+        <p>좁은 화면에서도 종이의 폭과 위치를 지키며, 패널을 우아하게 부르고 숨긴다.</p>
+      </div>
+      <div class="goal">
+        <div class="k">목표 02</div>
+        <h3>몰입 ↔ 도구 전환</h3>
+        <p>방해 없는 집필과 AI 도구 활용 사이를 한 동작으로 자연스럽게 오간다.</p>
+      </div>
+      <div class="goal">
+        <div class="k">목표 03</div>
+        <h3>시각 위계 정리</h3>
+        <p>서식 툴바·저장상태·집필 통계의 우선순위를 다시 매겨 시선 분산을 줄인다.</p>
+      </div>
+    </div>
+
+    <!-- 비교 매트릭스 -->
+    <div class="matrix-card">
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>해결 과제</th>
+            <th>A <span class="nm">집중 레일</span></th>
+            <th>B <span class="nm">모드 전환</span></th>
+            <th>C <span class="nm">커맨드·소환형</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="goal-c">본문 압박 해소</td>
+            <td>패널이 본문을 밀지 않고 <span class="sub">위로 오버레이</span> — 종이 위치 고정</td>
+            <td>도크를 넓히면 <span class="sub">최소 가독폭에서 자동 오버레이</span> 전환</td>
+            <td>기본은 <span class="sub">chrome 제로</span> — 패널은 시트로 소환·즉시 닫힘</td>
+          </tr>
+          <tr>
+            <td class="goal-c">몰입 ↔ 도구 전환</td>
+            <td>‘몰입’ 토글로 양쪽 레일까지 한 번에 숨김</td>
+            <td><span class="sub">명시적 이분 스위치</span> — 레이아웃 전체가 모드 따라 변형</td>
+            <td>기본이 곧 몰입, <span class="sub">⌘K로 도구 호출</span></td>
+          </tr>
+          <tr>
+            <td class="goal-c">시각 위계</td>
+            <td>서식=선택 버블 · 저장=조용한 점 · 통계=하단 한 줄</td>
+            <td>모드별 chrome 양 조절 — 도구 모드에서만 풀 표시</td>
+            <td>모드·통계·명령을 <span class="sub">하단 커맨드 바 한 줄</span>로 통합</td>
+          </tr>
+          <tr>
+            <td class="goal-c">성격</td>
+            <td><span class="sub">점진적 · 안전 — 기존 구조 유지</span></td>
+            <td><span class="sub">균형 — 명확한 멘탈 모델</span></td>
+            <td><span class="sub">과감 · 몰입 우선 — 파워 유저향</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 옵션 탭 -->
+    <div class="tabbar">
+      <button class="tab on" data-opt="A"><span class="ix">A</span>집중 레일</button>
+      <button class="tab" data-opt="B"><span class="ix">B</span>모드 전환</button>
+      <button class="tab" data-opt="C"><span class="ix">C</span>커맨드·소환형</button>
+    </div>
+
+    <!-- A안 -->
+    <section class="opt" data-opt="A">
+      <div class="opt-head">
+        <div class="t">
+          <h3>A · 집중 레일 (Focus Rail)</h3>
+          <p>좌·우 패널이 평소엔 얇은 아이콘 레일로 접혀 본문 폭을 지킨다. 도구는 본문을 밀어내는 대신 <b>그 위로 오버레이</b>되어, 종이는 절대 움직이지 않는다. 가장 점진적이고 안전한 개선안.</p>
+        </div>
+        <div class="tags">
+          <span class="chip accent"><i class="d"></i>본문 고정</span>
+          <span class="chip">오버레이 패널</span>
+          <span class="chip">몰입 토글</span>
+        </div>
+      </div>
+      <div class="stage" data-opt="A"></div>
+      <div class="notes">
+        <div class="note"><div class="num">1</div><div><h4>종이는 움직이지 않는다</h4><p>좌·우 모두 48–58px 레일로 접힘. 패널 호출 시 본문 위로 슬라이드 인 — <span class="g">폭·위치 불변</span>이라 집필 흐름이 끊기지 않는다.</p></div></div>
+        <div class="note"><div class="num">2</div><div><h4>부를 때만 나타나는 도구</h4><p>우측 레일의 인사이트·도우미·설정 아이콘으로 호출. 옅은 스크림으로 본문이 가라앉고, <span class="g">Esc·바깥 클릭</span>으로 닫힌다.</p></div></div>
+        <div class="note"><div class="num">3</div><div><h4>몰입은 한 번의 토글</h4><p>상단 우측 ‘몰입’으로 양쪽 레일·통계까지 사라져 완전한 빈 종이. 다시 누르면 복귀 — <span class="g">집필 ↔ 도구</span> 왕복이 1클릭.</p></div></div>
+        <div class="note"><div class="num">4</div><div><h4>물러나는 chrome</h4><p>서식은 선택 시 떠오르는 버블, 저장은 조용한 점, 통계는 하단 한 줄(호버 시 확장). 평소 시야에는 <span class="g">본문만</span> 남는다.</p></div></div>
+      </div>
+      <div class="mobile-row">
+        <div>
+          <p class="mhead">모바일 축소형</p>
+          <div class="phone-host" data-opt="A"></div>
+        </div>
+        <div class="mobile-note">
+          <h4>좁은 화면에서는</h4>
+          <ul>
+            <li><b>풀블리드 종이</b> + 하단 탭바(쓰기·개요·원고·인사이트·더보기)로 네비를 접는다.</li>
+            <li><b>‘도구’ FAB</b> → 바텀시트로 인사이트·도우미를 소환, 본문 위로 덮고 즉시 닫힘.</li>
+            <li>텍스트 선택 시 <b>서식 버블</b>만 떠오른다 — 고정 툴바 없음.</li>
+            <li>저장 상태는 상단 우측 작은 점으로 조용히 유지.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- B안 -->
+    <section class="opt" data-opt="B" hidden>
+      <div class="opt-head">
+        <div class="t">
+          <h3>B · 모드 전환 (몰입 집필 ↔ 도구)</h3>
+          <p>상단 중앙의 <b>모드 스위치 하나</b>로 레이아웃 전체가 바뀐다. ‘몰입’은 네비를 레일로 접고 패널을 거두어 종이를 넓히고, ‘도구’는 좌네비를 펴고 우측 컴패니언 도크를 연다. 멘탈 모델이 가장 분명한 균형안.</p>
+        </div>
+        <div class="tags">
+          <span class="chip accent"><i class="d"></i>이분 모드</span>
+          <span class="chip">컴패니언 도크</span>
+          <span class="chip">최소폭 보호</span>
+        </div>
+      </div>
+      <div class="stage" data-opt="B"></div>
+      <div class="notes">
+        <div class="note"><div class="num">1</div><div><h4>한 스위치, 두 세계</h4><p>상단 중앙 <span class="g">[몰입 집필 ↔ 도구]</span>로 chrome 양이 통째로 바뀐다. ‘지금 어떤 모드인가’가 늘 명확해 길을 잃지 않는다.</p></div></div>
+        <div class="note"><div class="num">2</div><div><h4>몰입 모드</h4><p>좌네비는 레일, 우패널은 사라지고 통계는 한 줄로. 서식은 선택 버블만 — <span class="g">종이 폭이 최대</span>가 된다.</p></div></div>
+        <div class="note"><div class="num">3</div><div><h4>도구 모드</h4><p>좌네비 확장 + 우측 컴패니언 도크(<span class="g">설정·인사이트·도우미</span> 탭). 도크는 드래그로 너비 조절.</p></div></div>
+        <div class="note"><div class="num">4</div><div><h4>본문 최소 가독폭 보호</h4><p>도크를 넓혀 본문이 임계폭 아래로 좁아지면 도크가 <span class="g">자동으로 오버레이</span>로 전환해 밀어내기를 멈춘다 — 좁은 화면 안전장치.</p></div></div>
+      </div>
+      <div class="mobile-row">
+        <div>
+          <p class="mhead">모바일 축소형</p>
+          <div class="phone-host" data-opt="B"></div>
+        </div>
+        <div class="mobile-note">
+          <h4>좁은 화면에서는</h4>
+          <ul>
+            <li>상단 <b>모드 스위치</b>(몰입·도구)를 그대로 유지 — 데스크톱과 같은 멘탈 모델.</li>
+            <li>도구 모드의 컴패니언은 <b>전체 화면 시트</b>로, 몰입 모드는 종이만.</li>
+            <li>서식 툴바는 <b>키보드 위 액세서리 바</b>로 붙어 엄지로 닿는다.</li>
+            <li>통계는 도구 모드에서만, 저장은 점으로 축약.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- C안 -->
+    <section class="opt" data-opt="C" hidden>
+      <div class="opt-head">
+        <div class="t">
+          <h3>C · 커맨드 · 소환형 (Command-driven)</h3>
+          <p>chrome를 거의 지운다. 기본 화면은 제목과 저장 점, 그리고 넓은 종이뿐. 모든 패널은 <b>단축키·가장자리 호출로 소환</b>되어 본문 위로 떠올랐다 사라진다. 가장 몰입 지향적이고 과감한 방향.</p>
+        </div>
+        <div class="tags">
+          <span class="chip accent"><i class="d"></i>chrome 제로</span>
+          <span class="chip">하단 커맨드 바</span>
+          <span class="chip">⌘K 소환</span>
+        </div>
+      </div>
+      <div class="stage" data-opt="C"></div>
+      <div class="notes">
+        <div class="note"><div class="num">1</div><div><h4>기본은 빈 종이</h4><p>상단엔 제목과 저장 점만. 좌네비·우패널 모두 숨겨 <span class="g">가장 넓은 집필 면</span>을 준다.</p></div></div>
+        <div class="note"><div class="num">2</div><div><h4>하단 커맨드 바</h4><p>모드(집중·초고·퇴고)·압축 통계·‘도구 부르기(⌘K)’를 <span class="g">한 줄에 통합</span>. 흩어진 chrome 대신 단일 지휘 지점.</p></div></div>
+        <div class="note"><div class="num">3</div><div><h4>소환형 패널</h4><p>좌 탐색·우 도우미가 시트로 슬라이드. <span class="g">단축키·가장자리 호버</span>로 부르고 Esc·바깥 클릭으로 닫힘 — 머무르지 않는다.</p></div></div>
+        <div class="note"><div class="num">4</div><div><h4>선택 버블 서식</h4><p>고정 서식 툴바 없음. 텍스트를 고를 때만 버블이 뜬다. 저장은 점 하나로 — <span class="g">위계의 바닥까지</span> 내린다.</p></div></div>
+      </div>
+      <div class="mobile-row">
+        <div>
+          <p class="mhead">모바일 축소형 — 도구 소환 상태</p>
+          <div class="phone-host" data-opt="C"></div>
+        </div>
+        <div class="mobile-note">
+          <h4>좁은 화면에서는</h4>
+          <ul>
+            <li>기본은 <b>종이만</b> — 상단·하단 chrome도 최소화해 작은 화면을 온전히 쓴다.</li>
+            <li>‘도구 부르기’로 <b>바텀시트</b> 소환(도우미·인사이트·설정 탭).</li>
+            <li>AI 동작은 <b>크레딧 사용 칩</b>으로 비용을 분명히 알린다.</li>
+            <li>서식은 선택 버블, 저장·진행은 점과 짧은 숫자로만.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 추천 -->
+    <div class="rec">
+      <h3><span class="badge">추천</span> 셋을 합치면</h3>
+      <p>기본값으로는 <b>B(모드 전환)</b>를 권합니다. ‘몰입 ↔ 도구’ 이분 스위치는 멘탈 모델이 가장 분명하고, 좌네비·우도크의 펼침/접힘이 모드에 묶여 사용자가 길을 잃지 않습니다.</p>
+      <p>여기에 <b>A의 오버레이 규칙</b>(좁은 폭에서 패널이 본문을 밀지 않고 덮는 안전장치)과 <b>C의 선택 버블 서식·하단 커맨드 바</b>(서식·통계를 한곳으로 모아 위계를 낮춤)를 흡수하면, 세 목표를 한 번에 만족합니다. 더 깊은 몰입을 원하는 파워 유저에게는 <b>C 모드를 토글</b>로 제공하는 단계적 노출을 제안합니다.</p>
+    </div>
+
+    <div class="footnote">
+      <span class="sw"><i style="background:var(--accent)"></i><i style="background:var(--accent-soft)"></i><i style="background:var(--editor-paper)"></i><i style="background:var(--warning-soft)"></i></span>
+      모든 색·표면은 Editory 토큰에서 파생 · 본문 회색 막대 = 원고 텍스트 자리표시 · 상단 토글로 라이트/다크 전환
+    </div>
+  </main>
+
+  <script src="wireframes.js"></script>
+</body>
+</html>

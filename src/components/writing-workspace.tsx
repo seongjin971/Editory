@@ -8,12 +8,15 @@ import {
   BarChart3,
   BookOpen,
   ChevronDown,
+  ChevronUp,
   FilePlus2,
   FileUp,
   Focus,
   LoaderCircle,
   PanelLeft,
   PanelRight,
+  PanelTopOpen,
+  Pin,
   Save,
   Sparkles,
   Upload,
@@ -110,7 +113,7 @@ type BusyState =
   | "project"
   | "import"
   | "load";
-type LayoutMode = "draft" | "splitLeft" | "splitRight";
+type LayoutMode = "draft" | "drawer" | "splitLeft" | "splitRight";
 type CompanionView =
   | "chapters"
   | "insight"
@@ -133,20 +136,9 @@ const companionLabels: Record<CompanionView, string> = {
   settings: "문서 설정",
   memo: "메모",
   image: "이미지 참고",
-  assistant: "집필 점검",
+  assistant: "문장 점검",
   voice: "음성 입력",
   reader: "읽어주기",
-};
-
-const companionSectionLabels: Record<CompanionView, string> = {
-  chapters: "작가 자료",
-  memo: "작가 자료",
-  settings: "작가 자료",
-  image: "작가 자료",
-  insight: "분석 자료",
-  assistant: "집필 도구",
-  voice: "집필 도구",
-  reader: "집필 도구",
 };
 
 const focusMvpCompanionViews = new Set<CompanionView>([
@@ -202,7 +194,7 @@ export function WritingWorkspace({
   const storageLoadedRef = useRef(false);
   const imageReferenceLoadedKeyRef = useRef<string | null>(null);
   const [focusMode, setFocusMode] = useState(false);
-  const [layoutMode, setLayoutModeState] = useState<LayoutMode>("splitLeft");
+  const [layoutMode, setLayoutModeState] = useState<LayoutMode>("drawer");
   const [companionView, setCompanionViewState] =
     useState<CompanionView>("chapters");
   const [companionPercent, setCompanionPercent] = useState(38);
@@ -236,7 +228,9 @@ export function WritingWorkspace({
       : dirty
         ? "dirty"
         : "saved";
-  const showCompanion = layoutMode !== "draft";
+  const hasCompanion = layoutMode !== "draft";
+  const hasDockedCompanion =
+    layoutMode === "splitLeft" || layoutMode === "splitRight";
   const imageStorageKey = `editory:image-reference:${projectId}`;
   const draftBackupKey = makeDraftBackupKey(projectId, draft.manuscriptId);
   const initialContent = editorSeed.content;
@@ -389,7 +383,7 @@ export function WritingWorkspace({
   }
 
   function beginSplitDrag(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!showCompanion || (event.pointerType === "mouse" && event.button !== 0)) {
+    if (!hasDockedCompanion || (event.pointerType === "mouse" && event.button !== 0)) {
       return;
     }
 
@@ -452,7 +446,7 @@ export function WritingWorkspace({
     setCompanionViewState(isVisibleCompanionView(nextView) ? nextView : "chapters");
 
     if (layoutMode === "draft") {
-      setLayoutModeState("splitLeft");
+      setLayoutModeState("drawer");
     }
 
     setOpenMenu(null);
@@ -970,7 +964,7 @@ export function WritingWorkspace({
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-wide text-[var(--accent)]">
-            집필 작업공간
+            쓰기
           </p>
           <h1 className="mt-1 truncate text-lg font-bold text-[#1d2320]">
             {draft.title || "새 챕터"}
@@ -994,6 +988,13 @@ export function WritingWorkspace({
               onClick={() => setLayoutMode("draft")}
             >
               원고만
+            </MenuItem>
+            <MenuItem
+              active={layoutMode === "drawer"}
+              icon={<PanelTopOpen aria-hidden="true" className="h-4 w-4" />}
+              onClick={() => setLayoutMode("drawer")}
+            >
+              위에서 여는 보조창
             </MenuItem>
             <MenuItem
               active={layoutMode === "splitLeft"}
@@ -1021,8 +1022,34 @@ export function WritingWorkspace({
             </MenuItem>
           </CommandMenuButton>
 
+          <button
+            aria-controls="writing-companion-drawer"
+            aria-expanded={layoutMode === "drawer" && companionView === "assistant"}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
+            onClick={() => {
+              if (layoutMode === "drawer" && companionView === "assistant") {
+                setLayoutMode("draft");
+                return;
+              }
+
+              setCompanionViewState("assistant");
+              setLayoutMode("drawer");
+            }}
+            type="button"
+          >
+            <PanelTopOpen aria-hidden="true" className="h-4 w-4" />
+            문장 점검
+            <ChevronDown
+              aria-hidden="true"
+              className={clsx(
+                "h-4 w-4 transition",
+                layoutMode === "drawer" && companionView === "assistant" && "rotate-180",
+              )}
+            />
+          </button>
+
           <CommandMenuButton
-            label="API 분석"
+            label="AI 분석"
             menu="analysis"
             onToggle={setOpenMenu}
             openMenu={openMenu}
@@ -1030,7 +1057,7 @@ export function WritingWorkspace({
           >
             <MenuItem
               cost
-              description="저장 후 현재 챕터만 OpenAI로 분석합니다."
+              description="저장 후 현재 챕터를 AI로 분석합니다."
               icon={<Sparkles aria-hidden="true" className="h-4 w-4" />}
               onClick={handleAnalyzeChapter}
             >
@@ -1038,7 +1065,7 @@ export function WritingWorkspace({
             </MenuItem>
             <MenuItem
               cost
-              description="원고 전체를 보내므로 챕터 분석보다 비용이 더 들 수 있습니다."
+              description="전체 챕터를 AI로 분석하므로 비용이 더 들 수 있습니다."
               icon={<BarChart3 aria-hidden="true" className="h-4 w-4" />}
               onClick={handleAnalyzeProject}
             >
@@ -1094,9 +1121,8 @@ export function WritingWorkspace({
       <div className="border-b border-[var(--line)] px-5 py-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[var(--accent)]">쓰기</p>
             <input
-              className="mt-1 w-full border-0 bg-transparent p-0 text-2xl font-bold outline-none"
+              className="w-full border-0 bg-transparent p-0 text-2xl font-bold outline-none"
               maxLength={160}
               onChange={(event) => updateDraft({ title: event.target.value })}
               value={draft.title}
@@ -1126,7 +1152,7 @@ export function WritingWorkspace({
     );
   }
 
-  const companionPanel = showCompanion ? (
+  const companionPanel = hasCompanion ? (
     <CompanionPanel
       busy={busy}
       chapterLoadError={chapterLoadError}
@@ -1139,9 +1165,12 @@ export function WritingWorkspace({
       loadingManuscriptId={loadingManuscriptId}
       manuscripts={chapterList}
       onCreateChapter={handleCreateChapter}
+      onClose={() => setLayoutMode("draft")}
+      onDock={() => setLayoutMode("splitLeft")}
       onImportWord={handleOpenWordImport}
       onInsertVoiceText={handleInsertVoiceText}
       onMemoChange={(memo) => updateDraft({ memo })}
+      onOpenDrawer={() => setLayoutMode("drawer")}
       onSelectChapter={selectManuscript}
       onSettingsChange={updateSettings}
       onViewChange={setCompanionView}
@@ -1152,14 +1181,15 @@ export function WritingWorkspace({
       selectedId={selectedId}
       selectedManuscript={selectedManuscript}
       settings={settings}
+      layout={layoutMode === "drawer" ? "drawer" : "side"}
       onImageReferenceChange={setImageReference}
     />
   ) : null;
   const companionStyle = { flex: `0 0 ${companionPercent}%` };
-  const editorStyle = showCompanion
+  const editorStyle = hasDockedCompanion
     ? { flex: "1 1 0%" }
     : undefined;
-  const splitHandle = showCompanion ? (
+  const splitHandle = hasDockedCompanion ? (
     <SplitHandle
       dragging={draggingSplit}
       onKeyDown={handleSplitKeyDown}
@@ -1225,10 +1255,21 @@ export function WritingWorkspace({
         </div>
       ) : null}
 
+      {layoutMode === "drawer" && companionPanel ? (
+        <div
+          aria-label={`${companionLabels[companionView]} 보조창`}
+          className="writing-companion-drawer mb-3"
+          id="writing-companion-drawer"
+          role="region"
+        >
+          {companionPanel}
+        </div>
+      ) : null}
+
       <div
         className={clsx(
           "flex flex-col gap-3 md:gap-1",
-          showCompanion && "md:flex-row md:items-stretch",
+          hasDockedCompanion && "md:flex-row md:items-stretch",
         )}
         ref={splitRef}
       >
@@ -1322,14 +1363,18 @@ function CompanionPanel({
   getSelectedEditorText,
   imageReference,
   insight,
+  layout,
   lastSavedAt,
   loadingManuscriptId,
   manuscripts,
   onCreateChapter,
+  onClose,
+  onDock,
   onImageReferenceChange,
   onImportWord,
   onInsertVoiceText,
   onMemoChange,
+  onOpenDrawer,
   onSelectChapter,
   onSettingsChange,
   onViewChange,
@@ -1348,14 +1393,18 @@ function CompanionPanel({
   getSelectedEditorText: () => string;
   imageReference: ImageReference;
   insight: StoryInsightData | null;
+  layout: "drawer" | "side";
   lastSavedAt: string | null;
   loadingManuscriptId: string | null;
   manuscripts: WritingManuscriptSummary[];
   onCreateChapter: () => void;
+  onClose: () => void;
+  onDock: () => void;
   onImageReferenceChange: (reference: ImageReference) => void;
   onImportWord: () => void;
   onInsertVoiceText: (text: string) => void;
   onMemoChange: (memo: string) => void;
+  onOpenDrawer: () => void;
   onSelectChapter: (manuscriptId: string) => Promise<void>;
   onSettingsChange: (settings: EditorSettings) => void;
   onViewChange: (view: CompanionView) => void;
@@ -1365,13 +1414,59 @@ function CompanionPanel({
   settings: EditorSettings;
 }) {
   return (
-    <aside className="flex h-full min-h-[720px] flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm md:h-[calc(100vh-2rem)] md:min-h-0">
+    <aside
+      className={clsx(
+        "flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm",
+        layout === "drawer"
+          ? "h-[42vh] min-h-[20rem] max-h-[34rem]"
+          : "h-full min-h-[720px] md:h-[calc(100vh-2rem)] md:min-h-0",
+      )}
+    >
       <div className="shrink-0 border-b border-[var(--line)] p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-[var(--accent)]">
-          {companionSectionLabels[companionView]}
-        </p>
-        <h2 className="mt-1 text-lg font-bold">{companionLabels[companionView]}</h2>
-        <CompanionTabs activeView={companionView} onViewChange={onViewChange} />
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">{companionLabels[companionView]}</h2>
+          <div className="flex shrink-0 items-center gap-1">
+            {layout === "drawer" ? (
+              <button
+                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-bold text-[var(--accent)] transition hover:bg-[var(--panel-soft)]"
+                onClick={onDock}
+                title="왼쪽에 항상 표시"
+                type="button"
+              >
+                <Pin aria-hidden="true" className="h-3.5 w-3.5" />
+                항상 표시
+              </button>
+            ) : (
+              <button
+                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-bold text-[var(--accent)] transition hover:bg-[var(--panel-soft)]"
+                onClick={onOpenDrawer}
+                title="위에서 열기"
+                type="button"
+              >
+                <PanelTopOpen aria-hidden="true" className="h-3.5 w-3.5" />
+                위에서 열기
+              </button>
+            )}
+            <button
+              aria-label={`${companionLabels[companionView]} ${layout === "drawer" ? "접기" : "닫기"}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--panel-soft)] hover:text-[var(--foreground)]"
+              onClick={onClose}
+              title={layout === "drawer" ? "접기" : "닫기"}
+              type="button"
+            >
+              {layout === "drawer" ? (
+                <ChevronUp aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <X aria-hidden="true" className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
+        <CompanionTabs
+          activeView={companionView}
+          compact={layout === "drawer"}
+          onViewChange={onViewChange}
+        />
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto p-4">
@@ -1426,9 +1521,11 @@ function CompanionPanel({
 
 function CompanionTabs({
   activeView,
+  compact = false,
   onViewChange,
 }: {
   activeView: CompanionView;
+  compact?: boolean;
   onViewChange: (view: CompanionView) => void;
 }) {
   const groups: Array<{
@@ -1440,8 +1537,8 @@ function CompanionTabs({
       views: [
         { label: "챕터", value: "chapters" },
         { label: "메모", value: "memo" },
-        { label: "이미지", value: "image" },
-        { label: "설정", value: "settings" },
+        { label: "이미지 참고", value: "image" },
+        { label: "문서 설정", value: "settings" },
       ],
     },
     {
@@ -1449,10 +1546,10 @@ function CompanionTabs({
       views: [{ label: "AI 인사이트", value: "insight" }],
     },
     {
-      label: "집필 도구",
+      label: "쓰기 도구",
       views: [
         { label: "문장 점검", value: "assistant" },
-        { label: "음성", value: "voice" },
+        { label: "음성 입력", value: "voice" },
         { label: "읽어주기", value: "reader" },
       ],
     },
@@ -1467,6 +1564,36 @@ function CompanionTabs({
         }))
         .filter((group) => group.views.length > 0)
     : groups;
+
+  if (compact) {
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {visibleGroups.map((group) => (
+          <div className="flex flex-wrap items-center gap-1.5" key={group.label}>
+            <span className="mr-0.5 text-[11px] font-bold text-[var(--muted)]">
+              {group.label}
+            </span>
+            {group.views.map((tab) => (
+              <button
+                aria-pressed={activeView === tab.value}
+                className={clsx(
+                  "shrink-0 rounded px-2.5 py-1.5 text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--panel-soft)]",
+                  activeView === tab.value
+                    ? "cursor-default bg-[var(--panel-soft)] text-[var(--accent-strong)] shadow-sm"
+                    : "cursor-pointer text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--accent-strong)] hover:shadow-sm",
+                )}
+                key={tab.value}
+                onClick={() => onViewChange(tab.value)}
+                type="button"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="mt-4 space-y-3">
@@ -1526,10 +1653,6 @@ function ImageReferencePanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-3 text-sm leading-6 text-[var(--muted)]">
-        장면 분위기, 인물 콘셉트, 장소 자료 이미지를 원고 옆에 띄워두는 공간입니다.
-      </div>
-
       <label className="block space-y-2">
         <span className="text-sm font-bold">이미지 URL</span>
         <input
@@ -1570,7 +1693,10 @@ function ImageReferencePanel({
         </figure>
       ) : (
         <div className="rounded-lg border border-dashed border-[#cbd4cf] bg-white p-8 text-center text-sm leading-6 text-[var(--muted)]">
-          아직 참고 이미지가 없습니다.
+          <p className="font-semibold text-[var(--foreground)]">아직 참고 이미지가 없습니다.</p>
+          <p className="mt-1">
+            장면 분위기, 인물 콘셉트, 장소 자료를 원고 옆에서 참고할 수 있습니다.
+          </p>
         </div>
       )}
 
@@ -1759,7 +1885,7 @@ function MenuItem({
           <span className="truncate">{children}</span>
           {cost ? (
             <span className="shrink-0 rounded-full bg-white/75 px-1.5 py-0.5 text-[10px] font-bold">
-              API 비용
+              AI 분석 비용
             </span>
           ) : null}
         </span>
@@ -1811,7 +1937,7 @@ function ChapterMemoPanel({
             ? `마지막 저장 ${formatSavedAt(lastSavedAt)}`
             : selectedManuscript
               ? `마지막 저장 ${formatSavedAt(selectedManuscript.updatedAt)}`
-              : "새 원고"}
+              : "새 챕터"}
         </p>
       </section>
 
@@ -2012,7 +2138,12 @@ function formatSavedAt(value: string) {
 }
 
 function isLayoutMode(value: string | null): value is LayoutMode {
-  return value === "draft" || value === "splitLeft" || value === "splitRight";
+  return (
+    value === "draft" ||
+    value === "drawer" ||
+    value === "splitLeft" ||
+    value === "splitRight"
+  );
 }
 
 function isCompanionView(value: string | null): value is CompanionView {
@@ -2034,7 +2165,7 @@ function isVisibleCompanionView(value: CompanionView) {
 
 function confirmAnalysisCost(label: string) {
   return window.confirm(
-    `${label}을 실행할까요?\n\n현재 OpenAI 분석 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 실수로 여러 번 누르지 않도록 확인 후 진행하세요.`,
+    `${label}을 실행할까요?\n\nAI 분석에는 OpenAI API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 실수로 여러 번 누르지 않도록 확인 후 진행하세요.`,
   );
 }
 

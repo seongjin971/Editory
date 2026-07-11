@@ -14,10 +14,7 @@ export default function NewProjectPage() {
         프로젝트
       </Link>
       <section className="mt-8 rounded-lg border border-[var(--line)] bg-white p-6">
-        <div>
-          <p className="text-sm font-semibold text-[var(--accent)]">새 프로젝트</p>
-          <h1 className="mt-2 text-2xl font-bold">분석할 작품 정보</h1>
-        </div>
+        <h1 className="text-2xl font-bold">새 프로젝트</h1>
         <form action={createProject} className="mt-6 space-y-5">
           <label className="block space-y-2">
             <span className="text-sm font-semibold">프로젝트 제목</span>

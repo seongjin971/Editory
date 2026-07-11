@@ -31,7 +31,6 @@ export default async function RelationshipsPage({
       }
       companionTitle="관계도 요약"
       defaultLayout={RELATIONSHIP_EDITOR_V2 ? "wide" : "splitLeft"}
-      eyebrow="인물 관계도"
       meta={`${relationshipMap.nodes.length}명 · ${relationshipMap.edges.length}개 관계`}
       pageKey="relationships"
       projectId={projectId}
@@ -51,9 +50,6 @@ function RelationshipMapCompanion({
 }) {
   return (
     <div className="space-y-3 text-sm leading-6">
-      <p className="rounded-md bg-[var(--panel-soft)] p-3">
-        작가가 직접 인물과 관계를 배치하는 드라마 포스터형 관계도입니다.
-      </p>
       <div className="rounded-md border border-[var(--line)] p-3">
         <p className="text-xs font-bold text-[var(--accent)]">현재 관계도</p>
         <p className="mt-1 text-2xl font-bold">{nodeCount}</p>

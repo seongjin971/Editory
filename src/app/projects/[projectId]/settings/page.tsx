@@ -19,17 +19,14 @@ export default async function ProjectSettingsPage({
 
   return (
     <ProjectWorkspaceFrame
-      companion={<SettingsCompanion />}
-      companionTitle="설정 메모"
-      eyebrow="프로젝트 설정"
-      meta="작품 정보와 위험 작업"
       pageKey="settings"
       projectId={project.id}
-      title="프로젝트 정보"
+      title="프로젝트 설정"
     >
       <div className="space-y-5">
         <section className="rounded-lg border border-[var(--line)] bg-white p-6">
-          <form action={updateProject} className="space-y-5">
+          <h2 className="text-lg font-bold">프로젝트 정보</h2>
+          <form action={updateProject} className="mt-5 space-y-5">
             <input name="projectId" type="hidden" value={project.id} />
             <label className="block space-y-2">
               <span className="text-sm font-semibold">프로젝트 제목</span>
@@ -99,19 +96,5 @@ export default async function ProjectSettingsPage({
         </section>
       </div>
     </ProjectWorkspaceFrame>
-  );
-}
-
-function SettingsCompanion() {
-  return (
-    <div className="space-y-3 text-sm leading-6 text-[var(--muted)]">
-      <p className="rounded-md bg-[var(--panel-soft)] p-3">
-        이 화면은 작품 메타 정보를 관리하는 곳입니다. 원고 내용과 분석 결과는 다른 메뉴에서
-        다룹니다.
-      </p>
-      <p className="rounded-md bg-[var(--panel-soft)] p-3">
-        삭제는 되돌릴 수 없으니 테스트 프로젝트가 아닐 때는 먼저 백업 여부를 확인하세요.
-      </p>
-    </div>
   );
 }

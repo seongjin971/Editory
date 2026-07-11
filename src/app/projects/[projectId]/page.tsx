@@ -32,24 +32,16 @@ export default async function ProjectOverviewPage({
 
   return (
     <ProjectWorkspaceFrame
-      companion={
-        <OverviewCompanion
-          latestRunDate={latestRun ? formatDate(latestRun.createdAt) : null}
-          projectId={project.id}
-        />
-      }
-      companionTitle="프로젝트 도구"
-      eyebrow="프로젝트 개요"
       meta={projectGenre}
       pageKey="overview"
       projectId={project.id}
-      title={project.title}
+      title="개요"
     >
       <div className="space-y-5">
         <section className="rounded-lg border border-[var(--line)] bg-white p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <h2 className="text-xl font-bold">작업 개요</h2>
+              <h2 className="text-xl font-bold">프로젝트 개요</h2>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--muted)]">
                 {projectDescription}
               </p>
@@ -65,12 +57,12 @@ export default async function ProjectOverviewPage({
               <form action={analyzeProject}>
                 <input name="projectId" type="hidden" value={project.id} />
                 <SubmitButton
-                  confirmMessage="스토리 분석을 실행할까요?\n\nOpenAI 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."
+                  confirmMessage="AI 분석을 실행할까요?\n\nAI 분석에는 OpenAI API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."
                   pendingText="분석 중"
                   variant="cost"
                 >
                   <WandSparkles aria-hidden="true" className="h-4 w-4" />
-                  API 분석 실행
+                  AI 분석 실행
                 </SubmitButton>
               </form>
             </div>
@@ -78,10 +70,10 @@ export default async function ProjectOverviewPage({
         </section>
 
         <section className="grid gap-4 md:grid-cols-4">
-          <MetricCard label="원고" value={`${project.manuscripts.length}`} />
+          <MetricCard label="챕터" value={`${project.manuscripts.length}`} />
           <MetricCard label="글자 수" value={formatNumber(totalCharacters)} />
           <MetricCard
-            label="등장인물"
+            label="인물"
             value={`${latestRun?._count.characters ?? 0}`}
           />
           <MetricCard label="사건" value={`${latestRun?._count.timelineEvents ?? 0}`} />
@@ -90,7 +82,7 @@ export default async function ProjectOverviewPage({
         <section className="grid gap-5 xl:grid-cols-[1fr_320px]">
           <div className="rounded-lg border border-[var(--line)] bg-white p-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-bold">최근 원고</h2>
+              <h2 className="font-bold">최근 챕터</h2>
               <Link
                 className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--accent)]"
                 href={`/projects/${project.id}/manuscripts`}
@@ -123,7 +115,7 @@ export default async function ProjectOverviewPage({
               ))}
               {project.manuscripts.length === 0 ? (
                 <p className="py-8 text-center text-sm text-[var(--muted)]">
-                  등록된 원고가 없습니다.
+                  등록된 챕터가 없습니다.
                 </p>
               ) : null}
             </div>
@@ -158,7 +150,6 @@ export default async function ProjectOverviewPage({
     </ProjectWorkspaceFrame>
   );
 }
-
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-[var(--line)] bg-white p-5">
@@ -176,37 +167,4 @@ function meaningfulProjectText(value: string | null, fallback: string) {
   }
 
   return text;
-}
-
-function OverviewCompanion({
-  latestRunDate,
-  projectId,
-}: {
-  latestRunDate: string | null;
-  projectId: string;
-}) {
-  return (
-    <div className="space-y-2 text-sm">
-      <Link
-        className="flex items-center justify-between rounded-md bg-[var(--panel-soft)] px-3 py-2 font-semibold"
-        href={`/projects/${projectId}/write`}
-      >
-        쓰기 공간
-        <span>열기</span>
-      </Link>
-      <Link
-        className="flex items-center justify-between rounded-md bg-[var(--panel-soft)] px-3 py-2 font-semibold"
-        href={`/projects/${projectId}/analysis`}
-      >
-        분석 리포트
-        <span>확인</span>
-      </Link>
-      <div className="rounded-md border border-[var(--line)] p-3">
-        <p className="text-xs font-bold text-[var(--accent)]">최근 분석</p>
-        <p className="mt-1 text-[var(--muted)]">
-          {latestRunDate ?? "아직 분석 기록이 없습니다."}
-        </p>
-      </div>
-    </div>
-  );
 }

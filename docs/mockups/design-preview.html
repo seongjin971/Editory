@@ -1,0 +1,1518 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Editory 디자인 방향 시안</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page-bg: #0d1110;
+      --page-surface: #151a18;
+      --page-surface-2: #1b211e;
+      --page-line: #2b332f;
+      --page-text: #f1f5f2;
+      --page-muted: #a0aaa4;
+      --page-accent: #78c7b2;
+      --page-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      background: var(--page-bg);
+      color: var(--page-text);
+      font-family: var(--page-ui);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+    }
+
+    .page-shell {
+      width: min(100%, 1640px);
+      margin: 0 auto;
+      padding: 36px clamp(16px, 3vw, 48px) 64px;
+    }
+
+    .brief-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 28px;
+      align-items: end;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--page-line);
+    }
+
+    .brief-kicker {
+      margin: 0 0 9px;
+      color: var(--page-accent);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .brief-title {
+      margin: 0;
+      max-width: 880px;
+      font-size: clamp(29px, 4vw, 52px);
+      line-height: 1.08;
+      letter-spacing: -0.045em;
+    }
+
+    .brief-copy {
+      max-width: 820px;
+      margin: 16px 0 0;
+      color: var(--page-muted);
+      font-size: 15px;
+      line-height: 1.75;
+      word-break: keep-all;
+    }
+
+    .combination-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      white-space: nowrap;
+      border: 1px solid var(--page-line);
+      border-radius: 999px;
+      background: var(--page-surface);
+      padding: 10px 14px;
+      color: var(--page-muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .combination-badge::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--page-accent);
+      box-shadow: 0 0 0 5px rgba(120, 199, 178, 0.12);
+      content: "";
+    }
+
+    .control-deck {
+      position: sticky;
+      top: 12px;
+      z-index: 20;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 22px 0 18px;
+      padding: 12px;
+      border: 1px solid var(--page-line);
+      border-radius: 18px;
+      background: rgba(21, 26, 24, 0.94);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(16px);
+    }
+
+    .control-group {
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .control-label {
+      display: block;
+      margin: 0 0 7px 3px;
+      color: var(--page-muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .segmented {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--page-line);
+      border-radius: 12px;
+      background: var(--page-bg);
+    }
+
+    .segmented button {
+      min-width: 0;
+      min-height: 38px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      padding: 8px 10px;
+      color: var(--page-muted);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 750;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .segmented button:hover {
+      color: var(--page-text);
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: var(--page-surface-2);
+      color: var(--page-text);
+      box-shadow: inset 0 0 0 1px #39423e;
+    }
+
+    .segmented button:focus-visible {
+      outline: 2px solid var(--page-accent);
+      outline-offset: 2px;
+    }
+
+    .preview-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 2px 12px;
+    }
+
+    .preview-heading h2 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+    }
+
+    .preview-state {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      color: var(--page-muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .preview-state span {
+      border: 1px solid var(--page-line);
+      border-radius: 999px;
+      background: var(--page-surface);
+      padding: 6px 9px;
+    }
+
+    .preview-viewport {
+      width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      border: 1px solid var(--page-line);
+      border-radius: 22px;
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%) 0 0 / 24px 24px,
+        #090c0b;
+      padding: clamp(10px, 1.6vw, 24px);
+      scrollbar-color: #39433e #111614;
+    }
+
+    .app-frame {
+      --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      --prose-font: "Iowan Old Style", "Palatino Linotype", "AppleMyungjo", "Batang", serif;
+      --title-font: var(--ui-font);
+      --app-bg: #eef3f1;
+      --surface: #ffffff;
+      --surface-soft: #f6f9f8;
+      --line: #d5e0dc;
+      --text: #17211d;
+      --muted: #64736c;
+      --accent: #277a68;
+      --accent-contrast: #ffffff;
+      --accent-soft: #dff0ea;
+      --danger: #b74444;
+      --shadow: 0 24px 80px rgba(9, 24, 18, 0.14);
+      --panel-radius: 16px;
+      --control-radius: 10px;
+      width: 100%;
+      min-width: 880px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--app-bg);
+      color: var(--text);
+      box-shadow: var(--shadow);
+      font-family: var(--ui-font);
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+
+    .preview[data-direction="verdant"][data-theme="dark"] .app-frame {
+      --app-bg: #101713;
+      --surface: #17201b;
+      --surface-soft: #1d2822;
+      --line: #304138;
+      --text: #e8efea;
+      --muted: #94a39a;
+      --accent: #62bfa5;
+      --accent-contrast: #0d1e18;
+      --accent-soft: #203a32;
+      --danger: #ef8585;
+      --shadow: 0 28px 90px rgba(0, 0, 0, 0.44);
+    }
+
+    .preview[data-direction="atelier"] .app-frame {
+      --ui-font: "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      --prose-font: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "AppleMyungjo", "Batang", serif;
+      --title-font: "Iowan Old Style", "Palatino Linotype", "AppleMyungjo", "Batang", serif;
+      --app-bg: #f3eee6;
+      --surface: #fffdf9;
+      --surface-soft: #f8f2ea;
+      --line: #d8cdbf;
+      --text: #29231d;
+      --muted: #74695e;
+      --accent: #8b3e2c;
+      --accent-contrast: #fffaf5;
+      --accent-soft: #f3ddd3;
+      --danger: #b42318;
+      --shadow: 0 26px 74px rgba(58, 38, 22, 0.16);
+      --panel-radius: 7px;
+      --control-radius: 4px;
+      border-radius: 7px;
+    }
+
+    .preview[data-direction="atelier"][data-theme="dark"] .app-frame {
+      --app-bg: #17130f;
+      --surface: #211c17;
+      --surface-soft: #2a231d;
+      --line: #44382e;
+      --text: #f3eadf;
+      --muted: #ac9c8d;
+      --accent: #e39a72;
+      --accent-contrast: #24120c;
+      --accent-soft: #3b261e;
+      --danger: #ff8c82;
+      --shadow: 0 30px 90px rgba(0, 0, 0, 0.5);
+    }
+
+    .window-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 36px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .window-dots {
+      display: flex;
+      gap: 5px;
+    }
+
+    .window-dots i {
+      display: block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--line);
+    }
+
+    .window-path {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .screen {
+      display: none;
+    }
+
+    .preview[data-screen="writing"] .screen-writing,
+    .preview[data-screen="dashboard"] .screen-dashboard {
+      display: block;
+    }
+
+    .commandbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 82px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .command-context {
+      min-width: 230px;
+      margin-right: auto;
+    }
+
+    .project-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .project-line .project-name {
+      overflow: hidden;
+      color: var(--accent);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .command-title {
+      margin: 5px 0 0;
+      overflow: hidden;
+      color: var(--text);
+      font-family: var(--title-font);
+      font-size: 18px;
+      font-weight: 760;
+      letter-spacing: -0.025em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .save-status {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-soft);
+      padding: 8px 10px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .save-status::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      content: "";
+    }
+
+    .command-actions,
+    .dashboard-actions,
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .ui-button {
+      display: inline-flex;
+      min-height: 36px;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: var(--control-radius);
+      background: var(--surface);
+      padding: 7px 10px;
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 720;
+      white-space: nowrap;
+    }
+
+    .ui-button .symbol {
+      color: var(--accent);
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .ui-button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--accent-contrast);
+    }
+
+    .ui-button.primary .symbol {
+      color: inherit;
+    }
+
+    .ui-button.ghost {
+      background: transparent;
+    }
+
+    .workspace-body {
+      display: grid;
+      grid-template-columns: minmax(230px, 27%) minmax(0, 1fr);
+      height: 650px;
+      min-height: 0;
+    }
+
+    .chapter-panel {
+      min-width: 0;
+      overflow: auto;
+      border-right: 1px solid var(--line);
+      background: var(--surface);
+      padding: 16px;
+    }
+
+    .panel-overline {
+      margin: 0;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .panel-title {
+      margin: 5px 0 13px;
+      font-family: var(--title-font);
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .view-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .view-tab {
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      padding: 7px 9px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 720;
+    }
+
+    .view-tab.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .chapter-tools {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin: 13px 0 9px;
+    }
+
+    .chapter-tools .ui-button {
+      min-width: 0;
+      padding-inline: 7px;
+    }
+
+    .chapter-list {
+      display: grid;
+      gap: 7px;
+    }
+
+    .chapter-item {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 9px;
+      align-items: start;
+      border: 1px solid var(--line);
+      border-radius: calc(var(--control-radius) + 2px);
+      background: var(--surface);
+      padding: 10px;
+    }
+
+    .chapter-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .chapter-number {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      border-radius: 8px;
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .chapter-item.active .chapter-number {
+      background: var(--accent);
+      color: var(--accent-contrast);
+    }
+
+    .chapter-name {
+      margin: 1px 0 4px;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 730;
+      line-height: 1.35;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chapter-meta {
+      color: var(--muted);
+      font-size: 9px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .editor-region {
+      min-width: 0;
+      overflow: auto;
+      background: var(--app-bg);
+      padding: 38px clamp(24px, 5vw, 72px) 54px;
+    }
+
+    .manuscript-page {
+      width: min(100%, 760px);
+      min-height: 100%;
+      margin: 0 auto;
+      border: 1px solid var(--line);
+      border-radius: var(--panel-radius);
+      background: var(--surface);
+      padding: clamp(34px, 6vw, 72px) clamp(32px, 7vw, 86px) 80px;
+      box-shadow: 0 18px 45px rgba(18, 30, 24, 0.08);
+    }
+
+    .chapter-kicker {
+      margin: 0;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    .manuscript-title {
+      margin: 9px 0 30px;
+      color: var(--text);
+      font-family: var(--title-font);
+      font-size: clamp(25px, 3.2vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.04em;
+      word-break: keep-all;
+    }
+
+    .manuscript-prose {
+      color: var(--text);
+      font-family: var(--prose-font);
+      font-size: 16.5px;
+      line-height: 1.98;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
+
+    .manuscript-prose p {
+      margin: 0 0 1.12em;
+    }
+
+    .manuscript-prose p.dialogue {
+      margin-left: 1.2em;
+    }
+
+    .text-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1.15em;
+      margin-left: 2px;
+      background: var(--accent);
+      vertical-align: -0.2em;
+    }
+
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 42px;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+      padding: 8px 16px;
+      color: var(--muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats-bar strong {
+      color: var(--text);
+      font-weight: 780;
+    }
+
+    .stats-spacer {
+      flex: 1;
+    }
+
+    .preview[data-direction="atelier"] .commandbar,
+    .preview[data-direction="atelier"] .stats-bar {
+      border-color: var(--line);
+      background: var(--surface-soft);
+    }
+
+    .preview[data-direction="atelier"] .command-title,
+    .preview[data-direction="atelier"] .panel-title,
+    .preview[data-direction="atelier"] .dashboard-title,
+    .preview[data-direction="atelier"] .project-card h3 {
+      font-weight: 600;
+    }
+
+    .preview[data-direction="atelier"] .view-tab {
+      border-radius: 0;
+      background: transparent;
+      padding-inline: 3px;
+      border-bottom-color: transparent;
+    }
+
+    .preview[data-direction="atelier"] .view-tab.active {
+      border-color: transparent;
+      border-bottom-color: var(--accent);
+      background: transparent;
+    }
+
+    .preview[data-direction="atelier"] .chapter-item {
+      border-width: 0 0 1px;
+      border-radius: 0;
+      padding-inline: 5px;
+    }
+
+    .preview[data-direction="atelier"] .chapter-item.active {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      padding-left: 8px;
+    }
+
+    .preview[data-direction="atelier"] .chapter-number {
+      border-radius: 50%;
+    }
+
+    .preview[data-direction="atelier"] .editor-region {
+      background:
+        linear-gradient(90deg, transparent 0, transparent 31px, var(--line) 31px, var(--line) 32px, transparent 32px),
+        var(--app-bg);
+      padding-top: 30px;
+    }
+
+    .preview[data-direction="atelier"] .manuscript-page {
+      border-width: 0;
+      border-radius: 0;
+      box-shadow: 0 12px 34px rgba(58, 38, 22, 0.09);
+    }
+
+    .preview[data-direction="atelier"] .manuscript-prose {
+      font-size: 17px;
+      line-height: 2.12;
+    }
+
+    .dashboard-shell {
+      min-height: 720px;
+      background: var(--app-bg);
+      padding: 30px clamp(24px, 4vw, 54px) 54px;
+    }
+
+    .dashboard-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 21px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .dashboard-eyebrow {
+      margin: 0;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 820;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .dashboard-title {
+      margin: 7px 0 0;
+      font-family: var(--title-font);
+      font-size: 30px;
+      line-height: 1.1;
+      letter-spacing: -0.04em;
+    }
+
+    .dashboard-summary {
+      margin: 9px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .project-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .project-card {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      gap: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--panel-radius);
+      background: var(--surface);
+      padding: 18px;
+      box-shadow: 0 12px 34px rgba(18, 30, 24, 0.05);
+    }
+
+    .card-topline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .genre-chip,
+    .stage-chip {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-soft);
+      padding: 5px 8px;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 760;
+    }
+
+    .genre-chip {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .modified-at {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 9px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .project-card h3 {
+      margin: 0;
+      color: var(--text);
+      font-family: var(--title-font);
+      font-size: 19px;
+      letter-spacing: -0.03em;
+    }
+
+    .project-description {
+      min-height: 40px;
+      margin: -5px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.72;
+      word-break: keep-all;
+    }
+
+    .project-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: calc(var(--control-radius) + 2px);
+      background: var(--line);
+      gap: 1px;
+    }
+
+    .metric {
+      min-width: 0;
+      background: var(--surface-soft);
+      padding: 10px 6px 9px;
+      text-align: center;
+    }
+
+    .metric strong {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 8px;
+      font-weight: 760;
+      letter-spacing: 0.06em;
+    }
+
+    .card-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+      margin-top: auto;
+      padding-top: 2px;
+    }
+
+    .card-footer .ui-button {
+      min-height: 33px;
+      font-size: 10px;
+    }
+
+    .preview[data-direction="atelier"] .project-grid {
+      gap: 18px;
+    }
+
+    .preview[data-direction="atelier"] .project-card {
+      border-width: 1px 1px 1px 4px;
+      border-left-color: var(--accent);
+      box-shadow: none;
+    }
+
+    .preview[data-direction="atelier"] .project-metrics {
+      border-width: 1px 0;
+      border-radius: 0;
+    }
+
+    .preview[data-direction="atelier"] .metric strong {
+      font-family: var(--title-font);
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .token-section {
+      margin-top: 34px;
+      padding-top: 30px;
+      border-top: 1px solid var(--page-line);
+    }
+
+    .token-heading {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    .token-heading h2 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.035em;
+    }
+
+    .token-heading p {
+      max-width: 690px;
+      margin: 0;
+      color: var(--page-muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .token-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .token-card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--page-line);
+      border-radius: 16px;
+      background: var(--page-surface);
+    }
+
+    .token-card-header {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      padding: 18px 19px;
+      border-bottom: 1px solid var(--page-line);
+    }
+
+    .direction-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 11px;
+      background: #277a68;
+      color: white;
+      font-size: 13px;
+      font-weight: 850;
+    }
+
+    .token-card.atelier .direction-mark {
+      border-radius: 3px;
+      background: #8b3e2c;
+    }
+
+    .token-card h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .token-card-header p {
+      margin: 4px 0 0;
+      color: var(--page-muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .token-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .token-table {
+      width: 100%;
+      min-width: 560px;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    .token-table th,
+    .token-table td {
+      padding: 10px 13px;
+      border-bottom: 1px solid var(--page-line);
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    .token-table th {
+      background: var(--page-surface-2);
+      color: var(--page-muted);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .token-table td:first-child {
+      color: var(--page-text);
+      font-weight: 740;
+    }
+
+    .color-value {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--page-muted);
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .color-swatch {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.11);
+    }
+
+    .token-notes {
+      display: grid;
+      gap: 9px;
+      padding: 15px 18px 18px;
+    }
+
+    .token-note {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 10px;
+      color: var(--page-muted);
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    .token-note strong {
+      color: var(--page-text);
+      font-weight: 740;
+    }
+
+    .token-footnote {
+      margin: 15px 2px 0;
+      color: var(--page-muted);
+      font-size: 11px;
+      line-height: 1.65;
+    }
+
+    @media (max-width: 1100px) {
+      .brief-header {
+        grid-template-columns: 1fr;
+      }
+
+      .combination-badge {
+        justify-self: start;
+      }
+
+      .commandbar {
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .command-context {
+        flex: 1 1 320px;
+      }
+
+      .save-status {
+        order: 2;
+      }
+
+      .command-actions {
+        flex: 1 1 100%;
+        order: 3;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .page-shell {
+        padding-inline: 12px;
+      }
+
+      .control-deck {
+        position: static;
+        grid-template-columns: 1fr;
+      }
+
+      .preview-viewport {
+        padding: 8px;
+        border-radius: 14px;
+      }
+
+      .token-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .brief-title {
+        font-size: 31px;
+      }
+
+      .brief-copy {
+        font-size: 14px;
+      }
+
+      .segmented button {
+        font-size: 11px;
+      }
+
+      .token-note {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="brief-header">
+      <div>
+        <p class="brief-kicker">Editory · Design Direction Preview</p>
+        <h1 class="brief-title">장편 작가의 호흡을 지키는<br>두 가지 시각 언어</h1>
+        <p class="brief-copy">
+          쓰기 화면과 대시보드의 정보 구조는 그대로 두고 색, 타이포그래피, 표면, 라운딩, 밀도만 달리했습니다.
+          시안·화면·테마를 전환하며 총 8가지 조합을 비교할 수 있습니다.
+        </p>
+      </div>
+      <div class="combination-badge">2 시안 × 2 화면 × 2 테마</div>
+    </header>
+
+    <section class="control-deck" aria-label="디자인 목업 전환">
+      <fieldset class="control-group">
+        <legend class="control-label">시안</legend>
+        <div class="segmented" data-control="direction">
+          <button type="button" data-value="verdant" aria-pressed="true">A · Verdant Studio</button>
+          <button type="button" data-value="atelier" aria-pressed="false">B · Writer’s Atelier</button>
+        </div>
+      </fieldset>
+      <fieldset class="control-group">
+        <legend class="control-label">화면</legend>
+        <div class="segmented" data-control="screen">
+          <button type="button" data-value="writing" aria-pressed="true">쓰기 화면</button>
+          <button type="button" data-value="dashboard" aria-pressed="false">대시보드</button>
+        </div>
+      </fieldset>
+      <fieldset class="control-group">
+        <legend class="control-label">테마</legend>
+        <div class="segmented" data-control="theme">
+          <button type="button" data-value="light" aria-pressed="true">라이트</button>
+          <button type="button" data-value="dark" aria-pressed="false">다크</button>
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="preview" id="preview" data-direction="verdant" data-screen="writing" data-theme="light">
+      <div class="preview-heading">
+        <h2>인터랙티브 정적 목업</h2>
+        <div class="preview-state" aria-live="polite">
+          <span id="state-direction">A · Verdant Studio</span>
+          <span id="state-screen">쓰기 화면</span>
+          <span id="state-theme">라이트</span>
+        </div>
+      </div>
+
+      <div class="preview-viewport">
+        <div class="app-frame">
+          <div class="window-bar" aria-hidden="true">
+            <span class="window-dots"><i></i><i></i><i></i></span>
+            <span class="window-path">editory.local / 장편 집필 작업공간</span>
+          </div>
+
+          <section class="screen screen-writing" aria-label="쓰기 화면 목업">
+            <header class="commandbar">
+              <div class="command-context">
+                <div class="project-line">
+                  <span class="project-name">유리새의 계절</span>
+                  <span aria-hidden="true">/</span>
+                  <span>집필 작업공간</span>
+                </div>
+                <h2 class="command-title">7장 · 파도가 기억하는 이름</h2>
+              </div>
+              <span class="save-status">오후 10:14 자동저장</span>
+              <div class="command-actions" aria-label="쓰기 명령">
+                <span class="ui-button"><span class="symbol">＋</span>새 챕터</span>
+                <span class="ui-button"><span class="symbol">⇧</span>가져오기</span>
+                <span class="ui-button"><span class="symbol">✦</span>분석</span>
+                <span class="ui-button"><span class="symbol">▤</span>보기</span>
+                <span class="ui-button primary"><span class="symbol">◎</span>포커스</span>
+              </div>
+            </header>
+
+            <div class="workspace-body">
+              <aside class="chapter-panel" aria-label="챕터 및 자료 패널">
+                <p class="panel-overline">Writer’s Companion</p>
+                <h3 class="panel-title">작가 자료</h3>
+                <nav class="view-tabs" aria-label="보조 패널 보기">
+                  <span class="view-tab active">챕터</span>
+                  <span class="view-tab">메모</span>
+                  <span class="view-tab">문서 설정</span>
+                  <span class="view-tab">AI 인사이트</span>
+                  <span class="view-tab">집필 점검</span>
+                </nav>
+
+                <div class="chapter-tools" aria-label="챕터 작업">
+                  <span class="ui-button"><span class="symbol">＋</span>새 챕터</span>
+                  <span class="ui-button"><span class="symbol">⇧</span>Word</span>
+                </div>
+
+                <div class="chapter-list">
+                  <article class="chapter-item">
+                    <span class="chapter-number">3</span>
+                    <div>
+                      <p class="chapter-name">사라진 여름의 지도</p>
+                      <span class="chapter-meta">6,214자 · 6월 28일</span>
+                    </div>
+                  </article>
+                  <article class="chapter-item">
+                    <span class="chapter-number">4</span>
+                    <div>
+                      <p class="chapter-name">등대지기의 빈 노트</p>
+                      <span class="chapter-meta">5,830자 · 7월 2일</span>
+                    </div>
+                  </article>
+                  <article class="chapter-item">
+                    <span class="chapter-number">5</span>
+                    <div>
+                      <p class="chapter-name">밤 열차의 목격자</p>
+                      <span class="chapter-meta">7,102자 · 7월 5일</span>
+                    </div>
+                  </article>
+                  <article class="chapter-item">
+                    <span class="chapter-number">6</span>
+                    <div>
+                      <p class="chapter-name">유리새가 날아간 자리</p>
+                      <span class="chapter-meta">4,976자 · 어제</span>
+                    </div>
+                  </article>
+                  <article class="chapter-item active">
+                    <span class="chapter-number">7</span>
+                    <div>
+                      <p class="chapter-name">파도가 기억하는 이름</p>
+                      <span class="chapter-meta">4,862자 · 방금 저장</span>
+                    </div>
+                  </article>
+                  <article class="chapter-item">
+                    <span class="chapter-number">8</span>
+                    <div>
+                      <p class="chapter-name">새벽 네 시의 약속</p>
+                      <span class="chapter-meta">1,204자 · 초안</span>
+                    </div>
+                  </article>
+                </div>
+              </aside>
+
+              <section class="editor-region" aria-label="원고 편집기">
+                <article class="manuscript-page">
+                  <p class="chapter-kicker">Chapter 07</p>
+                  <h1 class="manuscript-title">파도가 기억하는 이름</h1>
+                  <div class="manuscript-prose">
+                    <p>비가 그친 뒤의 방파제는 오래된 필름처럼 푸른빛이 바래 있었다. 서윤은 젖은 난간을 따라 천천히 걸었다. 파도는 바위에 부딪힐 때마다 흰 글자를 만들었다가, 읽을 틈도 주지 않고 지워 버렸다.</p>
+                    <p>주머니 속 녹음기는 열두 해 전의 목소리를 품고 있었다. 재생 버튼을 누르면 먼저 바람 소리가 들렸고, 그다음엔 누군가 웃음을 참는 숨소리, 마지막으로 자신의 이름을 부르는 도윤의 목소리가 이어졌다. 발음은 분명했지만 그날의 기억만은 언제나 물속처럼 흐렸다.</p>
+                    <p class="dialogue">“누나, 파도도 사람 이름을 기억할까?”</p>
+                    <p>그때 서윤은 대답하지 않았다. 열일곱의 자신은 세상에 남는 것이 기록뿐이라고 믿었다. 말은 사라지고, 약속은 어긋나고, 사람은 떠나지만 종이에 적힌 문장만은 제자리에 머문다고. 그러나 도윤이 사라진 뒤 남은 것은 문장이 아니라, 끝내 답하지 못한 질문 하나였다.</p>
+                    <p>등대 아래 모래밭에서 은색 물체가 반짝였다. 파도가 밀려나자 낡은 카세트테이프가 모습을 드러냈다. 라벨에는 번진 잉크로 날짜가 적혀 있었다. 도윤이 사라진 바로 다음 날이었다.</p>
+                    <p>서윤은 테이프를 손바닥에 올려놓았다. 멀리서 첫 배의 기적이 울렸다. 이제야 바다가 자신에게 돌려주는 것이 무엇인지 알 것 같았다. 이름이 아니라, 그 이름을 다시 부를 수 있는 용기였다.<span class="text-caret" aria-hidden="true"></span></p>
+                  </div>
+                </article>
+              </section>
+            </div>
+
+            <footer class="stats-bar">
+              <span>글자 수 <strong>4,862</strong></span>
+              <span>문단 수 <strong>28</strong></span>
+              <span>오늘 집필 <strong>+1,376자</strong></span>
+              <span class="stats-spacer"></span>
+              <span>마지막 저장 <strong>오후 10:14</strong></span>
+            </footer>
+          </section>
+
+          <section class="screen screen-dashboard" aria-label="대시보드 목업">
+            <div class="dashboard-shell">
+              <header class="dashboard-header">
+                <div>
+                  <p class="dashboard-eyebrow">Editory Library</p>
+                  <h2 class="dashboard-title">내 프로젝트</h2>
+                  <p class="dashboard-summary">4개의 장편 · 원고 67개 · 오늘 1,376자 집필</p>
+                </div>
+                <div class="dashboard-actions">
+                  <span class="ui-button"><span class="symbol">⚙</span>전역 설정</span>
+                  <span class="ui-button primary"><span class="symbol">＋</span>새 프로젝트</span>
+                </div>
+              </header>
+
+              <div class="project-grid">
+                <article class="project-card">
+                  <div class="card-topline">
+                    <span class="genre-chip">문학 미스터리</span>
+                    <span class="stage-chip">2부 집필 중</span>
+                    <time class="modified-at">오늘 오후 10:14 수정</time>
+                  </div>
+                  <h3>유리새의 계절</h3>
+                  <p class="project-description">십이 년 전 사라진 동생의 목소리가 담긴 테이프를 따라, 폐항을 앞둔 바닷가 마을로 돌아온 기록 보관사의 이야기.</p>
+                  <div class="project-metrics">
+                    <div class="metric"><strong>18</strong><span>원고</span></div>
+                    <div class="metric"><strong>128,430</strong><span>글자</span></div>
+                    <div class="metric"><strong>12</strong><span>인물</span></div>
+                    <div class="metric"><strong>41</strong><span>사건</span></div>
+                  </div>
+                  <footer class="card-footer">
+                    <span class="ui-button primary">쓰기 열기</span>
+                    <span class="ui-button ghost">분석 리포트</span>
+                  </footer>
+                </article>
+
+                <article class="project-card">
+                  <div class="card-topline">
+                    <span class="genre-chip">마술적 리얼리즘</span>
+                    <span class="stage-chip">초고 완성</span>
+                    <time class="modified-at">어제 오후 8:02 수정</time>
+                  </div>
+                  <h3>해가 잠든 우체국</h3>
+                  <p class="project-description">배달되지 못한 편지가 밤마다 스스로 수신인을 찾아가는 산골 우체국과, 마지막 집배원 은호의 겨울.</p>
+                  <div class="project-metrics">
+                    <div class="metric"><strong>24</strong><span>원고</span></div>
+                    <div class="metric"><strong>176,208</strong><span>글자</span></div>
+                    <div class="metric"><strong>9</strong><span>인물</span></div>
+                    <div class="metric"><strong>56</strong><span>사건</span></div>
+                  </div>
+                  <footer class="card-footer">
+                    <span class="ui-button primary">쓰기 열기</span>
+                    <span class="ui-button ghost">분석 리포트</span>
+                  </footer>
+                </article>
+
+                <article class="project-card">
+                  <div class="card-topline">
+                    <span class="genre-chip">역사 판타지</span>
+                    <span class="stage-chip">설계 중</span>
+                    <time class="modified-at">7월 8일 오후 4:31 수정</time>
+                  </div>
+                  <h3>검은 파도의 항해일지</h3>
+                  <p class="project-description">왕실이 지운 섬을 찾아 나선 여성 항해사와, 백 년 동안 늙지 않은 조타수가 함께 쓴 금지된 항로의 기록.</p>
+                  <div class="project-metrics">
+                    <div class="metric"><strong>11</strong><span>원고</span></div>
+                    <div class="metric"><strong>72,914</strong><span>글자</span></div>
+                    <div class="metric"><strong>17</strong><span>인물</span></div>
+                    <div class="metric"><strong>33</strong><span>사건</span></div>
+                  </div>
+                  <footer class="card-footer">
+                    <span class="ui-button primary">쓰기 열기</span>
+                    <span class="ui-button ghost">분석 리포트</span>
+                  </footer>
+                </article>
+
+                <article class="project-card">
+                  <div class="card-topline">
+                    <span class="genre-chip">청춘 드라마</span>
+                    <span class="stage-chip">아이디어</span>
+                    <time class="modified-at">7월 3일 오전 11:20 수정</time>
+                  </div>
+                  <h3>여름의 끝에서 보내는 편지</h3>
+                  <p class="project-description">철거를 앞둔 오래된 수영장에서 재회한 네 친구가, 열아홉의 자신에게 한 통씩 편지를 쓰며 보내는 마지막 여름.</p>
+                  <div class="project-metrics">
+                    <div class="metric"><strong>14</strong><span>원고</span></div>
+                    <div class="metric"><strong>94,602</strong><span>글자</span></div>
+                    <div class="metric"><strong>8</strong><span>인물</span></div>
+                    <div class="metric"><strong>29</strong><span>사건</span></div>
+                  </div>
+                  <footer class="card-footer">
+                    <span class="ui-button primary">쓰기 열기</span>
+                    <span class="ui-button ghost">분석 리포트</span>
+                  </footer>
+                </article>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="token-section" aria-labelledby="token-title">
+      <div class="token-heading">
+        <h2 id="token-title">구현 이관용 디자인 토큰</h2>
+        <p>색상 역할과 서체·라운딩·밀도를 코드 토큰으로 바로 옮길 수 있도록 라이트와 다크 값을 나란히 고정했습니다.</p>
+      </div>
+
+      <div class="token-grid">
+        <article class="token-card verdant">
+          <header class="token-card-header">
+            <span class="direction-mark">A</span>
+            <div>
+              <h3>Verdant Studio</h3>
+              <p>현행 민트-그레이를 더 깊고 차분하게 정제한 연속성 중심 방향</p>
+            </div>
+          </header>
+          <div class="token-table-wrap">
+            <table class="token-table">
+              <thead>
+                <tr><th>역할</th><th>라이트</th><th>다크</th><th>토큰 제안</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>배경</td><td><span class="color-value"><i class="color-swatch" style="background:#EEF3F1"></i>#EEF3F1</span></td><td><span class="color-value"><i class="color-swatch" style="background:#101713"></i>#101713</span></td><td>--background</td></tr>
+                <tr><td>표면</td><td><span class="color-value"><i class="color-swatch" style="background:#FFFFFF"></i>#FFFFFF</span></td><td><span class="color-value"><i class="color-swatch" style="background:#17201B"></i>#17201B</span></td><td>--surface</td></tr>
+                <tr><td>테두리</td><td><span class="color-value"><i class="color-swatch" style="background:#D5E0DC"></i>#D5E0DC</span></td><td><span class="color-value"><i class="color-swatch" style="background:#304138"></i>#304138</span></td><td>--line</td></tr>
+                <tr><td>본문</td><td><span class="color-value"><i class="color-swatch" style="background:#17211D"></i>#17211D</span></td><td><span class="color-value"><i class="color-swatch" style="background:#E8EFEA"></i>#E8EFEA</span></td><td>--foreground</td></tr>
+                <tr><td>보조 텍스트</td><td><span class="color-value"><i class="color-swatch" style="background:#64736C"></i>#64736C</span></td><td><span class="color-value"><i class="color-swatch" style="background:#94A39A"></i>#94A39A</span></td><td>--muted</td></tr>
+                <tr><td>액센트</td><td><span class="color-value"><i class="color-swatch" style="background:#277A68"></i>#277A68</span></td><td><span class="color-value"><i class="color-swatch" style="background:#62BFA5"></i>#62BFA5</span></td><td>--accent</td></tr>
+                <tr><td>위험</td><td><span class="color-value"><i class="color-swatch" style="background:#B74444"></i>#B74444</span></td><td><span class="color-value"><i class="color-swatch" style="background:#EF8585"></i>#EF8585</span></td><td>--danger</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="token-notes">
+            <div class="token-note"><strong>UI 서체</strong><span>-apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif</span></div>
+            <div class="token-note"><strong>본문 서체</strong><span>"Iowan Old Style", "Palatino Linotype", "AppleMyungjo", "Batang", serif · 16.5px / 1.98</span></div>
+            <div class="token-note"><strong>라운딩</strong><span>패널 16px · 카드 16px · 컨트롤 10px · 칩 999px</span></div>
+            <div class="token-note"><strong>밀도</strong><span>균형형. 8px 기준 간격, 패널 16px 패딩, 36px 컨트롤 높이. 현행 조작 밀도를 유지.</span></div>
+          </div>
+        </article>
+
+        <article class="token-card atelier">
+          <header class="token-card-header">
+            <span class="direction-mark">B</span>
+            <div>
+              <h3>Writer’s Atelier</h3>
+              <p>따뜻한 종이와 옥스블러드 잉크로 분위기를 전환한 문예지형 방향</p>
+            </div>
+          </header>
+          <div class="token-table-wrap">
+            <table class="token-table">
+              <thead>
+                <tr><th>역할</th><th>라이트</th><th>다크</th><th>토큰 제안</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>배경</td><td><span class="color-value"><i class="color-swatch" style="background:#F3EEE6"></i>#F3EEE6</span></td><td><span class="color-value"><i class="color-swatch" style="background:#17130F"></i>#17130F</span></td><td>--background</td></tr>
+                <tr><td>표면</td><td><span class="color-value"><i class="color-swatch" style="background:#FFFDF9"></i>#FFFDF9</span></td><td><span class="color-value"><i class="color-swatch" style="background:#211C17"></i>#211C17</span></td><td>--surface</td></tr>
+                <tr><td>테두리</td><td><span class="color-value"><i class="color-swatch" style="background:#D8CDBF"></i>#D8CDBF</span></td><td><span class="color-value"><i class="color-swatch" style="background:#44382E"></i>#44382E</span></td><td>--line</td></tr>
+                <tr><td>본문</td><td><span class="color-value"><i class="color-swatch" style="background:#29231D"></i>#29231D</span></td><td><span class="color-value"><i class="color-swatch" style="background:#F3EADF"></i>#F3EADF</span></td><td>--foreground</td></tr>
+                <tr><td>보조 텍스트</td><td><span class="color-value"><i class="color-swatch" style="background:#74695E"></i>#74695E</span></td><td><span class="color-value"><i class="color-swatch" style="background:#AC9C8D"></i>#AC9C8D</span></td><td>--muted</td></tr>
+                <tr><td>액센트</td><td><span class="color-value"><i class="color-swatch" style="background:#8B3E2C"></i>#8B3E2C</span></td><td><span class="color-value"><i class="color-swatch" style="background:#E39A72"></i>#E39A72</span></td><td>--accent</td></tr>
+                <tr><td>위험</td><td><span class="color-value"><i class="color-swatch" style="background:#B42318"></i>#B42318</span></td><td><span class="color-value"><i class="color-swatch" style="background:#FF8C82"></i>#FF8C82</span></td><td>--danger</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="token-notes">
+            <div class="token-note"><strong>UI 서체</strong><span>"Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif</span></div>
+            <div class="token-note"><strong>본문 서체</strong><span>"Iowan Old Style", "Palatino Linotype", "Book Antiqua", "AppleMyungjo", "Batang", serif · 17px / 2.12</span></div>
+            <div class="token-note"><strong>라운딩</strong><span>패널 7px · 카드 7px · 컨트롤 4px · 활성 목록은 3px 좌측 규칙선</span></div>
+            <div class="token-note"><strong>밀도</strong><span>편집부형. 컨트롤은 36px로 절제하고 원고 면은 72–86px 여백으로 넓혀 장문 호흡을 우선.</span></div>
+          </div>
+        </article>
+      </div>
+      <p class="token-footnote">서체는 모두 로컬 시스템 스택만 사용합니다. 지정 서체가 설치되지 않은 환경에서는 운영체제의 고딕·명조 계열로 순차 대체되며, 외부 요청은 발생하지 않습니다.</p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var preview = document.getElementById("preview");
+      var labels = {
+        direction: {
+          verdant: "A · Verdant Studio",
+          atelier: "B · Writer’s Atelier"
+        },
+        screen: {
+          writing: "쓰기 화면",
+          dashboard: "대시보드"
+        },
+        theme: {
+          light: "라이트",
+          dark: "다크"
+        }
+      };
+
+      document.querySelectorAll("[data-control]").forEach(function (group) {
+        var key = group.getAttribute("data-control");
+
+        group.querySelectorAll("button").forEach(function (button) {
+          button.addEventListener("click", function () {
+            var value = button.getAttribute("data-value");
+            preview.setAttribute("data-" + key, value);
+
+            group.querySelectorAll("button").forEach(function (candidate) {
+              candidate.setAttribute("aria-pressed", candidate === button ? "true" : "false");
+            });
+
+            document.getElementById("state-" + key).textContent = labels[key][value];
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

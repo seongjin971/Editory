@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editory 디자인 시안</title>
+</head>
+<body>
+<style>
+  /* ---------- 페이지 크롬 토큰 (중립 회색 — 시안 색과 분리) ---------- */
+  :root{
+    --pg-bg:#ededf0; --pg-panel:#ffffff; --pg-line:#d8d8de; --pg-ink:#232329;
+    --pg-mut:#6e6e7a; --pg-seg:#e2e2e7; --pg-seg-on:#ffffff; --pg-shadow:0 1px 3px rgba(20,20,30,.07);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --pg-bg:#141418; --pg-panel:#1e1e24; --pg-line:#32323a; --pg-ink:#e9e9ee;
+      --pg-mut:#9c9ca8; --pg-seg:#2a2a32; --pg-seg-on:#3a3a44; --pg-shadow:0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  :root[data-theme="dark"]{
+    --pg-bg:#141418; --pg-panel:#1e1e24; --pg-line:#32323a; --pg-ink:#e9e9ee;
+    --pg-mut:#9c9ca8; --pg-seg:#2a2a32; --pg-seg-on:#3a3a44; --pg-shadow:0 1px 3px rgba(0,0,0,.4);
+  }
+  :root[data-theme="light"]{
+    --pg-bg:#ededf0; --pg-panel:#ffffff; --pg-line:#d8d8de; --pg-ink:#232329;
+    --pg-mut:#6e6e7a; --pg-seg:#e2e2e7; --pg-seg-on:#ffffff; --pg-shadow:0 1px 3px rgba(20,20,30,.07);
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--pg-bg); color:var(--pg-ink);
+    font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    font-size:15px; line-height:1.6;
+  }
+  .page{max-width:1240px; margin:0 auto; padding:28px 20px 64px}
+
+  /* ---------- 상단: 제목 + 컨트롤 ---------- */
+  .masthead{display:flex; flex-wrap:wrap; gap:18px; align-items:flex-end; justify-content:space-between; margin-bottom:18px}
+  .eyebrow{margin:0; font-size:12px; font-weight:700; letter-spacing:.08em; color:var(--pg-mut); text-transform:uppercase}
+  h1{margin:4px 0 6px; font-size:26px; line-height:1.25; text-wrap:balance}
+  .lede{margin:0; max-width:56ch; color:var(--pg-mut); font-size:13.5px}
+  .controls{display:flex; flex-wrap:wrap; gap:8px}
+  .seg{display:flex; background:var(--pg-seg); border:1px solid var(--pg-line); border-radius:9px; padding:3px; gap:2px}
+  .seg button{
+    border:0; background:transparent; color:var(--pg-mut); font:inherit; font-size:12.5px; font-weight:600;
+    padding:6px 12px; border-radius:6px; cursor:pointer; white-space:nowrap;
+  }
+  .seg button[aria-pressed="true"]{background:var(--pg-seg-on); color:var(--pg-ink); box-shadow:var(--pg-shadow)}
+  .seg button:focus-visible{outline:2px solid #7a8ce0; outline-offset:1px}
+  .seg-label{font-size:10.5px; font-weight:700; color:var(--pg-mut); letter-spacing:.06em; display:block; margin:0 0 3px 2px}
+
+  /* ---------- 목업 프레임 ---------- */
+  .frame-scroll{overflow-x:auto; border-radius:14px}
+  .mock{
+    min-width:1020px; border:1px solid var(--pg-line); border-radius:14px; overflow:hidden;
+    box-shadow:0 8px 30px rgba(15,18,20,.10);
+    background:var(--m-ground); color:var(--m-ink);
+    font-family:var(--m-ui-font);
+  }
+  .browser-bar{
+    display:flex; align-items:center; gap:10px; padding:9px 14px;
+    background:var(--m-surface); border-bottom:1px solid var(--m-line);
+    font-size:11.5px; color:var(--m-muted);
+  }
+  .dots{display:flex; gap:5px}
+  .dots i{width:9px; height:9px; border-radius:50%; background:var(--m-line); display:block}
+  .urlbox{background:var(--m-ground); border:1px solid var(--m-line); border-radius:6px; padding:3px 12px; font-variant-numeric:tabular-nums}
+
+  /* ---------- 시안 A · 세이지 ---------- */
+  .mock{
+    --m-ui-font:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    --m-prose-font:"RIDIBatang","Noto Serif KR","Nanum Myeongjo","Source Han Serif K",Batang,Georgia,serif;
+    --m-title-font:var(--m-ui-font);
+    --m-radius:10px; --m-radius-sm:7px;
+    --m-prose-size:16px; --m-prose-lh:1.95;
+    --m-pad:20px;
+    --m-ground:#f4f6f3; --m-surface:#ffffff; --m-soft:#ecf1ec;
+    --m-line:#dce3dc; --m-ink:#1b241f; --m-ink-soft:#47574e; --m-muted:#75857b;
+    --m-accent:#28715f; --m-accent-ink:#ffffff; --m-accent-soft:#dfeee6;
+    --m-danger:#b95252;
+  }
+  .viewer[data-dir="A"][data-mode="dark"] .mock{
+    --m-ground:#101613; --m-surface:#171e1a; --m-soft:#1c2620;
+    --m-line:#2a352e; --m-ink:#e5ece6; --m-ink-soft:#adbab1; --m-muted:#75857b;
+    --m-accent:#57b195; --m-accent-ink:#0c1410; --m-accent-soft:#1d3028;
+    --m-danger:#d98a8a;
+  }
+
+  /* ---------- 시안 B · 인디고 문예지 ---------- */
+  .viewer[data-dir="B"] .mock{
+    --m-title-font:var(--m-prose-font);
+    --m-radius:8px; --m-radius-sm:6px;
+    --m-prose-size:17px; --m-prose-lh:2.1;
+    --m-pad:26px;
+    --m-ground:#f4f4f7; --m-surface:#ffffff; --m-soft:#ececf2;
+    --m-line:#dcdde6; --m-ink:#20222e; --m-ink-soft:#4c5165; --m-muted:#7d8195;
+    --m-accent:#454f9b; --m-accent-ink:#ffffff; --m-accent-soft:#e7e9f6;
+    --m-danger:#b8504f;
+  }
+  .viewer[data-dir="B"][data-mode="dark"] .mock{
+    --m-ground:#131521; --m-surface:#1a1d2b; --m-soft:#212539;
+    --m-line:#2d3146; --m-ink:#e6e8f1; --m-ink-soft:#aeb4c8; --m-muted:#7c8199;
+    --m-accent:#98a1e8; --m-accent-ink:#11132a; --m-accent-soft:#272c4b;
+    --m-danger:#d98a89;
+  }
+
+  /* ---------- 화면/시안 전환 ---------- */
+  .viewer[data-screen="write"] .screen-dash{display:none}
+  .viewer[data-screen="dash"] .screen-write{display:none}
+  .viewer[data-dir="A"] .tok-b{display:none}
+  .viewer[data-dir="B"] .tok-a{display:none}
+
+  /* ---------- 목업 공통 부품 ---------- */
+  .mbtn{
+    height:31px; padding:0 11px; display:inline-flex; align-items:center; gap:6px;
+    border:1px solid var(--m-line); border-radius:var(--m-radius-sm);
+    background:var(--m-surface); color:var(--m-ink-soft);
+    font-family:var(--m-ui-font); font-size:12.5px; font-weight:600; white-space:nowrap;
+  }
+  .mbtn .cv{opacity:.55}
+  .mbtn.primary{background:var(--m-accent); border-color:var(--m-accent); color:var(--m-accent-ink)}
+  .mbtn.quiet{border-color:transparent; background:transparent; color:var(--m-muted)}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:99px;
+    background:var(--m-accent-soft); color:var(--m-accent); font-size:11.5px; font-weight:700;
+  }
+  .chip.plain{background:var(--m-soft); color:var(--m-muted)}
+  .dot{width:6px; height:6px; border-radius:50%; background:currentColor; display:inline-block}
+  svg.ic{width:13px; height:13px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round}
+
+  /* ---------- 쓰기 화면 ---------- */
+  .cmdbar{
+    display:flex; align-items:center; gap:8px; padding:10px 16px;
+    background:var(--m-surface); border-bottom:1px solid var(--m-line);
+  }
+  .cmdbar .grow{flex:1}
+  .proj-name{font-size:13px; font-weight:700; color:var(--m-ink)}
+  .chap-pick{
+    display:inline-flex; align-items:center; gap:7px; height:31px; padding:0 12px;
+    border:1px solid var(--m-line); border-radius:var(--m-radius-sm); background:var(--m-ground);
+    font-size:12.5px; font-weight:600; color:var(--m-ink-soft);
+  }
+  .save-badge{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; color:var(--m-muted)}
+  .save-badge .dot{color:var(--m-accent)}
+  .wk-body{display:grid; grid-template-columns:252px minmax(0,1fr)}
+  .panel{background:var(--m-surface); border-right:1px solid var(--m-line); padding:14px 12px 18px; display:flex; flex-direction:column; gap:12px}
+  .panel-tabs{display:flex; flex-wrap:wrap; gap:4px}
+  .ptab{
+    padding:5px 10px; border-radius:99px; font-size:11.5px; font-weight:600;
+    color:var(--m-muted); background:transparent; border:1px solid transparent;
+  }
+  .ptab.on{background:var(--m-accent-soft); color:var(--m-accent)}
+  .plabel{font-size:10.5px; font-weight:800; letter-spacing:.07em; color:var(--m-muted); margin:2px 2px 0}
+  .chaps{display:flex; flex-direction:column; gap:5px}
+  .chap{
+    padding:9px 11px; border-radius:var(--m-radius-sm); border:1px solid transparent;
+    display:flex; flex-direction:column; gap:2px;
+  }
+  .chap .t{font-size:12.5px; font-weight:650; color:var(--m-ink)}
+  .chap .s{font-size:11px; color:var(--m-muted); font-variant-numeric:tabular-nums}
+  .chap.active{background:var(--m-accent-soft); border-color:color-mix(in srgb, var(--m-accent) 28%, transparent)}
+  .chap.active .t{color:var(--m-accent)}
+  .new-chap{
+    margin-top:2px; padding:9px; border:1px dashed var(--m-line); border-radius:var(--m-radius-sm);
+    color:var(--m-muted); font-size:12px; font-weight:600; text-align:center;
+  }
+  .editor-wrap{padding:44px 32px 60px; display:flex; justify-content:center; background:var(--m-ground)}
+  .sheet{width:100%; max-width:640px}
+  .ch-eyebrow{font-size:12px; font-weight:800; letter-spacing:.1em; color:var(--m-accent); margin:0}
+  .ch-title{
+    margin:8px 0 26px; font-family:var(--m-title-font); font-size:27px; font-weight:750;
+    line-height:1.3; color:var(--m-ink); text-wrap:balance;
+  }
+  .prose p{
+    margin:0 0 1.15em; font-family:var(--m-prose-font);
+    font-size:var(--m-prose-size); line-height:var(--m-prose-lh); color:var(--m-ink);
+  }
+  .caret{display:inline-block; width:2px; height:1.05em; background:var(--m-accent); vertical-align:-0.18em; margin-left:1px}
+  .statsbar{
+    display:flex; align-items:center; gap:16px; padding:9px 16px;
+    background:var(--m-surface); border-top:1px solid var(--m-line);
+    font-size:11.5px; color:var(--m-muted); font-variant-numeric:tabular-nums;
+  }
+  .statsbar b{color:var(--m-ink-soft); font-weight:700}
+  .statsbar .grow{flex:1}
+
+  /* ---------- 대시보드 ---------- */
+  .dash{background:var(--m-ground); padding:26px var(--m-pad) 40px}
+  .dash-head{display:flex; align-items:flex-end; justify-content:space-between; gap:14px; padding-bottom:18px; border-bottom:1px solid var(--m-line); margin-bottom:20px}
+  .dash-head .eb{margin:0; font-size:11px; font-weight:800; letter-spacing:.1em; color:var(--m-accent)}
+  .dash-head h2{margin:6px 0 0; font-family:var(--m-title-font); font-size:24px; font-weight:750; color:var(--m-ink)}
+  .dash-actions{display:flex; gap:8px}
+  .dcards{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px}
+  .dcard{
+    background:var(--m-surface); border:1px solid var(--m-line); border-radius:var(--m-radius);
+    padding:var(--m-pad); display:flex; flex-direction:column; gap:12px;
+  }
+  .dcard h3{margin:0; font-family:var(--m-title-font); font-size:17px; font-weight:750; color:var(--m-ink)}
+  .dcard .desc{margin:0; font-size:12.5px; line-height:1.65; color:var(--m-ink-soft)}
+  .dmeta{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--m-line); border:1px solid var(--m-line); border-radius:var(--m-radius-sm); overflow:hidden}
+  .stat{background:var(--m-soft); padding:8px 6px 7px; text-align:center}
+  .stat b{display:block; font-size:14px; font-weight:750; color:var(--m-ink); font-variant-numeric:tabular-nums}
+  .stat span{font-size:10px; font-weight:700; color:var(--m-muted); letter-spacing:.04em}
+  .dfoot{display:flex; align-items:center; gap:8px; margin-top:auto}
+  .dfoot .when{margin-left:auto; font-size:11px; color:var(--m-muted); font-variant-numeric:tabular-nums}
+
+  /* ---------- 토큰 요약 ---------- */
+  .meta{margin-top:22px}
+  .tokens{background:var(--pg-panel); border:1px solid var(--pg-line); border-radius:12px; padding:20px 22px}
+  .tokens h2{margin:0 0 4px; font-size:16px}
+  .tokens .intent{margin:0 0 16px; color:var(--pg-mut); font-size:13px; max-width:70ch}
+  .swatches{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-bottom:14px}
+  .sw{display:flex; align-items:center; gap:9px; border:1px solid var(--pg-line); border-radius:8px; padding:7px 9px}
+  .sw i{width:26px; height:26px; border-radius:6px; border:1px solid rgba(120,120,130,.25); flex:none}
+  .sw .n{font-size:11px; font-weight:700}
+  .sw .v{font-size:10.5px; color:var(--pg-mut); font-variant-numeric:tabular-nums}
+  .typo{font-size:12.5px; color:var(--pg-mut); line-height:1.7; margin:0}
+  .typo b{color:var(--pg-ink)}
+
+  /* ---------- 하단 노트 ---------- */
+  .notes{margin-top:22px; display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px}
+  .note{background:var(--pg-panel); border:1px solid var(--pg-line); border-radius:12px; padding:18px 20px}
+  .note h2{margin:0 0 8px; font-size:14.5px}
+  .note ul{margin:0; padding-left:18px; color:var(--pg-mut); font-size:13px; line-height:1.8}
+  .note p{margin:0; color:var(--pg-mut); font-size:13px}
+  .note li b{color:var(--pg-ink)}
+
+  @media (prefers-reduced-motion: no-preference){
+    .seg button, .mock{transition:background .15s, color .15s}
+  }
+</style>
+
+<div class="page">
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">Editory · 프론트 리디자인</p>
+      <h1>디자인 방향 시안 2종</h1>
+      <p class="lede">실제 화면의 정보 구조는 그대로 두고 시각 언어만 바꾼 정적 목업입니다. 아래 토글로 시안 × 화면 × 테마 8가지 조합을 비교하세요.</p>
+    </div>
+    <div class="controls" role="group" aria-label="목업 보기 설정">
+      <div>
+        <span class="seg-label">시안</span>
+        <div class="seg" data-key="dir">
+          <button aria-pressed="true" data-val="A">A · 세이지</button>
+          <button aria-pressed="false" data-val="B">B · 인디고 문예지</button>
+        </div>
+      </div>
+      <div>
+        <span class="seg-label">화면</span>
+        <div class="seg" data-key="screen">
+          <button aria-pressed="true" data-val="write">쓰기 화면</button>
+          <button aria-pressed="false" data-val="dash">대시보드</button>
+        </div>
+      </div>
+      <div>
+        <span class="seg-label">목업 테마</span>
+        <div class="seg" data-key="mode">
+          <button aria-pressed="true" data-val="light">라이트</button>
+          <button aria-pressed="false" data-val="dark">다크</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="viewer" id="viewer" data-dir="A" data-screen="write" data-mode="light">
+    <div class="frame-scroll">
+      <div class="mock">
+        <div class="browser-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="urlbox">editory.app/projects/moonlit/write</span>
+        </div>
+
+        <!-- ============ 쓰기 화면 ============ -->
+        <section class="screen screen-write" aria-label="쓰기 화면 목업">
+          <div class="cmdbar">
+            <span class="mbtn quiet"><svg class="ic" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg></span>
+            <span class="proj-name">달빛 아래 서점</span>
+            <span class="chap-pick">3. 폐업 세일의 밤 <svg class="ic cv" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            <span class="grow"></span>
+            <span class="save-badge"><span class="dot"></span>방금 저장됨</span>
+            <span class="mbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 챕터</span>
+            <span class="mbtn">가져오기</span>
+            <span class="mbtn">분석 <svg class="ic cv" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            <span class="mbtn">보기 <svg class="ic cv" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            <span class="mbtn primary">포커스</span>
+          </div>
+
+          <div class="wk-body">
+            <aside class="panel">
+              <div>
+                <p class="plabel">작가 자료</p>
+                <div class="panel-tabs" style="margin-top:6px">
+                  <span class="ptab on">챕터</span><span class="ptab">메모</span><span class="ptab">문서 설정</span>
+                </div>
+                <div class="panel-tabs" style="margin-top:2px">
+                  <span class="ptab">AI 인사이트</span><span class="ptab">집필 점검</span>
+                </div>
+              </div>
+              <div class="chaps">
+                <div class="chap"><span class="t">1. 서점의 마지막 손님</span><span class="s">4,120자 · 6월 30일</span></div>
+                <div class="chap"><span class="t">2. 재고 정리의 법칙</span><span class="s">5,873자 · 7월 4일</span></div>
+                <div class="chap active"><span class="t">3. 폐업 세일의 밤</span><span class="s">2,418자 · 방금</span></div>
+                <div class="new-chap">＋ 새 챕터</div>
+              </div>
+            </aside>
+
+            <div class="editor-wrap">
+              <div class="sheet">
+                <p class="ch-eyebrow">3장</p>
+                <h3 class="ch-title">폐업 세일의 밤</h3>
+                <div class="prose">
+                  <p>서가를 비우는 일은 생각보다 조용했다. 해원은 스무 해 동안 같은 자리를 지킨 책들을 한 권씩 꺼내 상자에 눕혔다. 등을 맞대고 서 있던 책들이 자리를 잃자, 빈 서가는 이가 빠진 것처럼 어색하게 웃었다.</p>
+                  <p>폐업 세일 마지막 날이라고 써 붙인 종이는 벌써 사흘째 그대로였다. 마지막이라는 말은 자꾸만 미뤄졌다. 오늘도 문을 닫으려는 참에 낡은 코트의 남자가 들어와, 절판된 시집이 있느냐고 물었다.</p>
+                  <p>"있습니다. 팔 수는 없지만요."</p>
+                  <p>해원은 계산대 아래 서랍을 열었다. 서점을 열던 해에 처음으로 입고했던 그 시집이, 여전히 비닐도 뜯기지 않은 채 누워 있었다. 남자는 그것을 오래 들여다보더니, 사지 않아도 좋으니 한 페이지만 읽어 달라고 했다.<span class="caret"></span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="statsbar">
+            <span><b>2,418</b>자</span>
+            <span><b>34</b>문단</span>
+            <span>오늘 <b>+1,204</b>자</span>
+            <span class="grow"></span>
+            <span>마지막 저장 21:42</span>
+          </div>
+        </section>
+
+        <!-- ============ 대시보드 ============ -->
+        <section class="screen screen-dash" aria-label="대시보드 목업">
+          <div class="dash">
+            <div class="dash-head">
+              <div>
+                <p class="eb">EDITORY</p>
+                <h2>프로젝트</h2>
+              </div>
+              <div class="dash-actions">
+                <span class="mbtn">전역 설정</span>
+                <span class="mbtn primary"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 프로젝트</span>
+              </div>
+            </div>
+            <div class="dcards">
+              <article class="dcard">
+                <div class="dmeta"><span class="chip">힐링 드라마</span><span class="chip plain">성인 독자</span></div>
+                <h3>달빛 아래 서점</h3>
+                <p class="desc">폐업을 앞둔 심야 서점에 모여드는 사람들과, 마지막 한 달 동안 오가는 책과 마음의 기록.</p>
+                <div class="stats">
+                  <div class="stat"><b>12</b><span>원고</span></div>
+                  <div class="stat"><b>84,203</b><span>글자</span></div>
+                  <div class="stat"><b>9</b><span>인물</span></div>
+                  <div class="stat"><b>27</b><span>사건</span></div>
+                </div>
+                <div class="dfoot">
+                  <span class="mbtn primary">쓰기 열기</span>
+                  <span class="mbtn">분석 리포트</span>
+                  <span class="when">어제 수정</span>
+                </div>
+              </article>
+              <article class="dcard">
+                <div class="dmeta"><span class="chip">무협 판타지</span><span class="chip plain">장르 독자</span></div>
+                <h3>붉은 협곡의 기록</h3>
+                <p class="desc">몰락한 표국의 마지막 후계자가 협곡 깊이 봉인된 검보를 찾아 나서며 벌어지는 이야기.</p>
+                <div class="stats">
+                  <div class="stat"><b>31</b><span>원고</span></div>
+                  <div class="stat"><b>214,560</b><span>글자</span></div>
+                  <div class="stat"><b>17</b><span>인물</span></div>
+                  <div class="stat"><b>63</b><span>사건</span></div>
+                </div>
+                <div class="dfoot">
+                  <span class="mbtn primary">쓰기 열기</span>
+                  <span class="mbtn">분석 리포트</span>
+                  <span class="when">3일 전 수정</span>
+                </div>
+              </article>
+              <article class="dcard">
+                <div class="dmeta"><span class="chip">미스터리</span><span class="chip plain">초안</span></div>
+                <h3>겨울 항구</h3>
+                <p class="desc">얼어붙은 항구 도시에서 십 년 만에 같은 방식의 실종이 반복된다. 아직 뼈대를 세우는 중.</p>
+                <div class="stats">
+                  <div class="stat"><b>2</b><span>원고</span></div>
+                  <div class="stat"><b>6,412</b><span>글자</span></div>
+                  <div class="stat"><b>—</b><span>인물</span></div>
+                  <div class="stat"><b>—</b><span>사건</span></div>
+                </div>
+                <div class="dfoot">
+                  <span class="mbtn primary">쓰기 열기</span>
+                  <span class="mbtn">분석 리포트</span>
+                  <span class="when">오늘 생성</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ============ 토큰 요약 ============ -->
+    <section class="meta">
+      <div class="tokens tok-a">
+        <h2>시안 A · 세이지 — 토큰 요약</h2>
+        <p class="intent">현행 민트-그레이 정체성의 정제. 회색들을 초록 기운으로 통일하고 액센트를 한 단계 깊게(#28715f). 밀도는 현행과 비슷하게 유지하되 선과 배경 대비를 정돈. UI는 고딕, 원고 본문만 명조.</p>
+        <div class="swatches">
+          <div class="sw"><i style="background:#f4f6f3"></i><div><div class="n">ground</div><div class="v">#f4f6f3 / #101613</div></div></div>
+          <div class="sw"><i style="background:#ffffff"></i><div><div class="n">surface</div><div class="v">#ffffff / #171e1a</div></div></div>
+          <div class="sw"><i style="background:#ecf1ec"></i><div><div class="n">soft</div><div class="v">#ecf1ec / #1c2620</div></div></div>
+          <div class="sw"><i style="background:#dce3dc"></i><div><div class="n">line</div><div class="v">#dce3dc / #2a352e</div></div></div>
+          <div class="sw"><i style="background:#1b241f"></i><div><div class="n">ink</div><div class="v">#1b241f / #e5ece6</div></div></div>
+          <div class="sw"><i style="background:#75857b"></i><div><div class="n">muted</div><div class="v">#75857b / #75857b</div></div></div>
+          <div class="sw"><i style="background:#28715f"></i><div><div class="n">accent</div><div class="v">#28715f / #57b195</div></div></div>
+          <div class="sw"><i style="background:#dfeee6"></i><div><div class="n">accent-soft</div><div class="v">#dfeee6 / #1d3028</div></div></div>
+          <div class="sw"><i style="background:#b95252"></i><div><div class="n">danger</div><div class="v">#b95252 / #d98a8a</div></div></div>
+        </div>
+        <p class="typo"><b>UI 서체</b> Pretendard → Apple SD Gothic Neo → Malgun Gothic (시스템) · <b>본문 서체</b> RIDIBatang → Noto Serif KR → 바탕 (16px / 행간 1.95) · <b>라운딩</b> 카드 10px, 컨트롤 7px</p>
+      </div>
+
+      <div class="tokens tok-b">
+        <h2>시안 B · 인디고 문예지 — 토큰 요약</h2>
+        <p class="intent">분위기 전환 제안. 차가운 종이색 위에 인디고 액센트(#454f9b), 챕터 제목·카드 제목까지 명조 계열로 올려 문예지처럼. 본문은 17px/행간 2.1로 여백을 넉넉하게 — 장문 집필의 호흡을 우선.</p>
+        <div class="swatches">
+          <div class="sw"><i style="background:#f4f4f7"></i><div><div class="n">ground</div><div class="v">#f4f4f7 / #131521</div></div></div>
+          <div class="sw"><i style="background:#ffffff"></i><div><div class="n">surface</div><div class="v">#ffffff / #1a1d2b</div></div></div>
+          <div class="sw"><i style="background:#ececf2"></i><div><div class="n">soft</div><div class="v">#ececf2 / #212539</div></div></div>
+          <div class="sw"><i style="background:#dcdde6"></i><div><div class="n">line</div><div class="v">#dcdde6 / #2d3146</div></div></div>
+          <div class="sw"><i style="background:#20222e"></i><div><div class="n">ink</div><div class="v">#20222e / #e6e8f1</div></div></div>
+          <div class="sw"><i style="background:#7d8195"></i><div><div class="n">muted</div><div class="v">#7d8195 / #7c8199</div></div></div>
+          <div class="sw"><i style="background:#454f9b"></i><div><div class="n">accent</div><div class="v">#454f9b / #98a1e8</div></div></div>
+          <div class="sw"><i style="background:#e7e9f6"></i><div><div class="n">accent-soft</div><div class="v">#e7e9f6 / #272c4b</div></div></div>
+          <div class="sw"><i style="background:#b8504f"></i><div><div class="n">danger</div><div class="v">#b8504f / #d98a89</div></div></div>
+        </div>
+        <p class="typo"><b>UI 서체</b> Pretendard 계열 (시스템) · <b>제목/본문 서체</b> RIDIBatang → Noto Serif KR → 바탕 (본문 17px / 행간 2.1) · <b>라운딩</b> 카드 8px, 컨트롤 6px — 직선적인 인상</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ 비교 가이드 ============ -->
+  <section class="notes">
+    <div class="note">
+      <h2>비교 체크리스트</h2>
+      <ul>
+        <li><b>첫인상</b> — 어느 쪽이 "Editory답다"고 느껴지는지 (A는 연속성, B는 전환)</li>
+        <li><b>본문 가독성</b> — 명조 크기·행간이 장시간 집필에 맞는지 (쓰기 화면에서 비교)</li>
+        <li><b>다크모드</b> — 밤 집필 시 눈이 편한 쪽 (특히 에디터 배경 톤)</li>
+        <li><b>밀도</b> — A의 컴팩트함 vs B의 여백, 테스터들이 쓸 화면 기준으로</li>
+        <li><b>액센트</b> — 버튼·활성 챕터·칩에서 초록 vs 인디고의 인상</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h2>참고 사항</h2>
+      <ul>
+        <li>화면 구조(커맨드바·챕터 패널·통계바·카드 구성)는 실제 앱과 동일 — 시각 언어만 다릅니다.</li>
+        <li>서체는 시스템 폰트로 렌더링됩니다. RIDI바탕/프리텐다드 미설치 환경에선 바탕/맑은 고딕으로 대체 — 실제 적용 시 웹폰트 도입은 별도 결정.</li>
+        <li>두 시안의 요소를 섞는 절충(예: A 팔레트 + B 본문 타이포)도 가능합니다.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h2>다음 단계</h2>
+      <p>마음에 드는 시안(또는 절충안)을 알려주면, 해당 토큰 값을 프론트 개선 1단계(색상 토큰화) 프롬프트에 그대로 반영해 "리팩토링과 동시에 새 디자인 적용"으로 이어집니다.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    var viewer = document.getElementById("viewer");
+    document.querySelectorAll(".seg").forEach(function (seg) {
+      var key = seg.getAttribute("data-key");
+      seg.querySelectorAll("button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          viewer.setAttribute("data-" + key, btn.getAttribute("data-val"));
+          seg.querySelectorAll("button").forEach(function (b) {
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          });
+        });
+      });
+    });
+  })();
+</script>
+
+</body>
+</html>

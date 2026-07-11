@@ -73,18 +73,19 @@ export default async function AnalysisPage({
   return (
     <ProjectWorkspaceFrame
       companion={
-        <ReportCompanion
-          characterCount={analysis?.characters.length ?? 0}
-          clicheCount={analysis?.cliches.length ?? 0}
-          issueCount={analysis?.issues.length ?? 0}
-          recommendationCount={softenedRecommendations.length}
-          similarWorkCount={analysis?.similarWorks.length ?? 0}
-          storyBeatCount={analysis?.storyBeats.length ?? 0}
-          timelineCount={analysis?.timelineEvents.length ?? 0}
-        />
+        analysis ? (
+          <ReportCompanion
+            characterCount={analysis.characters.length}
+            clicheCount={analysis.cliches.length}
+            issueCount={analysis.issues.length}
+            recommendationCount={softenedRecommendations.length}
+            similarWorkCount={analysis.similarWorks.length}
+            storyBeatCount={analysis.storyBeats.length}
+            timelineCount={analysis.timelineEvents.length}
+          />
+        ) : undefined
       }
       companionTitle="리포트 목차"
-      eyebrow="분석 리포트"
       meta={
         analysis
           ? `${analysisScopeLabel} · ${formatDate(
@@ -96,7 +97,7 @@ export default async function AnalysisPage({
       }
       pageKey="analysis"
       projectId={projectId}
-      title="서사 구조 분석 리포트"
+      title="분석 리포트"
     >
       <div className="space-y-5">
         <nav
@@ -132,12 +133,12 @@ export default async function AnalysisPage({
             <form action={analyzeProject}>
               <input name="projectId" type="hidden" value={projectId} />
               <SubmitButton
-                confirmMessage={"스토리 분석을 실행할까요?\n\nOpenAI 모드에서는 API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."}
+                confirmMessage={"AI 분석을 실행할까요?\n\nAI 분석에는 OpenAI API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."}
                 pendingText="분석 중"
                 variant="cost"
               >
                 <WandSparkles aria-hidden="true" className="h-4 w-4" />
-                API 분석 다시 실행
+                AI 분석 다시 실행
               </SubmitButton>
             </form>
           ) : (
@@ -164,7 +165,7 @@ export default async function AnalysisPage({
 
         {!analysis ? (
           <EmptyState title="분석 리포트가 없습니다">
-            원고를 저장한 뒤 스토리 분석을 실행하면 구조화된 결과가 이곳에 표시됩니다.
+            원고를 저장한 뒤 AI 분석을 실행하면 구조화된 결과가 이곳에 표시됩니다.
           </EmptyState>
         ) : (
           <>
@@ -190,7 +191,7 @@ export default async function AnalysisPage({
               </ReportSection>
             ) : null}
 
-            <ReportSection title="전체 요약">
+            <ReportSection id="report-summary" title="전체 요약">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-bold text-[var(--muted)]">분석 출처</span>
                 <div className="flex flex-wrap gap-2">
@@ -205,7 +206,7 @@ export default async function AnalysisPage({
               <p className="mt-3 leading-7 text-[#34413b]">{analysis.summary}</p>
             </ReportSection>
 
-            <ReportSection title="핵심 사건 목록">
+            <ReportSection id="report-story-beats" title="핵심 사건 목록">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-bold text-[var(--muted)]">읽는 순서 기준</span>
                 <Badge>{analysis.storyBeats.length}개 전체</Badge>
@@ -228,7 +229,7 @@ export default async function AnalysisPage({
               </div>
             </ReportSection>
 
-                <ReportSection title="타임라인">
+                <ReportSection id="report-timeline" title="타임라인">
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full min-w-[760px] text-left text-sm">
                       <thead className="bg-[#eef2ef] text-xs text-[#59625d]">
@@ -259,7 +260,7 @@ export default async function AnalysisPage({
                   </div>
                 </ReportSection>
 
-                <ReportSection title="등장인물 분석">
+                <ReportSection id="report-characters" title="인물 분석">
                   <div className="mt-4 grid gap-4 md:grid-cols-2">
                     {analysis.characters.map((character) => (
                       <article
@@ -289,7 +290,7 @@ export default async function AnalysisPage({
                   </div>
                 </ReportSection>
 
-                <ReportSection title="사건별 글 비중">
+                <ReportSection id="report-event-weights" title="사건별 글 비중">
                   <div className="mt-4 space-y-3">
                     {eventWeights.map((weight) => (
                       <div key={weight.id}>
@@ -319,7 +320,7 @@ export default async function AnalysisPage({
                   </div>
                 </ReportSection>
 
-                <ReportSection title="캐릭터 아크">
+                <ReportSection id="report-character-arcs" title="인물 아크">
                   <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
                     비트별 등장 여부와 갈등/회복 단어를 바탕으로 상승, 하강, 흔들림을
                     추정한 시각화입니다.
@@ -349,7 +350,7 @@ export default async function AnalysisPage({
                   </div>
                 </ReportSection>
 
-            <ReportSection title="설정 충돌">
+            <ReportSection id="report-issues" title="설정 충돌">
               {analysis.issues.length === 0 ? (
                 <p className="mt-3 text-sm text-[var(--muted)]">
                   현재 감지된 충돌 후보가 없습니다.
@@ -377,7 +378,7 @@ export default async function AnalysisPage({
               )}
             </ReportSection>
 
-            <ReportSection title="클리셰·진부한 표현">
+            <ReportSection id="report-cliches" title="클리셰·진부한 표현">
               {analysis.cliches.length === 0 ? (
                 <p className="mt-3 text-sm text-[var(--muted)]">
                   현재 감지된 클리셰 후보가 없습니다.
@@ -403,7 +404,7 @@ export default async function AnalysisPage({
               )}
             </ReportSection>
 
-            <ReportSection title="양산형 유사 전개 진단">
+            <ReportSection id="report-similar-works" title="양산형 유사 전개 진단">
               <p className="mt-3 rounded-md bg-[#fff6df] px-4 py-3 text-sm leading-6 text-[#7a4b12]">
                 실제 표절 검사가 아니라 AI의 연상 기반 참고용입니다. 특정 작품이 아닌 장르 전형을 보여줍니다.
               </p>
@@ -432,7 +433,7 @@ export default async function AnalysisPage({
               )}
             </ReportSection>
 
-            <ReportSection title="다듬어보면 좋은 제안">
+            <ReportSection id="report-recommendations" title="다듬어보면 좋은 제안">
               <ul className="mt-4 space-y-2 text-sm leading-6 text-[#34413b]">
                 {softenedRecommendations.map((recommendation, index) => (
                   <li
@@ -454,11 +455,13 @@ export default async function AnalysisPage({
 function ReportSection({
   children,
   eyebrow,
+  id,
   title,
   tone = "default",
 }: {
   children: ReactNode;
   eyebrow?: string;
+  id?: string;
   title: string;
   tone?: "default" | "soft";
 }) {
@@ -468,7 +471,7 @@ function ReportSection({
       : "rounded-lg border border-[var(--line)] bg-white";
 
   return (
-    <details className={className} open>
+    <details className={`${className} scroll-mt-6`} id={id} open>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-6 [&::-webkit-details-marker]:hidden">
         <div>
           {eyebrow ? (
@@ -489,11 +492,11 @@ function ReportSection({
 
 function providerLabel(provider: string | undefined) {
   if (provider === "openai") {
-    return "OpenAI 분석";
+    return "OpenAI";
   }
 
   if (provider === "mock") {
-    return "Mock 분석";
+    return "Mock";
   }
 
   return "출처 확인 필요";
@@ -758,27 +761,36 @@ function ReportCompanion({
   storyBeatCount: number;
   timelineCount: number;
 }) {
-  const items: Array<[string, number]> = [
-    ["핵심 사건", storyBeatCount],
-    ["타임라인", timelineCount],
-    ["등장인물", characterCount],
-    ["설정 충돌", issueCount],
-    ["클리셰", clicheCount],
-    ["유사 전개", similarWorkCount],
-    ["다듬기 제안", recommendationCount],
+  const items = [
+    { href: "#report-summary", label: "전체 요약" },
+    { href: "#report-story-beats", label: "핵심 사건", value: storyBeatCount },
+    { href: "#report-timeline", label: "타임라인", value: timelineCount },
+    { href: "#report-characters", label: "인물 분석", value: characterCount },
+    { href: "#report-event-weights", label: "사건별 글 비중" },
+    { href: "#report-character-arcs", label: "인물 아크" },
+    { href: "#report-issues", label: "설정 충돌", value: issueCount },
+    { href: "#report-cliches", label: "클리셰", value: clicheCount },
+    { href: "#report-similar-works", label: "유사 전개", value: similarWorkCount },
+    { href: "#report-recommendations", label: "다듬기 제안", value: recommendationCount },
   ];
 
   return (
-    <div className="space-y-2">
-      {items.map(([label, value]) => (
-        <div
-          className="flex items-center justify-between rounded-md bg-[var(--panel-soft)] px-3 py-2 text-sm"
-          key={label}
-        >
-          <span className="font-semibold">{label}</span>
-          <span className="font-bold text-[var(--accent)]">{value}</span>
-        </div>
-      ))}
-    </div>
+    <nav aria-label="리포트 섹션">
+      <ul className="space-y-1.5 text-sm">
+        {items.map((item) => (
+          <li key={item.href}>
+            <a
+              className="flex items-center justify-between rounded-md bg-[var(--panel-soft)] px-3 py-2 font-semibold transition hover:bg-[#e6eeea]"
+              href={item.href}
+            >
+              <span>{item.label}</span>
+              {typeof item.value === "number" ? (
+                <span className="font-bold text-[var(--accent)]">{item.value}</span>
+              ) : null}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

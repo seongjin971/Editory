@@ -66,7 +66,7 @@ export function StoryInsightPanel({ insight }: { insight: StoryInsightData | nul
         ))}
       </InsightSection>
 
-      <InsightSection title="등장인물">
+      <InsightSection title="인물">
         <div className="flex flex-wrap gap-2">
           {insight.characters.slice(0, 8).map((character) => (
             <Badge key={character.id}>

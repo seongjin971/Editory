@@ -235,15 +235,16 @@ export function VoiceDraftPanel({ disabled = false, onInsert }: VoiceDraftPanelP
           readOnly
           value={rawText}
         />
-        <p className="text-xs text-[var(--muted)]">
-          Chrome 받아쓰기는 약 1분 단위로 구간을 나누며 자동 이어집니다. 입력이 멈추면{" "}
-          <strong>중지</strong> 후 <strong>원고에 삽입</strong>하고 다시 시작하세요.
-        </p>
 
         <details className="rounded-md border border-[var(--line)] bg-[var(--panel)] p-2 text-xs text-[var(--muted)]">
           <summary className="cursor-pointer select-none font-bold">
-            받아쓰기 명령어 (말로 부호·줄바꿈 넣기)
+            받아쓰기 도움말
           </summary>
+          <p className="mt-2 leading-5">
+            Chrome 받아쓰기는 약 1분 단위로 구간을 나누며 자동 이어집니다. 입력이 멈추면{" "}
+            <strong>중지</strong> 후 <strong>원고에 삽입</strong>하고 다시 시작하세요.
+          </p>
+          <p className="mt-3 font-semibold">말로 부호·줄바꿈 넣기</p>
           <ul className="mt-2 space-y-1 leading-5">
             <li>
               <code>&quot;마침표&quot;</code> / <code>&quot;온점&quot;</code> → .
