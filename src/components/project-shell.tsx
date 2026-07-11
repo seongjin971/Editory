@@ -25,6 +25,7 @@ export function ProjectShell({
 }) {
   const storageKey = `editory:project-sidebar-width:${projectId}`;
   const [sidebarWidth, setSidebarWidth] = useState(COLLAPSED_SIDEBAR_WIDTH);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const sidebarResizeHandleRef = useRef<HTMLDivElement | null>(null);
   const sidebarWidthRef = useRef(sidebarWidth);
@@ -67,15 +68,23 @@ export function ProjectShell({
 
   useEffect(() => {
     function handleCollapseEvent(event: Event) {
-      const collapsed = Boolean(
-        (event as CustomEvent<{ collapsed?: boolean }>).detail?.collapsed,
-      );
+      const detail = (event as CustomEvent<{ collapsed?: boolean; hidden?: boolean }>)
+        .detail;
+      const collapsed = Boolean(detail?.collapsed);
+      const hidden = Boolean(detail?.hidden);
+
+      if (sidebarWidthRef.current > COLLAPSED_SIDEBAR_WIDTH) {
+        expandedWidthRef.current = sidebarWidthRef.current;
+      }
+
+      setSidebarHidden(hidden);
+
+      if (hidden) {
+        setSidebarWidth(0);
+        return;
+      }
 
       if (collapsed) {
-        if (sidebarWidthRef.current > COLLAPSED_SIDEBAR_WIDTH) {
-          expandedWidthRef.current = sidebarWidthRef.current;
-        }
-
         setSidebarWidth(COLLAPSED_SIDEBAR_WIDTH);
         return;
       }
@@ -178,7 +187,7 @@ export function ProjectShell({
   return (
     <div className="min-h-screen bg-[var(--background)]">
       <div
-        className="mx-auto grid w-full max-w-[1760px] gap-4 px-4 py-4 md:grid-cols-[var(--project-sidebar-width)_minmax(0,1fr)] md:px-6"
+        className="mx-auto grid w-full max-w-[1760px] gap-4 px-4 py-4 md:grid-cols-[var(--project-sidebar-width)_minmax(0,1fr)] md:px-6 md:transition-[grid-template-columns] md:duration-300 md:ease-in-out"
         style={
           {
             "--project-sidebar-width": `${sidebarWidth}px`,
@@ -186,7 +195,12 @@ export function ProjectShell({
         }
       >
         <aside
-          className="relative min-w-0 rounded-lg border border-[var(--line)] bg-[#f9faf8] p-2 pr-3 md:sticky md:top-4 md:h-[calc(100vh-32px)]"
+          className={clsx(
+            "relative min-w-0 overflow-hidden rounded-lg border bg-[#f9faf8] transition-[padding,border-color,opacity] duration-300 ease-in-out md:sticky md:top-4 md:h-[calc(100vh-32px)]",
+            sidebarHidden
+              ? "hidden border-transparent p-0 opacity-0 md:block"
+              : "border-[var(--line)] p-2 pr-3",
+          )}
         >
           <Link
             className={clsx(
@@ -227,7 +241,8 @@ export function ProjectShell({
             aria-valuemax={MAX_WRITING_SIDEBAR_WIDTH}
             aria-valuemin={COLLAPSED_SIDEBAR_WIDTH}
             className={clsx(
-              "absolute right-0 top-0 hidden h-full w-5 translate-x-1/2 touch-none select-none cursor-col-resize items-center justify-center md:flex",
+              "absolute right-0 top-0 hidden h-full w-5 translate-x-1/2 touch-none select-none cursor-col-resize items-center justify-center",
+              !sidebarHidden && "md:flex",
               isResizing && "bg-[#d9e7e4]/60",
             )}
             ref={sidebarResizeHandleRef}

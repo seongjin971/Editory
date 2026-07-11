@@ -77,6 +77,7 @@ body {
 .top {
   height: 54px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
   padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 30; position: relative;
+  transition: margin-top .3s cubic-bezier(.4,0,.2,1), opacity .22s ease;
 }
 .iconbtn {
   width: 34px; height: 34px; border-radius: 8px; border: 0; background: transparent; cursor: pointer;
@@ -152,23 +153,26 @@ body {
 .navitem:hover:not(.on) { background: var(--panel-soft); color: var(--foreground); }
 .nico { width: 17px; height: 17px; border-radius: 6px; flex: 0 0 auto; background: color-mix(in srgb, var(--muted) 30%, transparent); }
 .navitem.on .nico { background: color-mix(in srgb, var(--accent) 55%, transparent); }
-/* 몰입 모드 → 레일 */
+/* 몰입 모드 → 레일 · 포커스 → 완전히 접힘 (둘 다 같은 width 애니메이션 축) */
 .mock[data-mode="immersive"] .nav { width: 58px; align-items: center; padding: 12px 9px; }
 .mock[data-mode="immersive"] .navitem { width: 40px; justify-content: center; padding: 0; }
-.mock[data-mode="immersive"] .navitem span, .mock[data-mode="immersive"] .navgroup { display: none; }
+.mock[data-mode="immersive"] .navitem span, .mock[data-mode="immersive"] .navgroup,
+.mock[data-mode="focus"] .navitem span, .mock[data-mode="focus"] .navgroup { display: none; }
+.mock[data-mode="focus"] .nav { width: 0; padding-left: 0; padding-right: 0; border-right-width: 0; }
 
 /* 에디터 */
 .editor {
   flex: 1; min-width: 0; background: var(--editor-shell); position: relative;
   display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: 26px 26px 86px;
+  transition: padding .3s cubic-bezier(.4,0,.2,1);
 }
+/* 종이 앵커 원칙: 종이 폭은 어떤 모드에서도 변하지 않는다 — 텍스트 리플로우 제로.
+   모드 전환 시 종이는 폭이 아니라 위치만 부드럽게 이동한다. */
 .paper {
   width: 100%; max-width: 668px; flex: 1; min-height: 0; background: var(--editor-paper); border-radius: 18px;
   box-shadow: var(--shadow-soft); padding: 46px 56px; overflow: hidden; position: relative;
-  transition: max-width .28s ease;
   font-family: "Noto Serif KR", "Apple SD Gothic Neo", serif; color: var(--editor-foreground);
 }
-.mock[data-mode="immersive"] .paper { max-width: 724px; }
 .paper h2 { font-size: 21px; font-weight: 600; margin: 0 0 26px; letter-spacing: -0.01em; }
 .paper p { font-size: 15.5px; line-height: 1.95; margin: 0 0 18px; text-align: justify; }
 .paper .dlg { color: color-mix(in srgb, var(--editor-foreground) 82%, transparent); }
@@ -204,6 +208,7 @@ body {
   width: min(700px, calc(100% - 52px)); background: var(--panel); border: 1px solid var(--line);
   border-radius: 14px; box-shadow: var(--shadow-soft);
   display: flex; align-items: center; gap: 15px; padding: 0 9px 0 9px; z-index: 10;
+  transition: width .28s cubic-bezier(.4,0,.2,1), opacity .22s ease, transform .3s cubic-bezier(.4,0,.2,1);
 }
 .cmdbar .seg { padding: 3px; }
 .cmdbar .seg button { padding: 7px 11px; font-size: 12px; }
@@ -224,10 +229,14 @@ body {
 .cmdbar .grow { flex: 1; }
 
 /* ---------- 우측 컴패니언 도크 (B안) ---------- */
+/* 도크는 마운트/언마운트가 아니라 width로 열고 닫힌다 — 전환이 연속적. */
 .dock {
   width: 330px; flex: 0 0 auto; background: var(--panel); border-left: 1px solid var(--line);
-  display: flex; flex-direction: column; position: relative; z-index: 15;
+  display: flex; flex-direction: column; position: relative; z-index: 15; overflow: hidden;
+  transition: width .3s cubic-bezier(.4,0,.2,1), border-left-width .3s cubic-bezier(.4,0,.2,1);
 }
+/* 내용은 고정 폭 래퍼에 담아 접히는 동안 찌그러지지 않게 한다 (서랍이 오른쪽으로 밀려나가는 모양) */
+.dock-in { width: 330px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .dock .grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 3; }
 .dock .grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 2px; height: 30px; border-radius: 999px; background: var(--line); transform: translateY(-50%); }
 .dock-tabs { display: flex; gap: 2px; padding: 12px 12px 0; align-items: center; }
@@ -241,6 +250,11 @@ body {
 .dock-body { flex: 1; overflow: auto; padding: 15px 16px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); margin-top: -1px; }
 .dock-pane { display: none; flex-direction: column; gap: 12px; }
 .dock-pane.on { display: flex; }
+.memo-input { width: 100%; min-height: 180px; resize: vertical; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--foreground); padding: 11px 12px; font: 500 12px/1.6 inherit; outline: none; }
+.memo-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.status-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-soft); color: var(--muted); font-size: 11.5px; }
+.status-strip b { color: var(--foreground); font-weight: 700; }
+.status-strip .save-state { margin-left: auto; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 4px 8px; font-weight: 700; }
 .mock .ov-chip { display: none; }
 
 /* A안 오버레이 규칙: 좁은 화면 + 도구 모드 → 도크가 본문 위로 */
@@ -251,13 +265,37 @@ body {
 .mock.narrow[data-mode="tools"] .ov-chip {
   display: inline-flex; align-items: center; gap: 6px; margin: 10px 16px 0; align-self: flex-start;
 }
-/* 몰입 모드: 도크는 기본 숨김, ⌘K 소환 시 오버레이 */
-.mock[data-mode="immersive"] .dock { display: none; }
+/* 몰입 집필·포커스: 도크가 width 애니메이션으로 닫힌다 (언마운트 아님) */
+.mock[data-mode="immersive"] .dock,
+.mock[data-mode="focus"] .dock { width: 0; border-left-width: 0; }
+/* ⌘K 소환 시 오버레이로 슬라이드 인 */
 .mock[data-mode="immersive"].summon .dock {
-  display: flex; position: absolute; top: 0; right: 0; bottom: 0; width: 330px;
+  width: 330px; border-left-width: 1px; position: absolute; top: 0; right: 0; bottom: 0;
   box-shadow: -22px 0 48px rgb(20 30 26 / 18%);
+  animation: dock-slide-in .3s cubic-bezier(.4,0,.2,1);
 }
+@keyframes dock-slide-in { from { transform: translateX(104%); } }
 .mock[data-mode="immersive"].summon .dock-close { display: grid; }
+
+/* 포커스 모드: 몰입의 심화형 — 별도 화면 교체 없이 같은 레이아웃에서 chrome만 걷힌다.
+   상단 바는 위로 밀려 나가고, 커맨드 바는 아래로 가라앉고, 네비·도크는 폭이 0으로. */
+.focus-exit {
+  position: absolute; top: 16px; right: 16px; z-index: 35;
+  height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 13px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--foreground);
+  box-shadow: var(--shadow-soft); font: 700 12px/1 inherit; cursor: pointer;
+  opacity: 0; pointer-events: none; transition: opacity .25s ease .18s;
+}
+.mock[data-mode="focus"] .top { margin-top: -55px; opacity: 0; pointer-events: none; }
+.mock[data-mode="focus"] .cmdbar { opacity: 0; transform: translateX(-50%) translateY(72px); pointer-events: none; }
+.mock[data-mode="focus"] .focus-exit { opacity: 1; pointer-events: auto; }
+.mock[data-mode="focus"] .editor { padding-top: 34px; }
+
+/* 전환 방식 비교 — '현재 · 즉시'는 전환 트랜지션을 전부 끈 상태 (지금 앱의 널뛰기 재현) */
+.mock.instant .top, .mock.instant .nav, .mock.instant .dock, .mock.instant .cmdbar,
+.mock.instant .editor, .mock.instant .paper, .mock.instant .focus-exit {
+  transition: none !important; animation: none !important;
+}
 .scrim {
   position: absolute; inset: 0; background: color-mix(in srgb, var(--foreground) 18%, transparent);
   opacity: 0; pointer-events: none; transition: opacity .24s; z-index: 12;
@@ -323,10 +361,17 @@ body {
 
   <div class="masthead">
     <div>
-      <h1>쓰기 페이지 목업 — 추천안 조합</h1>
-      <div class="sub">B 모드 전환 기반 · A 오버레이 규칙 · C 선택 버블 + 하단 커맨드 바 · 드롭다운 2종 — 전부 눌러볼 수 있어요</div>
+      <h1>쓰기 페이지 목업 — 모드 전환 개선안</h1>
+      <div class="sub">도구 ↔ 몰입 ↔ 포커스를 한 레이아웃 시스템에서 부드럽게 전환 · 종이 폭 고정(리플로우 제로) · ‘전환 방식’ 토글로 현재(즉시)와 비교</div>
     </div>
     <div class="spacer"></div>
+    <div>
+      <span class="ctl-label">전환 방식</span>
+      <div class="seg" id="animSeg">
+        <button class="on" data-anim="smooth">개선안 · 부드럽게</button>
+        <button data-anim="instant">현재 · 즉시</button>
+      </div>
+    </div>
     <div>
       <span class="ctl-label">화면 폭 시뮬레이션</span>
       <div class="seg" id="widthSeg">
@@ -367,8 +412,9 @@ body {
 
       <!-- 모드 스위치 (B안) -->
       <div class="seg mode-seg" id="modeSeg">
-        <button class="on" data-mode="immersive"><span class="dot-ic"></span>몰입 집필</button>
-        <button data-mode="tools"><span class="dot-ic"></span>도구</button>
+        <button class="on" data-mode="tools"><span class="dot-ic"></span>도구</button>
+        <button data-mode="immersive"><span class="dot-ic"></span>몰입 집필</button>
+        <button data-mode="focus"><span class="dot-ic"></span>포커스 모드</button>
       </div>
 
       <div style="flex:1"></div>
@@ -387,21 +433,23 @@ body {
       </div>
     </div>
 
-    <!-- 본문 -->
+      <button class="focus-exit" id="focusExit">포커스 종료 <span class="kbd">Esc</span></button>
+
+      <!-- 본문 -->
     <div class="body">
 
       <!-- 좌측 네비 -->
       <nav class="nav">
         <div class="navgroup">집필</div>
         <div class="navitem on"><i class="nico"></i><span>쓰기</span></div>
+        <div class="navitem"><i class="nico"></i><span>인물 설계</span></div>
+        <div class="navitem"><i class="nico"></i><span>인물 관계도</span></div>
+        <div class="navgroup">AI 분석</div>
+        <div class="navitem"><i class="nico"></i><span>분석 리포트</span></div>
+        <div class="navgroup">관리</div>
         <div class="navitem"><i class="nico"></i><span>개요</span></div>
         <div class="navitem"><i class="nico"></i><span>원고</span></div>
-        <div class="navitem"><i class="nico"></i><span>캐릭터</span></div>
-        <div class="navitem"><i class="nico"></i><span>인물관계도</span></div>
-        <div class="navgroup">AI 분석</div>
-        <div class="navitem"><i class="nico"></i><span>스토리 분석</span></div>
-        <div class="navgroup">관리</div>
-        <div class="navitem"><i class="nico"></i><span>작품 관리</span></div>
+        <div class="navitem"><i class="nico"></i><span>프로젝트 설정</span></div>
       </nav>
 
       <!-- 에디터 -->
@@ -435,39 +483,29 @@ body {
       <!-- 우측 컴패니언 도크 (B안) -->
       <aside class="dock" id="dock">
         <div class="grip" title="패널 너비 조절"></div>
+        <div class="dock-in">
         <span class="chip accent ov-chip"><i class="d"></i>오버레이 — 본문 가독폭 보호</span>
         <div class="dock-tabs">
+          <button class="dock-tab" data-pane="memo">메모</button>
+          <button class="dock-tab on" data-pane="assistant">문장 점검</button>
           <button class="dock-tab" data-pane="settings">설정</button>
-          <button class="dock-tab on" data-pane="insight">스토리 인사이트</button>
-          <button class="dock-tab" data-pane="assist">집필 도우미</button>
           <button class="iconbtn dock-close" id="dockClose" title="닫기" style="width:28px;height:28px;font-size:13px">✕</button>
         </div>
         <div class="dock-body">
 
-          <div class="dock-pane on" data-pane="insight">
+          <div class="dock-pane" data-pane="memo">
+            <div class="status-strip"><span><b>12,480</b>자</span><span>·</span><span><b>18</b>문단</span><span>·</span><span>총 4챕터</span><span class="save-state">저장됨</span></div>
             <div class="pcard">
-              <div class="ph"><b>장면 긴장도</b><span class="chip">3장 · 장면 6</span></div>
-              <div class="bars"><i style="height:38%"></i><i style="height:60%"></i><i style="height:46%"></i><i style="height:78%"></i><i class="cur" style="height:88%"></i><i style="height:52%"></i></div>
-              <div class="bar-x"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+              <div class="ph"><b>챕터 메모</b><span class="chip">자동 저장</span></div>
+              <textarea class="memo-input" placeholder="이 장면에서 기억할 것, 다음에 이어 쓸 내용"></textarea>
             </div>
-            <div class="pcard">
-              <div class="ph"><b>인물 등장 빈도</b><span class="chip">이번 장</span></div>
-              <div class="freq"><span class="nm">세라</span><span class="fbar"><i style="width:82%"></i></span><span class="ct">41</span></div>
-              <div class="freq"><span class="nm">카일</span><span class="fbar"><i style="width:52%"></i></span><span class="ct">26</span></div>
-              <div class="freq"><span class="nm">이든</span><span class="fbar"><i style="width:22%"></i></span><span class="ct">11</span></div>
-            </div>
-            <div class="pcard" style="background:var(--warning-soft);border-color:transparent">
-              <div class="ph"><b style="color:var(--warning)">반복 표현 5건</b><span class="chip warn">검토</span></div>
-              <div class="rep">‘<b>잿빛</b>’ 12회 · ‘<b>침묵</b>’ 8회 · ‘<b>천천히</b>’ 7회 — 이번 장에서 자주 반복됐어요.</div>
-            </div>
+            <div class="rep" style="color:var(--muted)">마지막 저장 2분 전</div>
           </div>
 
-          <div class="dock-pane" data-pane="assist">
-            <button class="assist-btn"><span class="aico">→</span><span><b>이어쓰기 제안</b><small>다음 문단의 전개 방향을 3가지로 제안합니다.</small></span></button>
-            <button class="assist-btn"><span class="aico">✦</span><span><b>문장 다듬기</b><small>선택한 문장을 더 간결하고 선명하게 고칩니다.</small></span></button>
-            <button class="assist-btn"><span class="aico">❝</span><span><b>장면 묘사 확장</b><small>현재 장면에 감각 묘사(소리·냄새·질감)를 더합니다.</small></span></button>
-            <div style="flex:1"></div>
-            <span class="chip warn" style="align-self:flex-start"><i class="d"></i>AI 크레딧 사용 · 잔여 1,240</span>
+          <div class="dock-pane on" data-pane="assistant">
+            <div class="pcard"><div class="ph"><b>문체 분석</b><span class="chip">균형형 서사 톤</span></div><div class="rep" style="color:var(--muted)">서술과 장면 진행이 무난하게 균형을 이룹니다. 핵심 장면에 더 강한 감각어를 배치해보세요.</div></div>
+            <div class="pcard"><div class="ph"><b>문장 개선</b><span class="chip">1개</span></div><div class="rep" style="color:var(--muted)">긴 문장과 반복 표현을 현재 원고 기준으로 점검합니다.</div></div>
+            <div class="pcard" style="background:var(--warning-soft);border-color:transparent"><div class="ph"><b style="color:var(--warning)">반복 어휘</b><span class="chip warn">검토</span></div><div class="rep">‘잿빛’과 ‘침묵’이 같은 장면 안에서 반복됩니다.</div></div>
           </div>
 
           <div class="dock-pane" data-pane="settings">
@@ -484,6 +522,7 @@ body {
           </div>
 
         </div>
+        </div>
       </aside>
 
     </div>
@@ -491,10 +530,10 @@ body {
 
   <!-- 주석 -->
   <div class="notes">
-    <div class="note"><div class="num">B</div><div><h4>모드 스위치가 기본 축</h4><p>상단 중앙 <span class="g">[몰입 집필 ↔ 도구]</span>. 몰입은 네비를 레일로 접고 도크를 거둬 종이를 넓히고, 도구는 네비 확장 + 컴패니언 도크(설정·인사이트·도우미).</p></div></div>
-    <div class="note"><div class="num">A</div><div><h4>오버레이 안전장치</h4><p>상단 <span class="g">‘좁은 화면’ 토글</span>을 눌러보세요 — 본문이 임계폭 아래로 좁아지면 도크가 본문을 밀지 않고 <span class="g">위로 덮는</span> 오버레이로 전환됩니다.</p></div></div>
-    <div class="note"><div class="num">C</div><div><h4>버블 서식 + 커맨드 바</h4><p>고정 툴바 없음 — 서식은 <span class="g">선택 시 버블</span>로만. 통계·목표·집필 단계는 하단 커맨드 바 한 줄. 몰입 모드에선 <span class="g">⌘K 도구 부르기</span>로 도크를 소환.</p></div></div>
-    <div class="note"><div class="num">▾</div><div><h4>드롭다운 문법</h4><p>챕터 선택(상단 제목)과 더보기(⋯) 메뉴 — <span class="g">panel + line 테두리 + shadow-soft</span>, 12px 라운드, 활성 항목은 accent-soft, 파괴적 동작은 danger. 2~3개 선택지는 드롭다운 대신 세그먼트(글꼴 참고).</p></div></div>
+    <div class="note"><div class="num">1</div><div><h4>모드 전환 비교해보기</h4><p>상단 <span class="g">‘전환 방식’</span>을 ‘현재 · 즉시’로 바꾸고 도구 ↔ 몰입 ↔ 포커스를 오가면 지금 앱의 <span class="g">널뛰기</span>가 재현됩니다. ‘개선안 · 부드럽게’로 되돌려 같은 전환을 다시 해보세요.</p></div></div>
+    <div class="note"><div class="num">2</div><div><h4>상태 통일 — 한 레이아웃 시스템</h4><p>포커스는 별도 화면 교체가 아니라 <span class="g">몰입의 심화형</span>: 상단 바는 위로 밀려 나가고, 커맨드 바는 아래로 가라앉고, 네비·도크는 폭이 0으로 접힙니다. 화면이 통째로 갈리는 지점이 없습니다.</p></div></div>
+    <div class="note"><div class="num">3</div><div><h4>종이 앵커 원칙</h4><p>어떤 모드에서도 <span class="g">종이 폭은 불변</span> — 글자 리플로우가 없고, 종이는 위치만 부드럽게 이동합니다. 도크·네비는 마운트/언마운트 대신 <span class="g">width 애니메이션</span>(250~300ms)으로 열리고 닫힙니다.</p></div></div>
+    <div class="note"><div class="num">4</div><div><h4>그대로 구현하는 법</h4><p>모든 전환은 <span class="g">cubic-bezier(.4,0,.2,1)</span> 하나로 통일. 움직이는 속성은 width·margin·opacity·transform뿐이라 실제 앱(Tailwind transition + 고정 폭 내부 래퍼)에 1:1로 옮길 수 있습니다. 오버레이 규칙·⌘K 소환·Esc 종료는 기존과 동일.</p></div></div>
   </div>
 
 </div>
@@ -518,6 +557,15 @@ body {
     applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
   });
 
+  /* 전환 방식 비교: 개선안(트랜지션) vs 현재(즉시) */
+  $$("#animSeg button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      $$("#animSeg button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      mock.classList.toggle("instant", b.getAttribute("data-anim") === "instant");
+    });
+  });
+
   /* 화면 폭 시뮬레이션 (A안 오버레이 규칙 데모) */
   $$("#widthSeg button").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -528,7 +576,9 @@ body {
   });
 
   /* 모드 스위치 (B안) */
+  var lastWorkspaceMode = "tools";
   function setMode(mode) {
+    if (mode !== "focus") lastWorkspaceMode = mode;
     mock.setAttribute("data-mode", mode);
     mock.classList.remove("summon");
     $$("#modeSeg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-mode") === mode); });
@@ -538,12 +588,16 @@ body {
   });
   setMode("tools"); /* 도구 모드로 시작 — 도크가 보이도록 */
 
-  /* ⌘K 소환 (몰입 모드) */
+  /* ⌘K 소환 (몰입 집필) */
   $("#cmdK").addEventListener("click", function () { mock.classList.add("summon"); });
   $("#scrim").addEventListener("click", function () { mock.classList.remove("summon"); });
   $("#dockClose").addEventListener("click", function () { mock.classList.remove("summon"); });
+  $("#focusExit").addEventListener("click", function () { setMode(lastWorkspaceMode); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { mock.classList.remove("summon"); closeAllDd(); }
+    if (e.key === "Escape") {
+      if (mock.getAttribute("data-mode") === "focus") setMode(lastWorkspaceMode);
+      else { mock.classList.remove("summon"); closeAllDd(); }
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       if (mock.getAttribute("data-mode") === "immersive") mock.classList.toggle("summon");
@@ -603,9 +657,14 @@ body {
       $$("#widthSeg button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-w") === "narrow"); });
     }
     if (k === "immersive") setMode("immersive");
+    if (k === "focus") setMode("focus");
     if (k === "summon") { setMode("immersive"); mock.classList.add("summon"); }
     if (k === "dark") applyTheme("dark");
     if (k === "chapter") $("#chapterDd").classList.add("open");
+    if (k === "instant") {
+      mock.classList.add("instant");
+      $$("#animSeg button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-anim") === "instant"); });
+    }
   });
 })();
 </script>

@@ -49,10 +49,7 @@ import {
   type RichEditorSnapshot,
 } from "@/components/editor/rich-manuscript-editor";
 import { SaveStatusBadge } from "@/components/editor/save-status-badge";
-import {
-  StoryInsightPanel,
-  type StoryInsightData,
-} from "@/components/editor/story-insight-panel";
+import type { StoryInsightData } from "@/components/editor/story-insight-panel";
 import { WritingAssistantPanel } from "@/components/editor/writing-assistant-panel";
 import { WritingStatsBar } from "@/components/editor/writing-stats-bar";
 import { TextToSpeechControls } from "@/components/voice/TextToSpeechControls";
@@ -66,6 +63,14 @@ import {
 } from "@/lib/editor-settings";
 import { FOCUS_MVP, WRITE_REDESIGN } from "@/lib/feature-flags";
 import { countCharacters, formatNumber } from "@/lib/format";
+import {
+  readDraftRecoveryRecord,
+  removeDraftRecoveryRecord,
+  shouldMarkSnapshotSaved,
+  writeDraftRecoveryRecord,
+  type DraftRecoveryRecord,
+  type RecoverableDraft,
+} from "@/lib/manuscript-draft-recovery";
 
 type WritingManuscriptSummary = {
   characterCount: number;
@@ -83,24 +88,17 @@ type WritingManuscriptDetail = {
   editorSettings: string | null;
   id: string;
   memo: string;
+  revision: number;
   title: string;
   updatedAt: string;
 };
 
-type Draft = {
-  body: string;
-  chapterNumber: number;
-  contentHtml: string;
-  contentJson: string;
-  manuscriptId: string | null;
-  memo: string;
-  title: string;
-};
+type Draft = RecoverableDraft;
+type DraftBackup = DraftRecoveryRecord;
 
-type DraftBackup = {
-  draft: Draft;
-  editorSettings: string;
-  savedAt: string;
+type SaveConflict = {
+  currentRevision: number;
+  updatedAt: string;
 };
 
 type EditorSeed = {
@@ -120,14 +118,16 @@ type LayoutMode = "draft" | "drawer" | "splitLeft" | "splitRight";
 // 리디자인의 두 모드. 몰입 집필 = 원고만(draft), 도구 = 우측 도크(splitRight).
 type WorkspaceMode = "immersive" | "tools";
 type CompanionView =
-  | "chapters"
-  | "insight"
+  | "analysis"
   | "settings"
   | "memo"
   | "image"
-  | "assistant"
   | "voice"
-  | "reader";
+  | "reader"
+  // Keep legacy values in the type while persisted workspace preferences migrate.
+  | "chapters"
+  | "insight"
+  | "assistant";
 type CommandMenu = null | "view" | "analysis";
 
 type ImageReference = {
@@ -136,6 +136,7 @@ type ImageReference = {
 };
 
 const companionLabels: Record<CompanionView, string> = {
+  analysis: "분석",
   chapters: "챕터",
   insight: "AI 인사이트",
   settings: "문서 설정",
@@ -147,14 +148,16 @@ const companionLabels: Record<CompanionView, string> = {
 };
 
 const focusMvpCompanionViews = new Set<CompanionView>([
-  "chapters",
+  "assistant",
   "memo",
   "settings",
-  "assistant",
-  "insight",
 ]);
 const SESSION_EXPIRED_SAVE_MESSAGE =
   "로그인이 만료되었습니다. 원고를 복사해 두고 다시 로그인해 주세요.";
+const CONFLICT_SAVE_MESSAGE =
+  "다른 탭이나 기기에서 이 원고가 먼저 저장되었습니다. 현재 내용은 복구본으로 보관했습니다.";
+const OFFLINE_SAVE_MESSAGE =
+  "오프라인입니다. 현재 내용은 이 브라우저에 보관되며 연결되면 다시 저장합니다.";
 
 type WritingWorkspaceProps = {
   initialManuscript: WritingManuscriptDetail | null;
@@ -166,7 +169,6 @@ type WritingWorkspaceProps = {
 
 export function WritingWorkspace({
   initialManuscript,
-  insight,
   manuscripts,
   nextChapterNumber,
   projectId,
@@ -198,18 +200,29 @@ export function WritingWorkspace({
   const previousUserSelectRef = useRef("");
   const storageLoadedRef = useRef(false);
   const imageReferenceLoadedKeyRef = useRef<string | null>(null);
+  const changeSequenceRef = useRef(0);
+  const pendingSaveRef = useRef<{
+    manuscriptId: string | null;
+    requestId: string;
+    sequence: number;
+  } | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [layoutMode, setLayoutModeState] = useState<LayoutMode>(
     WRITE_REDESIGN ? "splitRight" : "drawer",
   );
+  const focusReturnLayoutRef = useRef<LayoutMode>(layoutMode);
   const [companionView, setCompanionViewState] =
-    useState<CompanionView>("chapters");
+    useState<CompanionView>("memo");
   const [companionPercent, setCompanionPercent] = useState(38);
   const [draggingSplit, setDraggingSplit] = useState(false);
   const [openMenu, setOpenMenu] = useState<CommandMenu>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [draftBackup, setDraftBackup] = useState<DraftBackup | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveConflict, setSaveConflict] = useState<SaveConflict | null>(null);
+  const [isOnline, setIsOnline] = useState(
+    () => typeof navigator === "undefined" || navigator.onLine,
+  );
   const [importError, setImportError] = useState<string | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [chapterLoadError, setChapterLoadError] = useState<string | null>(null);
@@ -228,7 +241,9 @@ export function WritingWorkspace({
     .split(/\r?\n\s*\r?\n|\r?\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean).length;
-  const saveStatus = saveError
+  const saveStatusLabel =
+    saveError ?? (!isOnline && dirty ? OFFLINE_SAVE_MESSAGE : undefined);
+  const saveStatus = saveStatusLabel
     ? "error"
     : busy === "save"
       ? "saving"
@@ -267,9 +282,21 @@ export function WritingWorkspace({
         );
       }
 
+      let migratedCompanion: CompanionView | null = null;
       if (isCompanionView(storedCompanionView)) {
+        migratedCompanion =
+          storedCompanionView === "chapters"
+            ? "memo"
+            : storedCompanionView === "insight" ||
+                storedCompanionView === "analysis"
+              ? "assistant"
+              : storedCompanionView;
+      }
+      if (migratedCompanion) {
         setCompanionViewState(
-          isVisibleCompanionView(storedCompanionView) ? storedCompanionView : "chapters",
+          isVisibleCompanionView(migratedCompanion)
+            ? migratedCompanion
+            : "memo",
         );
       }
 
@@ -358,7 +385,7 @@ export function WritingWorkspace({
 
   useEffect(() => {
     let cancelled = false;
-    const backup = readDraftBackup(draftBackupKey);
+    const backup = readDraftRecoveryRecord(window.localStorage, draftBackupKey);
 
     queueMicrotask(() => {
       if (!cancelled) {
@@ -452,8 +479,23 @@ export function WritingWorkspace({
     setOpenMenu(null);
   }
 
+  function enterFocusMode() {
+    focusReturnLayoutRef.current = layoutMode;
+    setOpenMenu(null);
+    setFocusMode(true);
+  }
+
+  function exitFocusMode() {
+    if (!focusMode) {
+      return;
+    }
+
+    setLayoutModeState(focusReturnLayoutRef.current);
+    setFocusMode(false);
+  }
+
   function setCompanionView(nextView: CompanionView) {
-    setCompanionViewState(isVisibleCompanionView(nextView) ? nextView : "chapters");
+    setCompanionViewState(isVisibleCompanionView(nextView) ? nextView : "memo");
 
     if (layoutMode === "draft") {
       setLayoutModeState(WRITE_REDESIGN ? "splitRight" : "drawer");
@@ -470,20 +512,25 @@ export function WritingWorkspace({
     setOpenMenu(null);
   }
 
+  function markDraftDirty() {
+    changeSequenceRef.current += 1;
+    setDirty(true);
+  }
+
   function updateDraft(next: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...next }));
-    setDirty(true);
+    markDraftDirty();
   }
 
   function updateSettings(next: EditorSettings) {
     setSettings(next);
-    setDirty(true);
+    markDraftDirty();
   }
 
   function handleEditorChange(snapshot: RichEditorSnapshot) {
     editorSnapshotRef.current = snapshot;
     setDraft((current) => ({ ...current, ...snapshot }));
-    setDirty(true);
+    markDraftDirty();
   }
 
   function handleEditorReady(nextEditor: Editor | null) {
@@ -509,15 +556,29 @@ export function WritingWorkspace({
     };
   }, [draft, editor]);
 
-  const saveDraftBackup = useCallback((nextDraft: Draft) => {
+  const saveDraftBackup = useCallback((
+    nextDraft: Draft,
+    pendingRequestId = pendingSaveRef.current?.requestId ?? null,
+    reveal = false,
+  ) => {
     const backup: DraftBackup = {
       draft: nextDraft,
       editorSettings: JSON.stringify(settings),
+      pendingRequestId,
       savedAt: new Date().toISOString(),
     };
 
-    writeDraftBackup(makeDraftBackupKey(projectId, nextDraft.manuscriptId), backup);
-    setDraftBackup(backup);
+    const stored = writeDraftRecoveryRecord(
+      window.localStorage,
+      makeDraftBackupKey(projectId, nextDraft.manuscriptId),
+      backup,
+    );
+
+    if (stored && reveal) {
+      setDraftBackup(backup);
+    }
+
+    return stored;
   }, [projectId, settings]);
 
   function restoreDraftBackup() {
@@ -529,13 +590,25 @@ export function WritingWorkspace({
     setSelectedId(draftBackup.draft.manuscriptId);
     setEditorSeed(makeEditorSeed(draftBackup.draft));
     setSettings(parseEditorSettings(draftBackup.editorSettings));
-    setDirty(true);
+    pendingSaveRef.current = draftBackup.pendingRequestId
+      ? {
+          manuscriptId: draftBackup.draft.manuscriptId,
+          requestId: draftBackup.pendingRequestId,
+          sequence: changeSequenceRef.current + 1,
+        }
+      : null;
+    markDraftDirty();
     setSaveError(null);
+    setSaveConflict(null);
     setDraftBackup(null);
   }
 
   function dismissDraftBackup() {
-    window.localStorage.removeItem(draftBackupKey);
+    if (!window.confirm("이 브라우저에 보관된 복구본을 삭제할까요?")) {
+      return;
+    }
+
+    removeDraftRecoveryRecord(window.localStorage, draftBackupKey);
     setDraftBackup(null);
   }
 
@@ -554,7 +627,7 @@ export function WritingWorkspace({
       const snapshot = makeEditorSnapshot(liveEditor);
       editorSnapshotRef.current = snapshot;
       setDraft((current) => ({ ...current, ...snapshot }));
-      setDirty(true);
+      markDraftDirty();
       return;
     }
 
@@ -569,7 +642,7 @@ export function WritingWorkspace({
         content: plainTextToTiptapContent(nextBody),
       }),
     }));
-    setDirty(true);
+    markDraftDirty();
   }
 
   function getSelectedEditorText() {
@@ -601,6 +674,8 @@ export function WritingWorkspace({
   function applyLoadedManuscript(manuscript: WritingManuscriptDetail) {
     const nextDraft = makeDraft(manuscript, nextChapterNumber);
 
+    changeSequenceRef.current = 0;
+    pendingSaveRef.current = null;
     setSelectedId(manuscript.id);
     setDraft(nextDraft);
     setEditorSeed(makeEditorSeed(nextDraft));
@@ -609,6 +684,7 @@ export function WritingWorkspace({
     setEditor(null);
     setLastSavedAt(null);
     setSaveError(null);
+    setSaveConflict(null);
   }
 
   async function selectManuscript(manuscriptId: string) {
@@ -666,11 +742,28 @@ export function WritingWorkspace({
       ...currentDraft,
       title,
     };
+    const capturedChangeSequence = changeSequenceRef.current;
+    const reusableRequest = pendingSaveRef.current;
+    const requestId =
+      reusableRequest &&
+      reusableRequest.manuscriptId === draftSnapshot.manuscriptId &&
+      reusableRequest.sequence === capturedChangeSequence
+        ? reusableRequest.requestId
+        : window.crypto.randomUUID();
+
+    pendingSaveRef.current = {
+      manuscriptId: draftSnapshot.manuscriptId,
+      requestId,
+      sequence: capturedChangeSequence,
+    };
+    saveDraftBackup(draftSnapshot, requestId);
 
     try {
       const saved = await saveWritingManuscript({
         projectId,
         manuscriptId: draftSnapshot.manuscriptId,
+        expectedRevision: draftSnapshot.revision,
+        requestId,
         chapterNumber: draftSnapshot.chapterNumber,
         title,
         body: draftSnapshot.body,
@@ -681,15 +774,26 @@ export function WritingWorkspace({
       });
 
       if (!saved.ok) {
+        if (saved.error === "conflict") {
+          pendingSaveRef.current = null;
+          setSaveConflict({
+            currentRevision: saved.currentRevision,
+            updatedAt: saved.updatedAt,
+          });
+          setSaveError(CONFLICT_SAVE_MESSAGE);
+          saveDraftBackup(draftSnapshot, null, true);
+
+          const conflictError = new Error(CONFLICT_SAVE_MESSAGE);
+          conflictError.name = "ManuscriptSaveConflictError";
+          throw conflictError;
+        }
+
         throw new Error(SESSION_EXPIRED_SAVE_MESSAGE);
       }
 
-      window.localStorage.removeItem(draftBackupKey);
-      window.localStorage.removeItem(
-        makeDraftBackupKey(projectId, saved.manuscriptId),
-      );
-      setDraftBackup(null);
+      pendingSaveRef.current = null;
       setSaveError(null);
+      setSaveConflict(null);
       setSelectedId(saved.manuscriptId);
       setChapterList((current) => {
         const savedChapter: WritingManuscriptSummary = {
@@ -709,15 +813,36 @@ export function WritingWorkspace({
 
         return next.sort((a, b) => a.chapterNumber - b.chapterNumber);
       });
+      const snapshotFullySaved = shouldMarkSnapshotSaved(
+        capturedChangeSequence,
+        changeSequenceRef.current,
+      );
       setDraft((current) => ({
         ...current,
-        body: draftSnapshot.body,
-        contentHtml: draftSnapshot.contentHtml,
-        contentJson: draftSnapshot.contentJson,
         manuscriptId: saved.manuscriptId,
-        title,
+        revision: saved.revision,
+        ...(snapshotFullySaved ? { title } : {}),
       }));
-      setDirty(false);
+
+      if (snapshotFullySaved) {
+        removeDraftRecoveryRecord(window.localStorage, draftBackupKey);
+        removeDraftRecoveryRecord(
+          window.localStorage,
+          makeDraftBackupKey(projectId, saved.manuscriptId),
+        );
+        setDraftBackup(null);
+        setDirty(false);
+      } else {
+        const latestDraft = {
+          ...getCurrentDraftSnapshot(),
+          manuscriptId: saved.manuscriptId,
+          revision: saved.revision,
+        };
+
+        saveDraftBackup(latestDraft, null);
+        setDirty(true);
+      }
+
       setLastSavedAt(saved.updatedAt);
 
       if (!draftSnapshot.manuscriptId) {
@@ -732,12 +857,16 @@ export function WritingWorkspace({
 
       return saved.manuscriptId;
     } catch (error) {
-      saveDraftBackup(draftSnapshot);
-      setSaveError(
-        isSessionExpiredSaveError(error)
-          ? SESSION_EXPIRED_SAVE_MESSAGE
-          : "원고를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
-      );
+      if (!isConflictSaveError(error)) {
+        saveDraftBackup(draftSnapshot, requestId, true);
+        setSaveError(
+          isSessionExpiredSaveError(error)
+            ? SESSION_EXPIRED_SAVE_MESSAGE
+            : !navigator.onLine
+              ? OFFLINE_SAVE_MESSAGE
+              : "원고를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        );
+      }
 
       throw error;
     }
@@ -765,6 +894,56 @@ export function WritingWorkspace({
     } finally {
       setBusy(null);
     }
+  }
+
+  async function loadServerVersionAfterConflict() {
+    if (!saveConflict || !draft.manuscriptId || busy !== null) {
+      return;
+    }
+
+    saveDraftBackup(getCurrentDraftSnapshot(), null, true);
+
+    try {
+      setBusy("load");
+      const manuscript = await loadWritingManuscript({
+        projectId,
+        manuscriptId: draft.manuscriptId,
+      });
+
+      if (!manuscript) {
+        setSaveError("서버의 최신 원고를 불러오지 못했습니다.");
+        return;
+      }
+
+      applyLoadedManuscript(manuscript);
+    } catch {
+      setSaveError("서버의 최신 원고를 불러오지 못했습니다.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function keepLocalDraftAfterConflict() {
+    if (!saveConflict) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "서버의 최신 내용은 버전 기록에 보존됩니다. 현재 브라우저의 내용을 새 버전으로 저장할까요?",
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    pendingSaveRef.current = null;
+    setDraft((current) => ({
+      ...current,
+      revision: saveConflict.currentRevision,
+    }));
+    setSaveConflict(null);
+    setSaveError(null);
+    markDraftDirty();
   }
 
   async function handleCreateChapter() {
@@ -933,28 +1112,74 @@ export function WritingWorkspace({
   }
 
   useEffect(() => {
-    if (!saveError) {
+    if (!dirty) {
       return;
     }
 
-    const liveEditor = editorRef.current ?? editor;
-    const editorSnapshot = liveEditor
-      ? makeEditorSnapshot(liveEditor)
-      : editorSnapshotRef.current;
-    const nextDraft = {
-      ...draft,
-      body: editorSnapshot?.body ?? draft.body,
-      contentHtml: editorSnapshot?.contentHtml ?? draft.contentHtml,
-      contentJson: editorSnapshot?.contentJson ?? draft.contentJson,
-    };
-    const backup: DraftBackup = {
-      draft: nextDraft,
-      editorSettings: JSON.stringify(settings),
-      savedAt: new Date().toISOString(),
-    };
+    const timer = window.setTimeout(() => {
+      saveDraftBackup(getCurrentDraftSnapshot());
+    }, 250);
 
-    writeDraftBackup(makeDraftBackupKey(projectId, nextDraft.manuscriptId), backup);
-  }, [draft, editor, projectId, saveError, settings]);
+    return () => window.clearTimeout(timer);
+  }, [dirty, draft, getCurrentDraftSnapshot, saveDraftBackup, settings]);
+
+  useEffect(() => {
+    function persistLocalRecovery() {
+      if (dirty) {
+        saveDraftBackup(getCurrentDraftSnapshot());
+      }
+    }
+
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      if (!dirty) {
+        return;
+      }
+
+      persistLocalRecovery();
+      event.preventDefault();
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        persistLocalRecovery();
+      }
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [dirty, getCurrentDraftSnapshot, saveDraftBackup]);
+
+  useEffect(() => {
+    function handleOffline() {
+      setIsOnline(false);
+
+      if (dirty) {
+        saveDraftBackup(getCurrentDraftSnapshot());
+        setSaveError(OFFLINE_SAVE_MESSAGE);
+      }
+    }
+
+    function handleOnline() {
+      setIsOnline(true);
+
+      if (dirty && !saveConflict) {
+        setSaveError(null);
+      }
+    }
+
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [dirty, getCurrentDraftSnapshot, saveConflict, saveDraftBackup]);
 
   useEffect(() => {
     if (!dirty || busy !== null || saveError) {
@@ -982,13 +1207,16 @@ export function WritingWorkspace({
       return;
     }
 
-    // 몰입 모드에서는 좌측 프로젝트 네비를 레일로 접는다.
+    // 몰입 모드에서는 좌측 프로젝트 네비를 레일로 접고, 포커스에서는 완전히 접는다.
     window.dispatchEvent(
       new CustomEvent(SIDEBAR_COLLAPSE_EVENT, {
-        detail: { collapsed: workspaceMode === "immersive" },
+        detail: {
+          collapsed: workspaceMode === "immersive" || focusMode,
+          hidden: focusMode,
+        },
       }),
     );
-  }, [workspaceMode]);
+  }, [focusMode, workspaceMode]);
 
   useEffect(() => {
     if (!WRITE_REDESIGN) {
@@ -997,7 +1225,9 @@ export function WritingWorkspace({
 
     return () => {
       window.dispatchEvent(
-        new CustomEvent(SIDEBAR_COLLAPSE_EVENT, { detail: { collapsed: false } }),
+        new CustomEvent(SIDEBAR_COLLAPSE_EVENT, {
+          detail: { collapsed: false, hidden: false },
+        }),
       );
     };
   }, []);
@@ -1010,6 +1240,7 @@ export function WritingWorkspace({
     function handleModeShortcut(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        setFocusMode(false);
         setLayoutModeState((current) =>
           current === "draft" ? "splitRight" : "draft",
         );
@@ -1020,6 +1251,24 @@ export function WritingWorkspace({
 
     return () => window.removeEventListener("keydown", handleModeShortcut);
   }, []);
+
+  useEffect(() => {
+    if (!WRITE_REDESIGN || !focusMode) {
+      return;
+    }
+
+    // 에디터 밖에서도 Esc로 포커스 모드를 나갈 수 있게 한다.
+    function handleFocusEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setLayoutModeState(focusReturnLayoutRef.current);
+        setFocusMode(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleFocusEscape);
+
+    return () => window.removeEventListener("keydown", handleFocusEscape);
+  }, [focusMode]);
 
   const commandBar = (
     <header className="mb-4 rounded-2xl border border-[var(--line)] bg-white px-3 py-3 shadow-sm">
@@ -1105,7 +1354,9 @@ export function WritingWorkspace({
               aria-hidden="true"
               className={clsx(
                 "h-4 w-4 transition",
-                layoutMode === "drawer" && companionView === "assistant" && "rotate-180",
+                layoutMode === "drawer" &&
+                  companionView === "assistant" &&
+                  "rotate-180",
               )}
             />
           </button>
@@ -1141,7 +1392,7 @@ export function WritingWorkspace({
 
           <button
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
-            onClick={() => setFocusMode(true)}
+            onClick={enterFocusMode}
             type="button"
           >
             <Focus aria-hidden="true" className="h-4 w-4" />
@@ -1163,7 +1414,7 @@ export function WritingWorkspace({
   );
 
   const redesignTopBar = (
-    <header className="relative z-30 mb-4 flex items-center gap-2 rounded-2xl border border-[var(--line)] bg-white px-2.5 py-2 shadow-sm">
+    <header className="relative z-30 flex items-center gap-2 rounded-2xl border border-[var(--line)] bg-white px-2.5 py-2 shadow-sm">
       <ChapterDropdown
         busy={busy}
         chapters={chapterList}
@@ -1179,24 +1430,34 @@ export function WritingWorkspace({
       <div className="min-w-2 flex-1" />
 
       <div className="hidden md:block">
-        <ModeSwitch mode={workspaceMode} onChange={setWorkspaceMode} />
+        <ModeSwitch
+          focusActive={focusMode}
+          mode={workspaceMode}
+          onChange={setWorkspaceMode}
+          onFocusMode={enterFocusMode}
+        />
       </div>
 
       <div className="min-w-2 flex-1" />
 
       <div className="hidden sm:block">
-        <SaveStatusBadge label={saveError ?? undefined} status={saveStatus} />
+        <SaveStatusBadge label={saveStatusLabel} status={saveStatus} />
       </div>
 
       <div className="md:hidden">
-        <ModeSwitch compact mode={workspaceMode} onChange={setWorkspaceMode} />
+        <ModeSwitch
+          compact
+          focusActive={focusMode}
+          mode={workspaceMode}
+          onChange={setWorkspaceMode}
+          onFocusMode={enterFocusMode}
+        />
       </div>
 
       <WorkspaceMoreMenu
         busy={busy}
         onAnalyzeChapter={handleAnalyzeChapter}
         onAnalyzeProject={handleAnalyzeProject}
-        onFocusMode={() => setFocusMode(true)}
         onImportWord={handleOpenWordImport}
         onOpenReport={() => router.push(`${projectBasePath}/analysis`)}
         onSave={handleSave}
@@ -1212,7 +1473,7 @@ export function WritingWorkspace({
         key={editorSeed.key}
         onChange={handleEditorChange}
         onEditorReady={handleEditorReady}
-        onEscapeFocusMode={() => setFocusMode(false)}
+        onEscapeFocusMode={exitFocusMode}
         onSaveShortcut={handleSave}
         settings={settings}
       />
@@ -1233,7 +1494,7 @@ export function WritingWorkspace({
               value={draft.title}
             />
           </div>
-          <SaveStatusBadge label={saveError ?? undefined} status={saveStatus} />
+          <SaveStatusBadge label={saveStatusLabel} status={saveStatus} />
         </div>
       </div>
 
@@ -1248,11 +1509,22 @@ export function WritingWorkspace({
   );
 
   const readingMinutes = Math.max(1, Math.ceil(characterCount / 550));
+  const toolbarVisible = workspaceMode === "tools" && !focusMode;
   const redesignEditorPanel = (
     <section className="min-w-0 rounded-2xl border border-[var(--line)] bg-white shadow-sm">
-      {workspaceMode === "tools" ? (
-        <EditorToolbar busy={busy} editor={editor} />
-      ) : null}
+      {/* 서식 툴바 — 마운트 토글 대신 높이 접힘으로 전환해 본문이 튀지 않게 한다 */}
+      <div
+        className={clsx(
+          "grid transition-[grid-template-rows,opacity] duration-300 ease-in-out",
+          toolbarVisible
+            ? "[grid-template-rows:1fr]"
+            : "[grid-template-rows:0fr] opacity-0",
+        )}
+      >
+        <div className={clsx("min-h-0 overflow-hidden", !toolbarVisible && "invisible")}>
+          <EditorToolbar busy={busy} editor={editor} />
+        </div>
+      </div>
 
       <div className="border-b border-[var(--line)] px-5 py-4">
         <input
@@ -1267,9 +1539,20 @@ export function WritingWorkspace({
 
       {manuscriptEditor}
 
-      {/* 하단 커맨드 바 — 통계·목표를 한 줄로, 몰입에서는 도구 소환 버튼까지 */}
-      <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-4">
-        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl border border-[var(--line)] bg-[var(--panel)] px-4 py-2 text-xs font-semibold text-[#64706a] shadow-lg">
+      {/* 하단 커맨드 바 — 통계·목표를 한 줄로, 몰입에서는 도구 소환 버튼까지.
+          포커스에서는 아래로 가라앉으며 사라진다. */}
+      <div
+        className={clsx(
+          "pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-4 transition-[opacity,transform] duration-300 ease-in-out",
+          focusMode && "translate-y-6 opacity-0",
+        )}
+      >
+        <div
+          className={clsx(
+            "flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl border border-[var(--line)] bg-[var(--panel)] px-4 py-2 text-xs font-semibold text-[#64706a] shadow-lg",
+            focusMode ? "pointer-events-none" : "pointer-events-auto",
+          )}
+        >
           {settings.showCharacterCount ? (
             <span>
               <b className="font-bold text-[#1d2320]">
@@ -1305,17 +1588,18 @@ export function WritingWorkspace({
     </section>
   );
 
-  if (focusMode) {
+  // 리디자인에서는 포커스도 같은 레이아웃 시스템 안에서 처리한다(트리 교체 없음).
+  if (focusMode && !WRITE_REDESIGN) {
     return (
       <VoiceMicProvider>
-        <FocusModeShell onExit={() => setFocusMode(false)}>
+        <FocusModeShell onExit={exitFocusMode}>
           {manuscriptEditor}
         </FocusModeShell>
       </VoiceMicProvider>
     );
   }
 
-  const companionPanel = hasCompanion ? (
+  const companionPanel = WRITE_REDESIGN || hasCompanion ? (
     <CompanionPanel
       busy={busy}
       chapterLoadError={chapterLoadError}
@@ -1323,7 +1607,6 @@ export function WritingWorkspace({
       companionView={companionView}
       dirty={dirty}
       draft={draft}
-      insight={insight}
       lastSavedAt={lastSavedAt}
       loadingManuscriptId={loadingManuscriptId}
       manuscripts={chapterList}
@@ -1353,7 +1636,7 @@ export function WritingWorkspace({
   const editorStyle = hasDockedCompanion
     ? { flex: "1 1 0%" }
     : undefined;
-  const splitHandle = hasDockedCompanion ? (
+  const splitHandle = WRITE_REDESIGN || hasDockedCompanion ? (
     <SplitHandle
       dragging={draggingSplit}
       onKeyDown={handleSplitKeyDown}
@@ -1364,6 +1647,8 @@ export function WritingWorkspace({
       value={companionPercent}
     />
   ) : null;
+  // 도크 열림 상태 — 포커스에서는 도구 모드였더라도 닫힌다.
+  const dockOpen = workspaceMode === "tools" && !focusMode;
 
   return (
     <VoiceMicProvider>
@@ -1375,7 +1660,39 @@ export function WritingWorkspace({
         ref={wordInputRef}
         type="file"
       />
-      {WRITE_REDESIGN ? redesignTopBar : commandBar}
+      {WRITE_REDESIGN ? (
+        /* 포커스에서 상단 바는 높이가 접히며 위로 밀려 나간다 (마운트 유지) */
+        <div
+          className={clsx(
+            "grid transition-[grid-template-rows,opacity,margin] duration-300 ease-in-out",
+            focusMode
+              ? "mb-0 [grid-template-rows:0fr] opacity-0"
+              : "mb-4 [grid-template-rows:1fr]",
+          )}
+        >
+          <div className={clsx("min-h-0", focusMode && "overflow-hidden")}>
+            {redesignTopBar}
+          </div>
+        </div>
+      ) : (
+        commandBar
+      )}
+
+      {WRITE_REDESIGN ? (
+        <button
+          className={clsx(
+            "fixed right-6 top-6 z-50 inline-flex h-9 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-4 text-xs font-bold text-[var(--foreground)] shadow-lg transition-opacity duration-300",
+            focusMode ? "opacity-100 delay-150" : "pointer-events-none opacity-0",
+          )}
+          onClick={exitFocusMode}
+          type="button"
+        >
+          포커스 종료
+          <kbd className="rounded border border-[var(--line)] px-1 text-[10px] font-semibold text-[var(--muted)]">
+            Esc
+          </kbd>
+        </button>
+      ) : null}
 
       {importError ? (
         <div className="mb-4 rounded-xl border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]">
@@ -1389,6 +1706,39 @@ export function WritingWorkspace({
           role="alert"
         >
           {analysisError}
+        </div>
+      ) : null}
+
+      {saveConflict ? (
+        <div
+          className="mb-4 flex flex-col gap-3 rounded-xl border border-[#e1a7a7] bg-[#fff7f7] px-4 py-3 text-sm text-[#7b2828] md:flex-row md:items-center md:justify-between"
+          role="alert"
+        >
+          <div>
+            <p className="font-bold">동시 편집 충돌을 감지했습니다.</p>
+            <p className="mt-1 leading-6">
+              서버 revision {saveConflict.currentRevision}이 먼저 저장되었습니다. 이
+              브라우저의 내용은 임시 복구본에 보관되어 자동으로 덮어쓰지 않습니다.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button
+              className="inline-flex h-9 items-center justify-center rounded-md border border-[#d8a1a1] bg-white px-3 text-sm font-semibold"
+              disabled={busy !== null}
+              onClick={() => void loadServerVersionAfterConflict()}
+              type="button"
+            >
+              서버 버전 불러오기
+            </button>
+            <button
+              className="inline-flex h-9 items-center justify-center rounded-md bg-[#8d3030] px-3 text-sm font-semibold text-white"
+              disabled={busy !== null}
+              onClick={keepLocalDraftAfterConflict}
+              type="button"
+            >
+              내 내용을 새 버전으로 저장
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -1437,18 +1787,34 @@ export function WritingWorkspace({
         >
           <div className="min-w-0 flex-1">{redesignEditorPanel}</div>
 
-          {workspaceMode === "tools" && companionPanel ? (
+          {companionPanel ? (
             <>
-              <div className="hidden xl:contents">{splitHandle}</div>
-              {/* 도크: 넓은 화면에선 우측 고정, 임계폭(xl) 아래에선 본문을 밀지 않고 오버레이 */}
+              {/* 분할 핸들도 도크와 함께 폭이 접힌다 */}
               <div
-                className="min-w-0 max-xl:fixed max-xl:bottom-6 max-xl:right-3 max-xl:top-20 max-xl:z-40 max-xl:flex max-xl:w-[min(380px,calc(100vw-2.5rem))] max-xl:flex-col max-xl:gap-2 xl:sticky xl:top-4 xl:min-w-[300px] xl:self-start"
-                style={companionStyle}
+                className={clsx(
+                  "hidden overflow-hidden transition-[width] duration-300 ease-in-out xl:flex xl:self-stretch",
+                  dockOpen ? "w-3" : "w-0",
+                )}
+              >
+                {splitHandle}
+              </div>
+              {/* 도크: 넓은 화면에선 우측 고정(닫힐 때 서랍처럼 폭이 접힘),
+                  임계폭(xl) 아래에선 본문을 밀지 않고 오버레이(슬라이드 인/아웃) */}
+              <div
+                className={clsx(
+                  "min-w-0 transition-[flex-basis,min-width,transform,opacity] duration-300 ease-in-out",
+                  "max-xl:fixed max-xl:bottom-6 max-xl:right-3 max-xl:top-20 max-xl:z-40 max-xl:flex max-xl:w-[min(380px,calc(100vw-2.5rem))] max-xl:flex-col max-xl:gap-2",
+                  "xl:sticky xl:top-4 xl:self-start xl:overflow-hidden",
+                  dockOpen
+                    ? "xl:min-w-[300px]"
+                    : "max-xl:pointer-events-none max-xl:translate-x-[calc(100%+1.5rem)] max-xl:opacity-0 xl:min-w-0",
+                )}
+                style={dockOpen ? companionStyle : { flex: "0 0 0%" }}
               >
                 <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[#d9e7e4] px-2.5 py-1 text-[11px] font-bold text-[#133f42] shadow-sm xl:hidden">
                   오버레이 — 본문 폭 보호
                 </span>
-                <div className="max-xl:min-h-0 max-xl:flex-1 max-xl:overflow-hidden max-xl:rounded-2xl max-xl:shadow-2xl">
+                <div className="max-xl:min-h-0 max-xl:flex-1 max-xl:overflow-hidden max-xl:rounded-2xl max-xl:shadow-2xl xl:h-full xl:min-w-[300px]">
                   {companionPanel}
                 </div>
               </div>
@@ -1553,7 +1919,6 @@ function CompanionPanel({
   getFullEditorText,
   getSelectedEditorText,
   imageReference,
-  insight,
   layout,
   lastSavedAt,
   loadingManuscriptId,
@@ -1584,7 +1949,6 @@ function CompanionPanel({
   getFullEditorText: () => string;
   getSelectedEditorText: () => string;
   imageReference: ImageReference;
-  insight: StoryInsightData | null;
   layout: "drawer" | "side";
   lastSavedAt: string | null;
   loadingManuscriptId: string | null;
@@ -1685,12 +2049,12 @@ function CompanionPanel({
             reference={imageReference}
             onChange={onImageReferenceChange}
           />
-        ) : companionView === "insight" ? (
-          <StoryInsightPanel insight={insight} />
+        ) : companionView === "analysis" ||
+          companionView === "insight" ||
+          companionView === "assistant" ? (
+          <WritingAssistantPanel text={draft.body} />
         ) : companionView === "settings" ? (
           <EditorSettingsPanel onChange={onSettingsChange} settings={settings} />
-        ) : companionView === "assistant" ? (
-          <WritingAssistantPanel text={draft.body} />
         ) : companionView === "voice" ? (
           <VoiceDraftPanel
             disabled={busy !== null}
@@ -1732,26 +2096,25 @@ function CompanionTabs({
     views: Array<{ label: string; value: CompanionView }>;
   }> = [
     {
-      label: "작가 자료",
+      label: "",
       views: [
-        { label: "챕터", value: "chapters" },
         { label: "메모", value: "memo" },
-        { label: "이미지 참고", value: "image" },
-        { label: "문서 설정", value: "settings" },
-      ],
-    },
-    {
-      label: "분석 자료",
-      views: [{ label: "AI 인사이트", value: "insight" }],
-    },
-    {
-      label: "쓰기 도구",
-      views: [
         { label: "문장 점검", value: "assistant" },
-        { label: "음성 입력", value: "voice" },
-        { label: "읽어주기", value: "reader" },
+        { label: "설정", value: "settings" },
       ],
     },
+    ...(FOCUS_MVP
+      ? []
+      : [
+          {
+            label: "도구",
+            views: [
+              { label: "이미지 참고", value: "image" as const },
+              { label: "음성 입력", value: "voice" as const },
+              { label: "읽어주기", value: "reader" as const },
+            ],
+          },
+        ]),
   ];
   const visibleGroups = FOCUS_MVP
     ? groups
@@ -1768,10 +2131,15 @@ function CompanionTabs({
     return (
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         {visibleGroups.map((group) => (
-          <div className="flex flex-wrap items-center gap-1.5" key={group.label}>
-            <span className="mr-0.5 text-[11px] font-bold text-[var(--muted)]">
-              {group.label}
-            </span>
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            key={group.label || "primary"}
+          >
+            {group.label ? (
+              <span className="mr-0.5 text-[11px] font-bold text-[var(--muted)]">
+                {group.label}
+              </span>
+            ) : null}
             {group.views.map((tab) => (
               <button
                 aria-pressed={activeView === tab.value}
@@ -1797,10 +2165,12 @@ function CompanionTabs({
   return (
     <div className="mt-4 space-y-3">
       {visibleGroups.map((group) => (
-        <div key={group.label}>
-          <p className="mb-1.5 text-[11px] font-bold text-[var(--muted)]">
-            {group.label}
-          </p>
+        <div key={group.label || "primary"}>
+          {group.label ? (
+            <p className="mb-1.5 text-[11px] font-bold text-[var(--muted)]">
+              {group.label}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-1 rounded-md bg-[var(--panel-soft)] p-1 text-sm font-semibold">
             {group.views.map((tab) => (
               <button
@@ -2284,37 +2654,64 @@ function ChapterDropdown({
 
 function ModeSwitch({
   compact = false,
+  focusActive = false,
   mode,
   onChange,
+  onFocusMode,
 }: {
   compact?: boolean;
+  focusActive?: boolean;
   mode: WorkspaceMode;
   onChange: (mode: WorkspaceMode) => void;
+  onFocusMode: () => void;
 }) {
-  const options: Array<{ label: string; shortLabel: string; value: WorkspaceMode }> = [
-    { label: "몰입 집필", shortLabel: "몰입", value: "immersive" },
+  const options: Array<{
+    label: string;
+    shortLabel: string;
+    value: WorkspaceMode | "focus";
+  }> = [
     { label: "도구", shortLabel: "도구", value: "tools" },
+    { label: "몰입 집필", shortLabel: "몰입", value: "immersive" },
+    { label: "포커스 모드", shortLabel: "포커스", value: "focus" },
   ];
 
   return (
     <div className="inline-flex items-center gap-0.5 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] p-1">
-      {options.map((option) => (
-        <button
-          aria-pressed={mode === option.value}
-          className={clsx(
-            "rounded-full px-3 py-1.5 text-xs font-bold transition",
-            mode === option.value
-              ? "bg-[#d9e7e4] text-[#133f42]"
-              : "text-[var(--muted)] hover:text-[#25302b]",
-          )}
-          key={option.value}
-          onClick={() => onChange(option.value)}
-          title={`${option.label} (Ctrl+K로 전환)`}
-          type="button"
-        >
-          {compact ? option.shortLabel : option.label}
-        </button>
-      ))}
+      {options.map((option) => {
+        const active =
+          option.value === "focus"
+            ? focusActive
+            : !focusActive && mode === option.value;
+
+        return (
+          <button
+            aria-pressed={active}
+            className={clsx(
+              "rounded-full px-3 py-1.5 text-xs font-bold transition",
+              active
+                ? "bg-[#d9e7e4] text-[#133f42]"
+                : "text-[var(--muted)] hover:text-[#25302b]",
+            )}
+            key={option.value}
+            onClick={() => {
+              if (option.value === "focus") {
+                onFocusMode();
+                return;
+              }
+
+              onChange(option.value);
+            }}
+            title={
+              option.value === "focus"
+                ? "포커스 모드 (Esc로 종료)"
+                : `${option.label} (Ctrl+K로 전환)`
+            }
+            type="button"
+          >
+            {compact ? option.shortLabel : option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -2323,7 +2720,6 @@ function WorkspaceMoreMenu({
   busy,
   onAnalyzeChapter,
   onAnalyzeProject,
-  onFocusMode,
   onImportWord,
   onOpenReport,
   onSave,
@@ -2331,7 +2727,6 @@ function WorkspaceMoreMenu({
   busy: BusyState;
   onAnalyzeChapter: () => void;
   onAnalyzeProject: () => void;
-  onFocusMode: () => void;
   onImportWord: () => void;
   onOpenReport: () => void;
   onSave: () => void;
@@ -2396,12 +2791,6 @@ function WorkspaceMoreMenu({
             Word 가져오기
           </MenuItem>
           <MenuItem
-            icon={<Focus aria-hidden="true" className="h-4 w-4" />}
-            onClick={() => runAndClose(onFocusMode)}
-          >
-            포커스 모드
-          </MenuItem>
-          <MenuItem
             disabled={busy !== null}
             icon={<Save aria-hidden="true" className="h-4 w-4" />}
             onClick={() => runAndClose(onSave)}
@@ -2435,15 +2824,40 @@ function ChapterMemoPanel({
 }) {
   return (
     <div className="space-y-3">
-      <section className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] p-4">
-        <h2 className="font-bold">작업 상태</h2>
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <Stat label="글자 수" value={formatNumber(characterCount)} />
-          <Stat label="문단" value={formatNumber(paragraphCount)} />
-          <Stat label="챕터" value={formatNumber(manuscriptCount)} />
-          <Stat label="상태" value={dirty ? "수정 중" : "저장됨"} />
-        </dl>
-        <p className="mt-3 text-xs text-[var(--muted)]">
+      <section
+        aria-label="작업 상태"
+        className="rounded-lg border border-[var(--line)] bg-[#f7f9f7] px-3 py-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-[var(--muted)]">
+          <p className="flex flex-wrap items-center gap-1.5">
+            <span>
+              <b className="font-bold text-[var(--foreground)]">
+                {formatNumber(characterCount)}
+              </b>
+              자
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <b className="font-bold text-[var(--foreground)]">
+                {formatNumber(paragraphCount)}
+              </b>
+              문단
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>총 {formatNumber(manuscriptCount)}챕터</span>
+          </p>
+          <span
+            className={clsx(
+              "rounded-full px-2 py-1 text-[11px] font-bold",
+              dirty
+                ? "bg-[#fff1d6] text-[#8a5b13]"
+                : "bg-[#d9e7e4] text-[#133f42]",
+            )}
+          >
+            {dirty ? "수정 중" : "저장됨"}
+          </span>
+        </div>
+        <p className="mt-1.5 text-[11px] text-[var(--muted)]">
           {lastSavedAt
             ? `마지막 저장 ${formatSavedAt(lastSavedAt)}`
             : selectedManuscript
@@ -2478,62 +2892,13 @@ function makeDraft(
     contentJson,
     manuscriptId: manuscript?.id ?? null,
     memo: manuscript?.memo ?? "",
+    revision: manuscript?.revision ?? null,
     title: manuscript?.title ?? `${nextChapterNumber}장 초안`,
   };
 }
 
 function makeDraftBackupKey(projectId: string, manuscriptId: string | null) {
   return `editory:write-draft-backup:${projectId}:${manuscriptId ?? "new"}`;
-}
-
-function readDraftBackup(key: string): DraftBackup | null {
-  const stored = window.localStorage.getItem(key);
-
-  if (!stored) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(stored) as Partial<DraftBackup>;
-
-    if (!parsed.draft || typeof parsed.savedAt !== "string") {
-      return null;
-    }
-
-    return {
-      draft: {
-        body: typeof parsed.draft.body === "string" ? parsed.draft.body : "",
-        chapterNumber:
-          typeof parsed.draft.chapterNumber === "number"
-            ? parsed.draft.chapterNumber
-            : 1,
-        contentHtml:
-          typeof parsed.draft.contentHtml === "string"
-            ? parsed.draft.contentHtml
-            : "",
-        contentJson:
-          typeof parsed.draft.contentJson === "string"
-            ? parsed.draft.contentJson
-            : "",
-        manuscriptId:
-          typeof parsed.draft.manuscriptId === "string"
-            ? parsed.draft.manuscriptId
-            : null,
-        memo: typeof parsed.draft.memo === "string" ? parsed.draft.memo : "",
-        title:
-          typeof parsed.draft.title === "string" ? parsed.draft.title : "임시 백업",
-      },
-      editorSettings:
-        typeof parsed.editorSettings === "string" ? parsed.editorSettings : "{}",
-      savedAt: parsed.savedAt,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeDraftBackup(key: string, backup: DraftBackup) {
-  window.localStorage.setItem(key, JSON.stringify(backup));
 }
 
 function isSessionExpiredSaveError(error: unknown) {
@@ -2576,15 +2941,6 @@ function makeEditorSnapshot(editor: Editor): RichEditorSnapshot {
     contentHtml: editor.getHTML(),
     contentJson: JSON.stringify(editor.getJSON()),
   };
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md bg-white p-3">
-      <dt className="text-xs font-bold text-[#6b746f]">{label}</dt>
-      <dd className="mt-1 font-semibold text-[#25302b]">{value}</dd>
-    </div>
-  );
 }
 
 function plainTextToTiptapContent(value: string): JSONContent[] {
@@ -2659,6 +3015,7 @@ function isLayoutMode(value: string | null): value is LayoutMode {
 
 function isCompanionView(value: string | null): value is CompanionView {
   return (
+    value === "analysis" ||
     value === "chapters" ||
     value === "insight" ||
     value === "settings" ||
@@ -2667,6 +3024,12 @@ function isCompanionView(value: string | null): value is CompanionView {
     value === "assistant" ||
     value === "voice" ||
     value === "reader"
+  );
+}
+
+function isConflictSaveError(error: unknown) {
+  return (
+    error instanceof Error && error.name === "ManuscriptSaveConflictError"
   );
 }
 
