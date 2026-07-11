@@ -5,8 +5,20 @@ import Placeholder from "@tiptap/extension-placeholder";
 import TextAlign from "@tiptap/extension-text-align";
 import Underline from "@tiptap/extension-underline";
 import { EditorContent, type Editor, type JSONContent, useEditor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
+import {
+  Bold,
+  Eraser,
+  Italic,
+  List,
+  ListOrdered,
+  Quote,
+  Strikethrough,
+  Underline as UnderlineIcon,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { ToolbarButton } from "@/components/editor/toolbar-button";
 import type { EditorSettings } from "@/lib/editor-settings";
 
 export type RichEditorSnapshot = {
@@ -16,6 +28,7 @@ export type RichEditorSnapshot = {
 };
 
 export function RichManuscriptEditor({
+  bubbleToolbar = false,
   initialContent,
   onChange,
   onEditorReady,
@@ -23,6 +36,7 @@ export function RichManuscriptEditor({
   onSaveShortcut,
   settings,
 }: {
+  bubbleToolbar?: boolean;
   initialContent: JSONContent | string;
   onChange: (snapshot: RichEditorSnapshot) => void;
   onEditorReady: (editor: Editor | null) => void;
@@ -103,6 +117,71 @@ export function RichManuscriptEditor({
 
   return (
     <div className="story-editor-shell" style={style}>
+      {bubbleToolbar && editor ? (
+        <BubbleMenu
+          className="flex items-center gap-0.5 rounded-xl border border-[var(--line)] bg-white p-1 shadow-xl"
+          editor={editor}
+          options={{ offset: 8, placement: "top" }}
+        >
+          <ToolbarButton
+            active={editor.isActive("bold")}
+            label="굵게"
+            onClick={() => editor.chain().focus().toggleBold().run()}
+          >
+            <Bold aria-hidden="true" className="h-4 w-4" />
+          </ToolbarButton>
+          <ToolbarButton
+            active={editor.isActive("italic")}
+            label="기울임"
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+          >
+            <Italic aria-hidden="true" className="h-4 w-4" />
+          </ToolbarButton>
+          <ToolbarButton
+            active={editor.isActive("underline")}
+            label="밑줄"
+            onClick={() => editor.chain().focus().toggleUnderline().run()}
+          >
+            <UnderlineIcon aria-hidden="true" className="h-4 w-4" />
+          </ToolbarButton>
+          <ToolbarButton
+            active={editor.isActive("strike")}
+            label="취소선"
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+          >
+            <Strikethrough aria-hidden="true" className="h-4 w-4" />
+          </ToolbarButton>
+          <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-[var(--line)]" />
+          <ToolbarButton
+            active={editor.isActive("blockquote")}
+            label="인용"
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
+          >
+            <Quote aria-hidden="true" className="h-4 w-4" />
+          </ToolbarButton>
+          <ToolbarButton
+            active={editor.isActive("bulletList")}
+            label="글머리 목록"
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+          >
+            <List aria-hidden="true" className="h-4 w-4" />
+          </ToolbarButton>
+          <ToolbarButton
+            active={editor.isActive("orderedList")}
+            label="번호 목록"
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+          >
+            <ListOrdered aria-hidden="true" className="h-4 w-4" />
+          </ToolbarButton>
+          <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-[var(--line)]" />
+          <ToolbarButton
+            label="서식 지우기"
+            onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
+          >
+            <Eraser aria-hidden="true" className="h-4 w-4" />
+          </ToolbarButton>
+        </BubbleMenu>
+      ) : null}
       <EditorContent editor={editor} />
     </div>
   );

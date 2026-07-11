@@ -7,12 +7,14 @@ import {
   ArrowLeftRight,
   BarChart3,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
   FilePlus2,
   FileUp,
   Focus,
   LoaderCircle,
+  MoreHorizontal,
   PanelLeft,
   PanelRight,
   PanelTopOpen,
@@ -56,12 +58,13 @@ import { WritingStatsBar } from "@/components/editor/writing-stats-bar";
 import { TextToSpeechControls } from "@/components/voice/TextToSpeechControls";
 import { VoiceDraftPanel } from "@/components/voice/VoiceDraftPanel";
 import { VoiceMicProvider } from "@/components/voice/voice-mic-context";
+import { SIDEBAR_COLLAPSE_EVENT } from "@/components/project-shell";
 import { withBasePath } from "@/lib/base-path";
 import {
   parseEditorSettings,
   type EditorSettings,
 } from "@/lib/editor-settings";
-import { FOCUS_MVP } from "@/lib/feature-flags";
+import { FOCUS_MVP, WRITE_REDESIGN } from "@/lib/feature-flags";
 import { countCharacters, formatNumber } from "@/lib/format";
 
 type WritingManuscriptSummary = {
@@ -114,6 +117,8 @@ type BusyState =
   | "import"
   | "load";
 type LayoutMode = "draft" | "drawer" | "splitLeft" | "splitRight";
+// 리디자인의 두 모드. 몰입 집필 = 원고만(draft), 도구 = 우측 도크(splitRight).
+type WorkspaceMode = "immersive" | "tools";
 type CompanionView =
   | "chapters"
   | "insight"
@@ -194,7 +199,9 @@ export function WritingWorkspace({
   const storageLoadedRef = useRef(false);
   const imageReferenceLoadedKeyRef = useRef<string | null>(null);
   const [focusMode, setFocusMode] = useState(false);
-  const [layoutMode, setLayoutModeState] = useState<LayoutMode>("drawer");
+  const [layoutMode, setLayoutModeState] = useState<LayoutMode>(
+    WRITE_REDESIGN ? "splitRight" : "drawer",
+  );
   const [companionView, setCompanionViewState] =
     useState<CompanionView>("chapters");
   const [companionPercent, setCompanionPercent] = useState(38);
@@ -254,7 +261,10 @@ export function WritingWorkspace({
       );
 
       if (isLayoutMode(storedLayout)) {
-        setLayoutModeState(storedLayout);
+        // 리디자인에서는 몰입(draft)/도구(splitRight) 두 모드만 사용한다.
+        setLayoutModeState(
+          WRITE_REDESIGN && storedLayout !== "draft" ? "splitRight" : storedLayout,
+        );
       }
 
       if (isCompanionView(storedCompanionView)) {
@@ -446,9 +456,17 @@ export function WritingWorkspace({
     setCompanionViewState(isVisibleCompanionView(nextView) ? nextView : "chapters");
 
     if (layoutMode === "draft") {
-      setLayoutModeState("drawer");
+      setLayoutModeState(WRITE_REDESIGN ? "splitRight" : "drawer");
     }
 
+    setOpenMenu(null);
+  }
+
+  const workspaceMode: WorkspaceMode =
+    layoutMode === "draft" ? "immersive" : "tools";
+
+  function setWorkspaceMode(nextMode: WorkspaceMode) {
+    setLayoutModeState(nextMode === "immersive" ? "draft" : "splitRight");
     setOpenMenu(null);
   }
 
@@ -959,6 +977,50 @@ export function WritingWorkspace({
     return () => window.clearTimeout(timer);
   }, [busy, dirty, draft, persistDraft, saveError, settings]);
 
+  useEffect(() => {
+    if (!WRITE_REDESIGN) {
+      return;
+    }
+
+    // 몰입 모드에서는 좌측 프로젝트 네비를 레일로 접는다.
+    window.dispatchEvent(
+      new CustomEvent(SIDEBAR_COLLAPSE_EVENT, {
+        detail: { collapsed: workspaceMode === "immersive" },
+      }),
+    );
+  }, [workspaceMode]);
+
+  useEffect(() => {
+    if (!WRITE_REDESIGN) {
+      return;
+    }
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent(SIDEBAR_COLLAPSE_EVENT, { detail: { collapsed: false } }),
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!WRITE_REDESIGN) {
+      return;
+    }
+
+    function handleModeShortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setLayoutModeState((current) =>
+          current === "draft" ? "splitRight" : "draft",
+        );
+      }
+    }
+
+    window.addEventListener("keydown", handleModeShortcut);
+
+    return () => window.removeEventListener("keydown", handleModeShortcut);
+  }, []);
+
   const commandBar = (
     <header className="mb-4 rounded-2xl border border-[var(--line)] bg-white px-3 py-3 shadow-sm">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -1100,9 +1162,52 @@ export function WritingWorkspace({
     </header>
   );
 
+  const redesignTopBar = (
+    <header className="relative z-30 mb-4 flex items-center gap-2 rounded-2xl border border-[var(--line)] bg-white px-2.5 py-2 shadow-sm">
+      <ChapterDropdown
+        busy={busy}
+        chapters={chapterList}
+        currentChapterNumber={draft.chapterNumber}
+        currentTitle={draft.title}
+        loadingManuscriptId={loadingManuscriptId}
+        onCreateChapter={handleCreateChapter}
+        onImportWord={handleOpenWordImport}
+        onSelectChapter={selectManuscript}
+        selectedId={selectedId}
+      />
+
+      <div className="min-w-2 flex-1" />
+
+      <div className="hidden md:block">
+        <ModeSwitch mode={workspaceMode} onChange={setWorkspaceMode} />
+      </div>
+
+      <div className="min-w-2 flex-1" />
+
+      <div className="hidden sm:block">
+        <SaveStatusBadge label={saveError ?? undefined} status={saveStatus} />
+      </div>
+
+      <div className="md:hidden">
+        <ModeSwitch compact mode={workspaceMode} onChange={setWorkspaceMode} />
+      </div>
+
+      <WorkspaceMoreMenu
+        busy={busy}
+        onAnalyzeChapter={handleAnalyzeChapter}
+        onAnalyzeProject={handleAnalyzeProject}
+        onFocusMode={() => setFocusMode(true)}
+        onImportWord={handleOpenWordImport}
+        onOpenReport={() => router.push(`${projectBasePath}/analysis`)}
+        onSave={handleSave}
+      />
+    </header>
+  );
+
   const manuscriptEditor = (
     <div className={settings.typewriterMode ? "story-typewriter-mode" : ""}>
       <RichManuscriptEditor
+        bubbleToolbar={WRITE_REDESIGN}
         initialContent={initialContent}
         key={editorSeed.key}
         onChange={handleEditorChange}
@@ -1139,6 +1244,64 @@ export function WritingWorkspace({
         paragraphCount={paragraphCount}
         showCharacterCount={settings.showCharacterCount}
       />
+    </section>
+  );
+
+  const readingMinutes = Math.max(1, Math.ceil(characterCount / 550));
+  const redesignEditorPanel = (
+    <section className="min-w-0 rounded-2xl border border-[var(--line)] bg-white shadow-sm">
+      {workspaceMode === "tools" ? (
+        <EditorToolbar busy={busy} editor={editor} />
+      ) : null}
+
+      <div className="border-b border-[var(--line)] px-5 py-4">
+        <input
+          aria-label="챕터 제목"
+          className="w-full border-0 bg-transparent p-0 text-2xl font-bold outline-none"
+          maxLength={160}
+          onChange={(event) => updateDraft({ title: event.target.value })}
+          placeholder="챕터 제목"
+          value={draft.title}
+        />
+      </div>
+
+      {manuscriptEditor}
+
+      {/* 하단 커맨드 바 — 통계·목표를 한 줄로, 몰입에서는 도구 소환 버튼까지 */}
+      <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-4">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl border border-[var(--line)] bg-[var(--panel)] px-4 py-2 text-xs font-semibold text-[#64706a] shadow-lg">
+          {settings.showCharacterCount ? (
+            <span>
+              <b className="font-bold text-[#1d2320]">
+                {formatNumber(characterCount)}
+              </b>
+              자
+            </span>
+          ) : null}
+          <span>
+            <b className="font-bold text-[#1d2320]">
+              {formatNumber(paragraphCount)}
+            </b>
+            문단
+          </span>
+          <span>예상 읽기 {readingMinutes}분</span>
+          {workspaceMode === "immersive" ? (
+            <>
+              <span aria-hidden="true" className="h-4 w-px bg-[var(--line)]" />
+              <button
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#d9e7e4] px-2.5 py-1.5 text-xs font-bold text-[#133f42] transition hover:bg-[#cfe0dc]"
+                onClick={() => setWorkspaceMode("tools")}
+                type="button"
+              >
+                도구 열기
+                <kbd className="rounded border border-current px-1 text-[10px] font-semibold opacity-70">
+                  Ctrl K
+                </kbd>
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
     </section>
   );
 
@@ -1183,6 +1346,7 @@ export function WritingWorkspace({
       settings={settings}
       layout={layoutMode === "drawer" ? "drawer" : "side"}
       onImageReferenceChange={setImageReference}
+      variant={WRITE_REDESIGN ? "dock" : "legacy"}
     />
   ) : null;
   const companionStyle = { flex: `0 0 ${companionPercent}%` };
@@ -1211,7 +1375,7 @@ export function WritingWorkspace({
         ref={wordInputRef}
         type="file"
       />
-      {commandBar}
+      {WRITE_REDESIGN ? redesignTopBar : commandBar}
 
       {importError ? (
         <div className="mb-4 rounded-xl border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]">
@@ -1255,7 +1419,7 @@ export function WritingWorkspace({
         </div>
       ) : null}
 
-      {layoutMode === "drawer" && companionPanel ? (
+      {!WRITE_REDESIGN && layoutMode === "drawer" && companionPanel ? (
         <div
           aria-label={`${companionLabels[companionView]} 보조창`}
           className="writing-companion-drawer mb-3"
@@ -1266,39 +1430,66 @@ export function WritingWorkspace({
         </div>
       ) : null}
 
-      <div
-        className={clsx(
-          "flex flex-col gap-3 md:gap-1",
-          hasDockedCompanion && "md:flex-row md:items-stretch",
-        )}
-        ref={splitRef}
-      >
-        {layoutMode === "splitLeft" && companionPanel ? (
-          <div
-            className="min-w-0 md:sticky md:top-4 md:self-start md:min-w-[280px]"
-            style={companionStyle}
-          >
-            {companionPanel}
-          </div>
-        ) : null}
+      {WRITE_REDESIGN ? (
+        <div
+          className="flex flex-col gap-3 xl:flex-row xl:items-stretch xl:gap-1"
+          ref={splitRef}
+        >
+          <div className="min-w-0 flex-1">{redesignEditorPanel}</div>
 
-        {layoutMode === "splitLeft" ? splitHandle : null}
-
-        <div className="min-w-0 flex-1" style={editorStyle}>
-          {editorPanel}
+          {workspaceMode === "tools" && companionPanel ? (
+            <>
+              <div className="hidden xl:contents">{splitHandle}</div>
+              {/* 도크: 넓은 화면에선 우측 고정, 임계폭(xl) 아래에선 본문을 밀지 않고 오버레이 */}
+              <div
+                className="min-w-0 max-xl:fixed max-xl:bottom-6 max-xl:right-3 max-xl:top-20 max-xl:z-40 max-xl:flex max-xl:w-[min(380px,calc(100vw-2.5rem))] max-xl:flex-col max-xl:gap-2 xl:sticky xl:top-4 xl:min-w-[300px] xl:self-start"
+                style={companionStyle}
+              >
+                <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[#d9e7e4] px-2.5 py-1 text-[11px] font-bold text-[#133f42] shadow-sm xl:hidden">
+                  오버레이 — 본문 폭 보호
+                </span>
+                <div className="max-xl:min-h-0 max-xl:flex-1 max-xl:overflow-hidden max-xl:rounded-2xl max-xl:shadow-2xl">
+                  {companionPanel}
+                </div>
+              </div>
+            </>
+          ) : null}
         </div>
+      ) : (
+        <div
+          className={clsx(
+            "flex flex-col gap-3 md:gap-1",
+            hasDockedCompanion && "md:flex-row md:items-stretch",
+          )}
+          ref={splitRef}
+        >
+          {layoutMode === "splitLeft" && companionPanel ? (
+            <div
+              className="min-w-0 md:sticky md:top-4 md:self-start md:min-w-[280px]"
+              style={companionStyle}
+            >
+              {companionPanel}
+            </div>
+          ) : null}
 
-        {layoutMode === "splitRight" ? splitHandle : null}
+          {layoutMode === "splitLeft" ? splitHandle : null}
 
-        {layoutMode === "splitRight" && companionPanel ? (
-          <div
-            className="min-w-0 md:sticky md:top-4 md:self-start md:min-w-[280px]"
-            style={companionStyle}
-          >
-            {companionPanel}
+          <div className="min-w-0 flex-1" style={editorStyle}>
+            {editorPanel}
           </div>
-        ) : null}
-      </div>
+
+          {layoutMode === "splitRight" ? splitHandle : null}
+
+          {layoutMode === "splitRight" && companionPanel ? (
+            <div
+              className="min-w-0 md:sticky md:top-4 md:self-start md:min-w-[280px]"
+              style={companionStyle}
+            >
+              {companionPanel}
+            </div>
+          ) : null}
+        </div>
+      )}
       </div>
     </VoiceMicProvider>
   );
@@ -1382,6 +1573,7 @@ function CompanionPanel({
   selectedId,
   selectedManuscript,
   settings,
+  variant = "legacy",
 }: {
   busy: BusyState;
   chapterLoadError: string | null;
@@ -1412,6 +1604,7 @@ function CompanionPanel({
   selectedId: string | null;
   selectedManuscript: WritingManuscriptSummary | null;
   settings: EditorSettings;
+  variant?: "legacy" | "dock";
 }) {
   return (
     <aside
@@ -1419,14 +1612,16 @@ function CompanionPanel({
         "flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm",
         layout === "drawer"
           ? "h-[42vh] min-h-[20rem] max-h-[34rem]"
-          : "h-full min-h-[720px] md:h-[calc(100vh-2rem)] md:min-h-0",
+          : variant === "dock"
+            ? "h-full min-h-0 xl:h-[calc(100vh-2rem)]"
+            : "h-full min-h-[720px] md:h-[calc(100vh-2rem)] md:min-h-0",
       )}
     >
       <div className="shrink-0 border-b border-[var(--line)] p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{companionLabels[companionView]}</h2>
           <div className="flex shrink-0 items-center gap-1">
-            {layout === "drawer" ? (
+            {variant === "dock" ? null : layout === "drawer" ? (
               <button
                 className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-bold text-[var(--accent)] transition hover:bg-[var(--panel-soft)]"
                 onClick={onDock}
@@ -1448,7 +1643,11 @@ function CompanionPanel({
               </button>
             )}
             <button
-              aria-label={`${companionLabels[companionView]} ${layout === "drawer" ? "접기" : "닫기"}`}
+              aria-label={
+                variant === "dock"
+                  ? "도크 닫기 (몰입 집필로 전환)"
+                  : `${companionLabels[companionView]} ${layout === "drawer" ? "접기" : "닫기"}`
+              }
               className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--panel-soft)] hover:text-[var(--foreground)]"
               onClick={onClose}
               title={layout === "drawer" ? "접기" : "닫기"}
@@ -1901,6 +2100,318 @@ function MenuItem({
 
 function MenuDivider() {
   return <div className="my-2 h-px bg-[var(--line)]" />;
+}
+
+// 열려 있는 동안 바깥 클릭·Esc로 닫히는 드롭다운 컨테이너 ref.
+function useDismissable(open: boolean, onClose: () => void) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      if (
+        containerRef.current &&
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
+      ) {
+        onCloseRef.current();
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  return containerRef;
+}
+
+function ChapterDropdown({
+  busy,
+  chapters,
+  currentChapterNumber,
+  currentTitle,
+  loadingManuscriptId,
+  onCreateChapter,
+  onImportWord,
+  onSelectChapter,
+  selectedId,
+}: {
+  busy: BusyState;
+  chapters: WritingManuscriptSummary[];
+  currentChapterNumber: number;
+  currentTitle: string;
+  loadingManuscriptId: string | null;
+  onCreateChapter: () => void;
+  onImportWord: () => void;
+  onSelectChapter: (manuscriptId: string) => Promise<void>;
+  selectedId: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useDismissable(open, () => setOpen(false));
+
+  return (
+    <div className="relative min-w-0" ref={containerRef}>
+      <button
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={clsx(
+          "flex min-w-0 max-w-[360px] items-center gap-2 rounded-lg px-2.5 py-2 text-left transition",
+          open ? "bg-[var(--panel-soft)]" : "hover:bg-[var(--panel-soft)]",
+        )}
+        onClick={() => setOpen((current) => !current)}
+        type="button"
+      >
+        <span className="shrink-0 rounded-md bg-[#d9e7e4] px-1.5 py-0.5 text-xs font-bold text-[#133f42]">
+          {currentChapterNumber}장
+        </span>
+        <span className="min-w-0 truncate text-sm font-bold text-[#1d2320]">
+          {currentTitle || "새 챕터"}
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={clsx(
+            "h-4 w-4 shrink-0 text-[var(--muted)] transition",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+
+      {open ? (
+        <div
+          className="absolute left-0 top-full z-40 mt-2 max-h-[26rem] w-80 overflow-auto rounded-xl border border-[var(--line)] bg-white p-1.5 shadow-xl"
+          role="menu"
+        >
+          <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">
+            챕터
+          </p>
+          {chapters.map((chapter) => (
+            <button
+              className={clsx(
+                "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50",
+                chapter.id === selectedId
+                  ? "bg-[#eef7f4] font-bold text-[var(--accent-strong)]"
+                  : "font-semibold text-[#34413b] hover:bg-[var(--panel-soft)]",
+              )}
+              disabled={busy !== null}
+              key={chapter.id}
+              onClick={() => {
+                setOpen(false);
+                void onSelectChapter(chapter.id);
+              }}
+              role="menuitem"
+              type="button"
+            >
+              <Check
+                aria-hidden="true"
+                className={clsx(
+                  "h-4 w-4 shrink-0",
+                  chapter.id === selectedId
+                    ? "text-[var(--accent)]"
+                    : "opacity-0",
+                )}
+              />
+              <span className="min-w-0 flex-1 truncate">
+                {chapter.chapterNumber}장 · {chapter.title}
+              </span>
+              {chapter.id === loadingManuscriptId ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 animate-spin text-[var(--accent)]"
+                />
+              ) : (
+                <span className="shrink-0 text-xs font-medium text-[var(--muted)]">
+                  {formatNumber(chapter.characterCount)}자
+                </span>
+              )}
+            </button>
+          ))}
+          {chapters.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-[var(--muted)]">
+              아직 챕터가 없습니다.
+            </p>
+          ) : null}
+          <MenuDivider />
+          <button
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold text-[var(--accent-strong)] transition hover:bg-[var(--panel-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={busy !== null}
+            onClick={() => {
+              setOpen(false);
+              onCreateChapter();
+            }}
+            role="menuitem"
+            type="button"
+          >
+            <FilePlus2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+            새 챕터 만들기
+          </button>
+          <button
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#34413b] transition hover:bg-[var(--panel-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={busy !== null}
+            onClick={() => {
+              setOpen(false);
+              onImportWord();
+            }}
+            role="menuitem"
+            type="button"
+          >
+            <FileUp aria-hidden="true" className="h-4 w-4 shrink-0" />
+            Word 가져오기
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ModeSwitch({
+  compact = false,
+  mode,
+  onChange,
+}: {
+  compact?: boolean;
+  mode: WorkspaceMode;
+  onChange: (mode: WorkspaceMode) => void;
+}) {
+  const options: Array<{ label: string; shortLabel: string; value: WorkspaceMode }> = [
+    { label: "몰입 집필", shortLabel: "몰입", value: "immersive" },
+    { label: "도구", shortLabel: "도구", value: "tools" },
+  ];
+
+  return (
+    <div className="inline-flex items-center gap-0.5 rounded-full border border-[var(--line)] bg-[var(--panel-soft)] p-1">
+      {options.map((option) => (
+        <button
+          aria-pressed={mode === option.value}
+          className={clsx(
+            "rounded-full px-3 py-1.5 text-xs font-bold transition",
+            mode === option.value
+              ? "bg-[#d9e7e4] text-[#133f42]"
+              : "text-[var(--muted)] hover:text-[#25302b]",
+          )}
+          key={option.value}
+          onClick={() => onChange(option.value)}
+          title={`${option.label} (Ctrl+K로 전환)`}
+          type="button"
+        >
+          {compact ? option.shortLabel : option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function WorkspaceMoreMenu({
+  busy,
+  onAnalyzeChapter,
+  onAnalyzeProject,
+  onFocusMode,
+  onImportWord,
+  onOpenReport,
+  onSave,
+}: {
+  busy: BusyState;
+  onAnalyzeChapter: () => void;
+  onAnalyzeProject: () => void;
+  onFocusMode: () => void;
+  onImportWord: () => void;
+  onOpenReport: () => void;
+  onSave: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useDismissable(open, () => setOpen(false));
+
+  function runAndClose(action: () => void) {
+    setOpen(false);
+    action();
+  }
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <button
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="더보기"
+        className={clsx(
+          "inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--panel-soft)] hover:text-[var(--foreground)]",
+          open && "bg-[var(--panel-soft)] text-[var(--foreground)]",
+        )}
+        onClick={() => setOpen((current) => !current)}
+        title="더보기"
+        type="button"
+      >
+        <MoreHorizontal aria-hidden="true" className="h-5 w-5" />
+      </button>
+
+      {open ? (
+        <div
+          className="absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border border-[var(--line)] bg-white p-2 shadow-xl"
+          role="menu"
+        >
+          <MenuItem
+            cost
+            description="저장 후 현재 챕터를 AI로 분석합니다."
+            disabled={busy !== null}
+            icon={<Sparkles aria-hidden="true" className="h-4 w-4" />}
+            onClick={() => runAndClose(onAnalyzeChapter)}
+          >
+            현재 챕터 분석
+          </MenuItem>
+          <MenuItem
+            cost
+            description="전체 챕터를 AI로 분석하므로 비용이 더 들 수 있습니다."
+            disabled={busy !== null}
+            icon={<BarChart3 aria-hidden="true" className="h-4 w-4" />}
+            onClick={() => runAndClose(onAnalyzeProject)}
+          >
+            전체 프로젝트 분석
+          </MenuItem>
+          <MenuItem onClick={() => runAndClose(onOpenReport)}>
+            최신 리포트 보기
+          </MenuItem>
+          <MenuDivider />
+          <MenuItem
+            disabled={busy !== null}
+            icon={<FileUp aria-hidden="true" className="h-4 w-4" />}
+            onClick={() => runAndClose(onImportWord)}
+          >
+            Word 가져오기
+          </MenuItem>
+          <MenuItem
+            icon={<Focus aria-hidden="true" className="h-4 w-4" />}
+            onClick={() => runAndClose(onFocusMode)}
+          >
+            포커스 모드
+          </MenuItem>
+          <MenuItem
+            disabled={busy !== null}
+            icon={<Save aria-hidden="true" className="h-4 w-4" />}
+            onClick={() => runAndClose(onSave)}
+          >
+            지금 저장
+          </MenuItem>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function ChapterMemoPanel({

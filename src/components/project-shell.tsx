@@ -9,6 +9,10 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 const COLLAPSED_SIDEBAR_WIDTH = 76;
 const MAX_WRITING_SIDEBAR_WIDTH = 320;
 const LABEL_VISIBLE_WIDTH = 176;
+const DEFAULT_EXPANDED_SIDEBAR_WIDTH = 220;
+
+// 쓰기 페이지의 몰입/도구 모드가 좌측 네비를 레일로 접거나 펼 때 쓰는 이벤트.
+export const SIDEBAR_COLLAPSE_EVENT = "editory:sidebar-collapse";
 
 export function ProjectShell({
   children,
@@ -24,6 +28,7 @@ export function ProjectShell({
   const [isResizing, setIsResizing] = useState(false);
   const sidebarResizeHandleRef = useRef<HTMLDivElement | null>(null);
   const sidebarWidthRef = useRef(sidebarWidth);
+  const expandedWidthRef = useRef(DEFAULT_EXPANDED_SIDEBAR_WIDTH);
   const sidebarDragCleanupRef = useRef<(() => void) | null>(null);
   const storageReadyRef = useRef(false);
   const expandedWritingNav = sidebarWidth >= LABEL_VISIBLE_WIDTH;
@@ -57,6 +62,31 @@ export function ProjectShell({
   useEffect(() => {
     return () => {
       sidebarDragCleanupRef.current?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleCollapseEvent(event: Event) {
+      const collapsed = Boolean(
+        (event as CustomEvent<{ collapsed?: boolean }>).detail?.collapsed,
+      );
+
+      if (collapsed) {
+        if (sidebarWidthRef.current > COLLAPSED_SIDEBAR_WIDTH) {
+          expandedWidthRef.current = sidebarWidthRef.current;
+        }
+
+        setSidebarWidth(COLLAPSED_SIDEBAR_WIDTH);
+        return;
+      }
+
+      setSidebarWidth(clampSidebarWidth(expandedWidthRef.current));
+    }
+
+    window.addEventListener(SIDEBAR_COLLAPSE_EVENT, handleCollapseEvent);
+
+    return () => {
+      window.removeEventListener(SIDEBAR_COLLAPSE_EVENT, handleCollapseEvent);
     };
   }, []);
 
