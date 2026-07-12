@@ -84,8 +84,6 @@ import {
   type RecoverableDraft,
 } from "@/lib/manuscript-draft-recovery";
 import {
-  AUTO_KEEP,
-  MANUAL_KEEP,
   MANUAL_SAVE_REQUEST_PREFIX,
 } from "@/lib/manuscript-version-retention";
 
@@ -3321,18 +3319,16 @@ function VersionHistoryPanel({
 
   const sections = [
     {
-      description: `저장 버튼·Ctrl+S로 저장한 시점 — 최대 ${MANUAL_KEEP}개 보관`,
       empty: "저장 버튼이나 Ctrl+S로 저장하면 여기에 보관됩니다.",
       items: versions.filter((version) => !autoVersionKinds.has(version.kind)),
       title: "저장 파일",
     },
     {
-      description: `3분마다 갱신되는 최신 자동 저장 ${AUTO_KEEP}개만 보관`,
       empty: "아직 자동 저장 기록이 없습니다.",
       items: versions.filter(
         (version) => autoVersionKinds.has(version.kind),
       ),
-      title: "임시 저장",
+      title: "자동 저장",
     },
   ];
 
@@ -3384,9 +3380,6 @@ function VersionHistoryPanel({
                     <span className="ml-1.5 text-xs font-semibold text-[var(--muted)]">
                       {section.items.length}
                     </span>
-                  </span>
-                  <span className="mt-0.5 block text-[11px] leading-4 text-[var(--muted)]">
-                    {section.description}
                   </span>
                 </span>
                 <ChevronDown
