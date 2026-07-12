@@ -2,6 +2,14 @@
 
 AI Story Structure Analyzer + Writing Workspace MVP입니다. 원고를 저장하고 로컬 Mock analyzer 또는 OpenAI 기반 LLM analyzer로 스토리라인, 타임라인, 등장인물, 사건 비중, 설정 충돌 후보를 생성합니다. 기본 설정은 외부 API 키 없이 실행되는 Mock analyzer입니다.
 
+## 문서 안내
+
+- 에이전트(Codex/Claude) 작업 규칙: [AGENTS.md](./AGENTS.md)
+- 현재 작업 상태·다음 우선순위: [handoff.md](./handoff.md)
+- 운영·배포·롤백 런북: [docs/OPERATIONS_RUNBOOK.md](./docs/OPERATIONS_RUNBOOK.md)
+- Cafe24 배포 절차: [DEPLOY_CAFE24.md](./DEPLOY_CAFE24.md)
+- 테스터 QA 체크리스트: [TESTER_QA.md](./TESTER_QA.md)
+
 ## 실행
 
 ```bash
@@ -66,6 +74,58 @@ npm run auth:ensure-testers
 - `LlmStoryAnalyzer`로 OpenAI Responses API 구조화 출력 연동 가능
 - 쓰기 우선 워크스페이스(`/projects/[projectId]/write`)
 - `.docx` Word 문서 가져오기 후 리치 텍스트 에디터에서 이어 쓰기
+
+## 폴더 구조
+
+```
+src/
+  app/                       # Next.js App Router 라우트 + 서버 액션
+    actions.ts               # 프로젝트/원고/캐릭터/관계도 서버 액션
+    admin/                   # 관리자 계정 관리 (/admin)
+    api/health/              # 헬스체크 엔드포인트
+    login/  signup/          # 인증 화면 + 액션
+    projects/[projectId]/    # write / manuscripts / characters /
+                             #   relationships / analysis / settings
+  components/                # UI 컴포넌트 (editor/ relationship/ voice/ settings/)
+  lib/                       # 도메인 로직
+    auth.ts session-token.ts project-access.ts rate-limit.ts
+    password-policy.ts safe-secret.ts admin-auth.ts     # 인증·보안
+    data.ts manuscript-persistence.ts                   # 영속화
+    manuscript-draft-recovery.ts manuscript-version-retention.ts
+    analysis/                                            # 스토리 분석기 (Mock/OpenAI)
+    operational-features.ts operational-log.ts           # 운영 제어·로그
+    feature-flags.ts base-path.ts validation.ts word-import.ts
+prisma/
+  schema.prisma              # 14개 모델 (User, Project, Manuscript,
+                             #   ManuscriptVersion, AnalysisRun 등)
+  migrations/                # additive-only 마이그레이션
+scripts/                     # 운영 CLI (백업/복원/테스터 계정/기능 제어)
+tests/                       # tsx --test (security / stability / version-retention)
+docs/                        # 운영 런북, 배포 계획, 목업
+```
+
+## 빌드와 검증
+
+```bash
+npm run dev        # 개발 서버 (http://localhost:3000)
+npm run build      # 프로덕션 빌드
+npm run start      # 프로덕션 실행 (-H 0.0.0.0)
+npm run test       # 단위 테스트 (tsx --test)
+npm run typecheck  # tsc --noEmit
+npm run lint       # eslint
+npm run check      # typecheck + lint + test + build (작업 완료 전 권장)
+```
+
+데이터베이스 스키마를 바꾸면 개발 환경에서는 `npm run prisma:migrate`로 마이그레이션을 만들고, 운영 배포에는 `npm run prisma:deploy`(= `prisma migrate deploy`)만 사용합니다. 마이그레이션은 additive-only 원칙을 지킵니다(상세: [docs/OPERATIONS_RUNBOOK.md](./docs/OPERATIONS_RUNBOOK.md)).
+
+## 기능 플래그
+
+주요 기능은 빌드타임 플래그로 켜고 끕니다(`src/lib/feature-flags.ts`). 기본값은 모두 켜짐이며, `.env`에서 `false`로 두고 다시 빌드하면 이전 동작으로 복구됩니다(데이터 마이그레이션 불필요).
+
+- `NEXT_PUBLIC_WRITE_REDESIGN` — 쓰기 워크스페이스 리디자인(몰입/도구 모드·우측 도크·커맨드 바)
+- `NEXT_PUBLIC_RELATIONSHIP_EDITOR_V2` — 인물 관계도 PC 레이아웃
+- `NEXT_PUBLIC_FOCUS_MVP` — MVP 집중 모드(부수 기능 숨김)
+- `NEXT_PUBLIC_BASE_PATH` — 기존 도메인 하위 경로 배포용 basePath
 
 ## 제품 요구사항: 인물 관계도
 
