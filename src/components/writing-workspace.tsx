@@ -1587,36 +1587,6 @@ export function WritingWorkspace({
         {manuscriptEditor}
       </div>
 
-      {/* 몰입 집필에서는 최소 통계만 남긴다. 도구 모드 통계는 우측 도크 상단에 표시한다. */}
-      <div
-        className={clsx(
-          "pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-4 transition-[opacity,transform] duration-300 ease-in-out",
-          (focusMode || workspaceMode === "tools" || !settings.showWritingStats) &&
-            "hidden",
-        )}
-      >
-        <div
-          className={clsx(
-            "flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl border border-[var(--line)] bg-[var(--panel)] px-4 py-2 text-xs font-semibold text-[#64706a] shadow-lg",
-            focusMode ? "pointer-events-none" : "pointer-events-auto",
-          )}
-        >
-          {settings.showCharacterCount ? (
-            <span>
-              <b className="font-bold text-[#1d2320]">
-                {formatNumber(characterCount)}
-              </b>
-              자
-            </span>
-          ) : null}
-          <span>
-            <b className="font-bold text-[#1d2320]">
-              {formatNumber(paragraphCount)}
-            </b>
-            문단
-          </span>
-        </div>
-      </div>
     </section>
   );
 
@@ -1727,7 +1697,7 @@ export function WritingWorkspace({
           data-testid="focus-exit-button"
           onClick={exitFocusMode}
           style={{
-            left: `calc(50% + min(${settings.documentWidth / 2 + 20}px, 40vw))`,
+            right: "calc(1.25rem + 15px)",
           }}
           title="포커스 종료 (Esc)"
           type="button"
