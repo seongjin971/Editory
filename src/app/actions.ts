@@ -386,8 +386,8 @@ export async function createCharacterConcept(projectIdInput: string) {
       name: count === 0 ? "새 인물" : `새 인물 ${count + 1}`,
       role: "unknown",
       status: "draft",
-      tagsJson: JSON.stringify(["초안"]),
-      logline: "이 인물이 이야기에서 맡는 한 줄 기능을 적어보세요.",
+      tagsJson: "[]",
+      logline: "",
     },
   });
 
@@ -395,13 +395,14 @@ export async function createCharacterConcept(projectIdInput: string) {
   return { conceptId: concept.id };
 }
 
-export async function saveCharacterConcept(formData: FormData) {
-  const data = CharacterConceptInputSchema.parse(formDataToObject(formData));
+export async function saveCharacterConcept(input: unknown) {
+  const data = CharacterConceptInputSchema.parse(input);
   const tagsJson = JSON.stringify(parseHashTags(data.tags));
+  const status = data.status === "analysis_draft" ? "draft" : data.status;
   const payload = {
     name: data.name,
     role: data.role,
-    status: data.status,
+    status,
     tagsJson,
     logline: data.logline,
     description: data.description,
@@ -426,13 +427,16 @@ export async function saveCharacterConcept(formData: FormData) {
 
   await requireOwnedProject(data.projectId);
   if (data.conceptId) {
-    await prisma.characterConcept.updateMany({
+    const updated = await prisma.characterConcept.updateMany({
       where: {
         id: data.conceptId,
         projectId: data.projectId,
       },
       data: payload,
     });
+    if (updated.count !== 1) {
+      throw new Error("저장할 인물 설정을 찾지 못했습니다.");
+    }
   } else {
     await prisma.characterConcept.create({
       data: {
@@ -443,6 +447,7 @@ export async function saveCharacterConcept(formData: FormData) {
   }
 
   revalidateProject(data.projectId);
+  return { ok: true, status };
 }
 
 function parseHashTags(value: string) {
@@ -698,13 +703,13 @@ function createAnalyzedCharacterConceptData(
     name: character.name,
     role: character.role,
     status: "analysis_draft",
-    tagsJson: JSON.stringify(["분석 기반", character.firstAppearanceChapter]),
+    tagsJson: "[]",
     logline: character.arcSummary,
     desire: character.desire,
     weakness: character.weakness,
     conflict: character.conflict,
     relationshipNotes: character.relationshipNotes,
-    arcStart: "원고 분석 기반 초안",
+    arcStart: "",
     arcEnd: character.arcSummary,
     plotFunction: `${character.firstAppearanceChapter}에서 처음 포착된 ${character.importanceScore}점 비중의 인물입니다.`,
   };
