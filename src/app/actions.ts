@@ -421,7 +421,7 @@ export async function listWritingManuscriptVersions(input: unknown): Promise<
   return {
     ok: true,
     versions: visibleVersions.map((version) => ({
-      bodyPreview: version.body.replace(/\s+/g, " ").trim().slice(0, 80),
+      bodyPreview: getLastSentencePreview(version.body),
       characterCount: countCharacters(version.body),
       createdAt: version.createdAt.toISOString(),
       id: version.id,
@@ -430,6 +430,27 @@ export async function listWritingManuscriptVersions(input: unknown): Promise<
       title: version.title,
     })),
   };
+}
+
+function getLastSentencePreview(body: string) {
+  const lastParagraph = body
+    .split(/\r?\n/)
+    .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .at(-1);
+
+  if (!lastParagraph) {
+    return "";
+  }
+
+  let sentenceStart = 0;
+  const sentenceBoundary = /[.!?。！？]["'”’」』)\]]*\s+/g;
+
+  for (const match of lastParagraph.matchAll(sentenceBoundary)) {
+    sentenceStart = (match.index ?? 0) + match[0].length;
+  }
+
+  return lastParagraph.slice(sentenceStart).trim();
 }
 
 export async function deleteWritingManuscriptVersion(input: unknown): Promise<
