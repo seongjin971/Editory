@@ -45,7 +45,9 @@ import {
   analyzeProjectFromWorkspace,
   createBlankManuscript,
   importWordManuscript,
+  listWritingManuscriptVersions,
   loadWritingManuscript,
+  restoreWritingManuscriptVersion,
   saveWritingManuscript,
 } from "@/app/actions";
 import { EditorSettingsPanel } from "@/components/editor/editor-settings-panel";
@@ -78,6 +80,7 @@ import {
   type DraftRecoveryRecord,
   type RecoverableDraft,
 } from "@/lib/manuscript-draft-recovery";
+import { MANUAL_SAVE_REQUEST_PREFIX } from "@/lib/manuscript-version-retention";
 
 type WritingManuscriptSummary = {
   characterCount: number;
@@ -98,6 +101,16 @@ type WritingManuscriptDetail = {
   revision: number;
   title: string;
   updatedAt: string;
+};
+
+type WritingManuscriptVersionSummary = {
+  bodyPreview: string;
+  characterCount: number;
+  createdAt: string;
+  id: string;
+  kind: string;
+  revision: number;
+  title: string;
 };
 
 type Draft = RecoverableDraft;
@@ -128,6 +141,7 @@ type CompanionView =
   | "analysis"
   | "settings"
   | "memo"
+  | "history"
   | "image"
   | "voice"
   | "reader"
@@ -148,6 +162,7 @@ const companionLabels: Record<CompanionView, string> = {
   insight: "AI 인사이트",
   settings: "문서 설정",
   memo: "메모",
+  history: "버전 기록",
   image: "이미지 참고",
   assistant: "문장 점검",
   voice: "음성 입력",
@@ -156,6 +171,7 @@ const companionLabels: Record<CompanionView, string> = {
 
 const focusMvpCompanionViews = new Set<CompanionView>([
   "assistant",
+  "history",
   "memo",
   "settings",
 ]);
@@ -533,6 +549,13 @@ export function WritingWorkspace({
   }
 
   function handleEditorReady(nextEditor: Editor | null) {
+    // tiptap v3는 이전 인스턴스를 setTimeout으로 지연 파괴하므로, 리마운트 시
+    // 이전 에디터의 onDestroy(null)가 새 에디터 등록 "뒤"에 도착한다.
+    // 살아있는 현재 에디터를 null로 덮어쓰지 않도록 무시한다.
+    if (!nextEditor && editorRef.current && !editorRef.current.isDestroyed) {
+      return;
+    }
+
     editorRef.current = nextEditor;
     setEditor(nextEditor);
 
@@ -729,7 +752,75 @@ export function WritingWorkspace({
     }
   }
 
-  const persistDraft = useCallback(async () => {
+  /** 성공·사용자 취소 시 null, 실패 시 패널에 보여줄 오류 메시지를 반환한다. */
+  async function handleRestoreVersion(version: {
+    id: string;
+    revision: number;
+  }): Promise<string | null> {
+    if (busy !== null) {
+      return null;
+    }
+
+    if (!draft.manuscriptId || draft.revision === null) {
+      return "원고를 먼저 저장해야 복원할 수 있습니다.";
+    }
+
+    const confirmed = window.confirm(
+      `이 시점의 내용으로 되돌릴까요?\n\n현재 저장된 내용도 버전 기록에 남아 언제든 다시 돌아올 수 있습니다.${
+        dirty ? "\n저장하지 않은 최근 변경은 사라집니다." : ""
+      }`,
+    );
+
+    if (!confirmed) {
+      return null;
+    }
+
+    try {
+      setBusy("load");
+      const result = await restoreWritingManuscriptVersion({
+        expectedRevision: draft.revision,
+        manuscriptId: draft.manuscriptId,
+        projectId,
+        requestId: window.crypto.randomUUID(),
+        versionId: version.id,
+      });
+
+      if (!result.ok) {
+        if (result.error === "session-expired") {
+          return SESSION_EXPIRED_SAVE_MESSAGE;
+        }
+
+        if (result.error === "conflict") {
+          return "다른 탭이나 기기에서 이 원고가 먼저 저장되었습니다. 챕터를 다시 불러온 뒤 복원해 주세요.";
+        }
+
+        return "버전 복원에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+      }
+
+      const manuscript = result.manuscript;
+      applyLoadedManuscript(manuscript);
+      setChapterList((current) =>
+        current.map((chapter) =>
+          chapter.id === manuscript.id
+            ? {
+                ...chapter,
+                chapterNumber: manuscript.chapterNumber,
+                characterCount: countCharacters(manuscript.body),
+                title: manuscript.title,
+                updatedAt: manuscript.updatedAt,
+              }
+            : chapter,
+        ),
+      );
+      return null;
+    } catch {
+      return "버전 복원 중 오류가 발생했습니다. 연결 상태를 확인해 주세요.";
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const persistDraft = useCallback(async (saveKind: "auto" | "manual" = "auto") => {
     const currentDraft = getCurrentDraftSnapshot();
     const title = currentDraft.title.trim();
 
@@ -743,12 +834,13 @@ export function WritingWorkspace({
     };
     const capturedChangeSequence = changeSequenceRef.current;
     const reusableRequest = pendingSaveRef.current;
+    // 수동 저장은 requestId 접두사로 표시된다 — 버전 기록 보존 정책이 "저장 파일"로 구분한다.
     const requestId =
       reusableRequest &&
       reusableRequest.manuscriptId === draftSnapshot.manuscriptId &&
       reusableRequest.sequence === capturedChangeSequence
         ? reusableRequest.requestId
-        : window.crypto.randomUUID();
+        : `${saveKind === "manual" ? MANUAL_SAVE_REQUEST_PREFIX : ""}${window.crypto.randomUUID()}`;
 
     pendingSaveRef.current = {
       manuscriptId: draftSnapshot.manuscriptId,
@@ -881,7 +973,7 @@ export function WritingWorkspace({
   async function handleSave() {
     try {
       setBusy("save");
-      await persistDraft();
+      await persistDraft("manual");
     } catch (error) {
       if (!isSessionExpiredSaveError(error)) {
         setSaveError(
@@ -1544,7 +1636,9 @@ export function WritingWorkspace({
   const redesignEditorPanel = (
     <section
       className={clsx(
-        "min-w-0 rounded-2xl border border-[var(--line)] bg-white shadow-sm",
+        "min-w-0",
+        workspaceMode === "tools" &&
+          "rounded-2xl border border-[var(--line)] bg-white shadow-sm",
         focusMode && "min-h-screen rounded-none border-0 shadow-none",
       )}
     >
@@ -1603,9 +1697,11 @@ export function WritingWorkspace({
       onInsertVoiceText={handleInsertVoiceText}
       onMemoChange={(memo) => updateDraft({ memo })}
       onOpenDrawer={() => setLayoutMode("drawer")}
+      onRestoreVersion={handleRestoreVersion}
       onSelectChapter={selectManuscript}
       onSettingsChange={updateSettings}
       onViewChange={setCompanionView}
+      projectId={projectId}
       getFullEditorText={getFullEditorText}
       getSelectedEditorText={getSelectedEditorText}
       imageReference={imageReference}
@@ -1936,10 +2032,12 @@ function CompanionPanel({
   onInsertVoiceText,
   onMemoChange,
   onOpenDrawer,
+  onRestoreVersion,
   onSelectChapter,
   onSettingsChange,
   onViewChange,
   paragraphCount,
+  projectId,
   selectedId,
   selectedManuscript,
   settings,
@@ -1966,10 +2064,15 @@ function CompanionPanel({
   onInsertVoiceText: (text: string) => void;
   onMemoChange: (memo: string) => void;
   onOpenDrawer: () => void;
+  onRestoreVersion: (version: {
+    id: string;
+    revision: number;
+  }) => Promise<string | null>;
   onSelectChapter: (manuscriptId: string) => Promise<void>;
   onSettingsChange: (settings: EditorSettings) => void;
   onViewChange: (view: CompanionView) => void;
   paragraphCount: number;
+  projectId: string;
   selectedId: string | null;
   selectedManuscript: WritingManuscriptSummary | null;
   settings: EditorSettings;
@@ -2100,6 +2203,15 @@ function CompanionPanel({
           <WritingAssistantPanel text={draft.body} />
         ) : companionView === "settings" ? (
           <EditorSettingsPanel onChange={onSettingsChange} settings={settings} />
+        ) : companionView === "history" ? (
+          <VersionHistoryPanel
+            busy={busy}
+            currentRevision={draft.revision}
+            key={draft.manuscriptId ?? "unsaved"}
+            manuscriptId={draft.manuscriptId}
+            onRestore={onRestoreVersion}
+            projectId={projectId}
+          />
         ) : companionView === "voice" ? (
           <VoiceDraftPanel
             disabled={busy !== null}
@@ -2145,6 +2257,7 @@ function CompanionTabs({
       views: [
         { label: "메모", value: "memo" },
         { label: "문장 점검", value: "assistant" },
+        { label: "버전 기록", value: "history" },
         { label: "설정", value: "settings" },
       ],
     },
@@ -3035,6 +3148,262 @@ function escapeHtml(value: string) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+const versionKindLabels: Record<string, string> = {
+  auto: "자동 저장",
+  create: "생성",
+  legacy_baseline: "이전 기록",
+  legacy_catchup: "자동 저장",
+  manual: "저장",
+  undelete: "삭제 복구",
+  version_restore: "복원",
+};
+
+// "저장 파일" 섹션에 들어가는 종류 — 나머지는 "임시 저장" 섹션.
+const manualVersionKinds = new Set([
+  "create",
+  "legacy_baseline",
+  "manual",
+  "undelete",
+  "version_restore",
+]);
+
+function VersionHistoryPanel({
+  busy,
+  currentRevision,
+  manuscriptId,
+  onRestore,
+  projectId,
+}: {
+  busy: BusyState;
+  currentRevision: number | null;
+  manuscriptId: string | null;
+  onRestore: (version: {
+    id: string;
+    revision: number;
+  }) => Promise<string | null>;
+  projectId: string;
+}) {
+  const [versions, setVersions] = useState<WritingManuscriptVersionSummary[]>(
+    [],
+  );
+  // 부모가 원고 ID를 key로 넘겨 원고가 바뀌면 패널 상태가 통째로 초기화된다.
+  const [loading, setLoading] = useState(() => Boolean(manuscriptId));
+  const [error, setError] = useState<string | null>(null);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    if (!manuscriptId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    // 자동 저장이 리비전을 올릴 때마다 다시 불러오되, 연속 저장 중에는 잠시 모아서 요청한다.
+    const timer = window.setTimeout(() => {
+      listWritingManuscriptVersions({ manuscriptId, projectId })
+        .then((result) => {
+          if (cancelled) {
+            return;
+          }
+
+          if (!result.ok) {
+            setError(SESSION_EXPIRED_SAVE_MESSAGE);
+            return;
+          }
+
+          setError(null);
+          setVersions(result.versions);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setError("버전 기록을 불러오지 못했습니다. 연결 상태를 확인해 주세요.");
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        });
+    }, 800);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [currentRevision, manuscriptId, projectId, reloadToken]);
+
+  async function handleRestoreClick(version: WritingManuscriptVersionSummary) {
+    setRestoringId(version.id);
+    setError(null);
+
+    const message = await onRestore({
+      id: version.id,
+      revision: version.revision,
+    });
+
+    setRestoringId(null);
+
+    if (message) {
+      setError(message);
+    }
+  }
+
+  if (!manuscriptId) {
+    return (
+      <p className="text-sm leading-6 text-[var(--muted)]">
+        원고를 처음 저장하면 버전 기록이 쌓이기 시작합니다.
+      </p>
+    );
+  }
+
+  const sections = [
+    {
+      description: "저장 버튼·Ctrl+S로 저장한 시점 — 최대 15개 보관",
+      empty: "저장 버튼이나 Ctrl+S로 저장하면 여기에 보관됩니다.",
+      items: versions.filter((version) => manualVersionKinds.has(version.kind)),
+      title: "저장 파일",
+    },
+    {
+      description: "자동 저장 — 최근 3개와 지난 7일의 하루 마지막 저장만 보관",
+      empty: "아직 자동 저장 기록이 없습니다.",
+      items: versions.filter(
+        (version) => !manualVersionKinds.has(version.kind),
+      ),
+      title: "임시 저장",
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs leading-5 text-[var(--muted)]">
+        복원해도 현재 내용은 기록에 남아 언제든 되돌릴 수 있습니다.
+      </p>
+
+      {error ? (
+        <div
+          className="rounded-xl border border-[#efcaca] bg-[#fff7f7] px-3 py-2 text-xs font-semibold leading-5 text-[var(--danger)]"
+          role="alert"
+        >
+          {error}
+          <button
+            className="ml-2 font-bold underline underline-offset-2"
+            onClick={() => setReloadToken((token) => token + 1)}
+            type="button"
+          >
+            다시 시도
+          </button>
+        </div>
+      ) : null}
+
+      {loading && versions.length === 0 ? (
+        <p className="text-sm text-[var(--muted)]">버전 기록을 불러오는 중…</p>
+      ) : (
+        sections.map((section) => (
+          <section key={section.title}>
+            <h3 className="text-sm font-bold">{section.title}</h3>
+            <p className="mt-0.5 text-[11px] leading-4 text-[var(--muted)]">
+              {section.description}
+            </p>
+            {section.items.length === 0 ? (
+              <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
+                {section.empty}
+              </p>
+            ) : (
+              groupVersionsByDate(section.items).map((group) => (
+                <div className="mt-2" key={group.label}>
+                  <p className="text-[11px] font-bold text-[var(--muted)]">
+                    {group.label}
+                  </p>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {group.items.map((version) => {
+                      const isHead = version.revision === currentRevision;
+
+                      return (
+                        <li
+                          className="rounded-xl border border-[var(--line)] bg-[var(--panel-soft)] px-3 py-2"
+                          key={version.id}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="min-w-0 truncate text-xs font-bold text-[var(--foreground)]">
+                              {formatVersionTime(version.createdAt)}
+                              <span className="ml-1.5 font-semibold text-[var(--muted)]">
+                                {versionKindLabels[version.kind] ?? "저장"} ·{" "}
+                                {formatNumber(version.characterCount)}자
+                              </span>
+                            </span>
+                            {isHead ? (
+                              <span className="shrink-0 text-[11px] font-bold text-[var(--accent)]">
+                                현재 버전
+                              </span>
+                            ) : (
+                              <button
+                                className="shrink-0 rounded-md px-2 py-1 text-xs font-bold text-[var(--accent)] transition hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50"
+                                disabled={busy !== null || restoringId !== null}
+                                onClick={() => void handleRestoreClick(version)}
+                                type="button"
+                              >
+                                {restoringId === version.id ? "복원 중…" : "복원"}
+                              </button>
+                            )}
+                          </div>
+                          {version.bodyPreview ? (
+                            <p className="mt-1 truncate text-xs leading-5 text-[var(--muted)]">
+                              {version.bodyPreview}
+                            </p>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))
+            )}
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
+
+function groupVersionsByDate(versions: WritingManuscriptVersionSummary[]) {
+  const groups: Array<{
+    items: WritingManuscriptVersionSummary[];
+    label: string;
+  }> = [];
+
+  for (const version of versions) {
+    const label = formatVersionDate(version.createdAt);
+    const lastGroup = groups[groups.length - 1];
+
+    if (lastGroup && lastGroup.label === label) {
+      lastGroup.items.push(version);
+    } else {
+      groups.push({ items: [version], label });
+    }
+  }
+
+  return groups;
+}
+
+function toKstDate(value: string) {
+  return new Date(new Date(value).getTime() + 9 * 60 * 60 * 1000);
+}
+
+function formatVersionDate(value: string) {
+  const kst = toKstDate(value);
+
+  return `${kst.getUTCFullYear()}년 ${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일`;
+}
+
+function formatVersionTime(value: string) {
+  const kst = toKstDate(value);
+  const hour = String(kst.getUTCHours()).padStart(2, "0");
+  const minute = String(kst.getUTCMinutes()).padStart(2, "0");
+
+  return `${hour}:${minute}`;
 }
 
 function formatSavedAt(value: string) {

@@ -42,6 +42,11 @@
   box-sizing: border-box;
 }
 
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
 body {
   min-height: 100vh;
   background: var(--background);
@@ -306,6 +311,15 @@ textarea {
   background-color: #1c2826 !important;
 }
 
+/* 에디터 툴바 활성 버튼 — 밝은 민트 배경을 어두운 틸로 뒤집는다 */
+[data-theme="dark"] .bg-\[\#e6f2ef\] {
+  background-color: #234039 !important;
+}
+
+[data-theme="dark"] .border-\[\#8eb9b1\] {
+  border-color: #3d6058 !important;
+}
+
 [data-theme="dark"] .text-\[\#1d2320\],
 [data-theme="dark"] .text-\[\#25302b\],
 [data-theme="dark"] .text-\[\#34413b\],
@@ -318,6 +332,7 @@ textarea {
   color: var(--foreground) !important;
 }
 
+[data-theme="dark"] .text-\[\#46514c\],
 [data-theme="dark"] .text-\[\#58615c\],
 [data-theme="dark"] .text-\[\#59625d\],
 [data-theme="dark"] .text-\[\#64706a\],

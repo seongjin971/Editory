@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { getStoryAnalyzer, shouldUseOpenAI } from "@/lib/analysis";
 import {
@@ -18,11 +19,18 @@ import {
   getProject,
   saveAnalysisResult,
 } from "@/lib/data";
+import { countCharacters } from "@/lib/format";
 import { roleLabels } from "@/lib/labels";
 import {
   createManuscriptVersioned,
+  listManuscriptVersions,
+  restoreManuscriptVersion,
   saveManuscriptOptimistically,
 } from "@/lib/manuscript-persistence";
+import {
+  selectPrunableVersionIds,
+  versionKind,
+} from "@/lib/manuscript-version-retention";
 import { prisma } from "@/lib/prisma";
 import { requireOwnedProject } from "@/lib/project-access";
 import {
@@ -44,6 +52,17 @@ const SaveWritingManuscriptSchema = ManuscriptInputSchema.extend({
 const LoadWritingManuscriptSchema = z.object({
   projectId: IdSchema,
   manuscriptId: IdSchema,
+});
+const ListManuscriptVersionsSchema = z.object({
+  manuscriptId: IdSchema,
+  projectId: IdSchema,
+});
+const RestoreManuscriptVersionSchema = z.object({
+  expectedRevision: z.number().int().positive(),
+  manuscriptId: IdSchema,
+  projectId: IdSchema,
+  requestId: z.string().min(1).max(200),
+  versionId: IdSchema,
 });
 const GenerateRelationshipMapFromAnalysisSchema = z.object({
   projectId: IdSchema,
@@ -294,6 +313,7 @@ export async function saveWritingManuscript(
   }
 
   revalidateWritingScope(data.projectId, { includeWorkspace: false });
+  after(() => pruneVersionHistory(data.projectId, result.manuscriptId));
 
   return {
     ok: true,
@@ -301,6 +321,31 @@ export async function saveWritingManuscript(
     revision: result.revision,
     updatedAt: result.createdAt,
   };
+}
+
+/** 응답을 보낸 뒤 보존 정책에 따라 오래된 버전을 정리한다. 실패해도 저장에는 영향 없다. */
+async function pruneVersionHistory(projectId: string, manuscriptId: string) {
+  try {
+    const versions = await prisma.manuscriptVersion.findMany({
+      where: { manuscriptId, projectId },
+      select: {
+        createdAt: true,
+        id: true,
+        requestId: true,
+        revision: true,
+        source: true,
+      },
+    });
+    const prunableIds = selectPrunableVersionIds(versions);
+
+    if (prunableIds.length > 0) {
+      await prisma.manuscriptVersion.deleteMany({
+        where: { id: { in: prunableIds }, manuscriptId },
+      });
+    }
+  } catch (error) {
+    console.error("버전 기록 정리에 실패했습니다:", error);
+  }
 }
 
 export async function loadWritingManuscript(input: unknown) {
@@ -324,6 +369,126 @@ export async function loadWritingManuscript(input: unknown) {
     memo: manuscript.memo,
     revision: manuscript.revision,
     updatedAt: manuscript.updatedAt.toISOString(),
+  };
+}
+
+export async function listWritingManuscriptVersions(input: unknown): Promise<
+  | { error: "session-expired"; ok: false }
+  | {
+      ok: true;
+      versions: Array<{
+        bodyPreview: string;
+        characterCount: number;
+        createdAt: string;
+        id: string;
+        kind: string;
+        revision: number;
+        title: string;
+      }>;
+    }
+> {
+  const session = await getCurrentSession();
+
+  if (!session) {
+    return { error: "session-expired", ok: false };
+  }
+
+  const data = ListManuscriptVersionsSchema.parse(input);
+  const versions = await listManuscriptVersions({
+    actorId: session.sub,
+    manuscriptId: data.manuscriptId,
+    projectId: data.projectId,
+  });
+
+  return {
+    ok: true,
+    versions: versions.map((version) => ({
+      bodyPreview: version.body.replace(/\s+/g, " ").trim().slice(0, 80),
+      characterCount: countCharacters(version.body),
+      createdAt: version.createdAt.toISOString(),
+      id: version.id,
+      kind: versionKind(version),
+      revision: version.revision,
+      title: version.title,
+    })),
+  };
+}
+
+export async function restoreWritingManuscriptVersion(input: unknown): Promise<
+  | { currentRevision: number; error: "conflict"; ok: false }
+  | { error: "restore-failed"; errorCode: string; ok: false }
+  | { error: "session-expired"; ok: false }
+  | {
+      manuscript: {
+        body: string;
+        chapterNumber: number;
+        contentHtml: string | null;
+        contentJson: string | null;
+        editorSettings: string | null;
+        id: string;
+        memo: string;
+        revision: number;
+        title: string;
+        updatedAt: string;
+      };
+      ok: true;
+    }
+> {
+  const session = await getCurrentSession();
+
+  if (!session) {
+    return { error: "session-expired", ok: false };
+  }
+
+  const data = RestoreManuscriptVersionSchema.parse(input);
+  const result = await restoreManuscriptVersion({
+    actorId: session.sub,
+    expectedRevision: data.expectedRevision,
+    manuscriptId: data.manuscriptId,
+    projectId: data.projectId,
+    requestId: data.requestId,
+    versionId: data.versionId,
+  });
+
+  if (!result.ok) {
+    if (result.status === "conflict") {
+      return {
+        currentRevision: result.currentRevision,
+        error: "conflict",
+        ok: false,
+      };
+    }
+
+    return { error: "restore-failed", errorCode: result.errorCode, ok: false };
+  }
+
+  const manuscript = await getManuscript(data.projectId, data.manuscriptId);
+
+  if (!manuscript) {
+    return {
+      error: "restore-failed",
+      errorCode: "MANUSCRIPT_NOT_FOUND",
+      ok: false,
+    };
+  }
+
+  revalidateWritingScope(data.projectId, { includeWorkspace: false });
+  after(() => pruneVersionHistory(data.projectId, data.manuscriptId));
+
+  return {
+    ok: true,
+    manuscript: {
+      id: manuscript.id,
+      chapterNumber: manuscript.chapterNumber,
+      title: manuscript.title,
+      body: manuscript.body,
+      contentHtml: manuscript.contentHtml,
+      contentJson: manuscript.contentJson,
+      editorSettings: manuscript.editorSettings,
+      memo: manuscript.memo,
+      revision: manuscript.revision,
+      updatedAt: manuscript.updatedAt.toISOString(),
+    },
   };
 }
 
