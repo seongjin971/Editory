@@ -281,6 +281,16 @@ export function WorkspaceNav({
                 >
                   {link.label}
                 </span>
+                {isPending ? (
+                  <span
+                    aria-hidden="true"
+                    className={clsx(
+                      "absolute top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[var(--accent)] opacity-0",
+                      "animate-pulse [animation-delay:120ms] [animation-fill-mode:forwards] motion-reduce:animate-none motion-reduce:opacity-40",
+                      compact ? "right-1" : "right-2",
+                    )}
+                  />
+                ) : null}
               </Link>
             );
           })}
