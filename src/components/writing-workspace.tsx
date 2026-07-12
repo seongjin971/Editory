@@ -106,6 +106,14 @@ type EditorSeed = {
   key: string;
 };
 
+type FocusExitAnchor = {
+  compact: boolean;
+  height: number;
+  left: number;
+  top: number;
+  width: number;
+};
+
 type BusyState =
   | null
   | "save"
@@ -207,6 +215,7 @@ export function WritingWorkspace({
     sequence: number;
   } | null>(null);
   const [focusMode, setFocusMode] = useState(false);
+  const [focusExitAnchor, setFocusExitAnchor] = useState<FocusExitAnchor | null>(null);
   const [layoutMode, setLayoutModeState] = useState<LayoutMode>(
     WRITE_REDESIGN ? "splitRight" : "drawer",
   );
@@ -479,8 +488,9 @@ export function WritingWorkspace({
     setOpenMenu(null);
   }
 
-  function enterFocusMode() {
+  function enterFocusMode(anchor: FocusExitAnchor) {
     focusReturnLayoutRef.current = layoutMode;
+    setFocusExitAnchor(anchor);
     setOpenMenu(null);
     setFocusMode(true);
   }
@@ -1270,6 +1280,28 @@ export function WritingWorkspace({
     return () => window.removeEventListener("keydown", handleFocusEscape);
   }, [focusMode]);
 
+  useEffect(() => {
+    if (!WRITE_REDESIGN || !focusMode) {
+      return;
+    }
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const themeToggle = document.querySelector<HTMLElement>(".theme-toggle");
+    const themeToggleWasHidden = themeToggle?.hidden ?? false;
+
+    document.body.style.overflow = "hidden";
+    if (themeToggle) {
+      themeToggle.hidden = true;
+    }
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      if (themeToggle) {
+        themeToggle.hidden = themeToggleWasHidden;
+      }
+    };
+  }, [focusMode]);
+
   const commandBar = (
     <header className="mb-4 rounded-2xl border border-[var(--line)] bg-white px-3 py-3 shadow-sm">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -1392,7 +1424,16 @@ export function WritingWorkspace({
 
           <button
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
-            onClick={enterFocusMode}
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              enterFocusMode({
+                compact: false,
+                height: rect.height,
+                left: rect.left,
+                top: rect.top,
+                width: rect.width,
+              });
+            }}
             type="button"
           >
             <Focus aria-hidden="true" className="h-4 w-4" />
@@ -1511,7 +1552,12 @@ export function WritingWorkspace({
   const readingMinutes = Math.max(1, Math.ceil(characterCount / 550));
   const toolbarVisible = workspaceMode === "tools" && !focusMode;
   const redesignEditorPanel = (
-    <section className="min-w-0 rounded-2xl border border-[var(--line)] bg-white shadow-sm">
+    <section
+      className={clsx(
+        "min-w-0 rounded-2xl border border-[var(--line)] bg-white shadow-sm",
+        focusMode && "min-h-screen rounded-none border-0 shadow-none",
+      )}
+    >
       {/* 서식 툴바 — 마운트 토글 대신 높이 접힘으로 전환해 본문이 튀지 않게 한다 */}
       <div
         className={clsx(
@@ -1526,7 +1572,12 @@ export function WritingWorkspace({
         </div>
       </div>
 
-      <div className="border-b border-[var(--line)] px-5 py-4">
+      <div
+        className={clsx(
+          "border-b border-[var(--line)] px-5 py-4",
+          focusMode && "hidden",
+        )}
+      >
         <input
           aria-label="챕터 제목"
           className="w-full border-0 bg-transparent p-0 text-2xl font-bold outline-none"
@@ -1537,14 +1588,21 @@ export function WritingWorkspace({
         />
       </div>
 
-      {manuscriptEditor}
+      <div
+        className={clsx(
+          focusMode &&
+            "min-h-screen [&_.story-editor-shell]:min-h-screen [&_.ProseMirror]:min-h-[calc(100vh-56px)]",
+        )}
+      >
+        {manuscriptEditor}
+      </div>
 
       {/* 하단 커맨드 바 — 통계·목표를 한 줄로, 몰입에서는 도구 소환 버튼까지.
           포커스에서는 아래로 가라앉으며 사라진다. */}
       <div
         className={clsx(
           "pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-4 transition-[opacity,transform] duration-300 ease-in-out",
-          focusMode && "translate-y-6 opacity-0",
+          focusMode && "hidden",
         )}
       >
         <div
@@ -1652,7 +1710,14 @@ export function WritingWorkspace({
 
   return (
     <VoiceMicProvider>
-      <div className="min-h-[calc(100vh-32px)]">
+      <div
+        className={clsx(
+          "min-h-[calc(100vh-32px)]",
+          focusMode &&
+            "fixed inset-0 z-50 min-h-0 overflow-y-auto bg-[var(--editor-shell)]",
+        )}
+        data-writing-focus={focusMode ? "true" : undefined}
+      >
       <input
         accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         className="hidden"
@@ -1681,26 +1746,35 @@ export function WritingWorkspace({
       {WRITE_REDESIGN ? (
         <button
           className={clsx(
-            "fixed right-6 top-6 z-50 inline-flex h-9 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-4 text-xs font-bold text-[var(--foreground)] shadow-lg transition-opacity duration-300",
+            "fixed z-[60] inline-flex items-center justify-center rounded-full border border-[var(--line)] bg-[var(--panel-soft)] px-2 text-xs font-bold text-[var(--foreground)] shadow-sm transition-opacity duration-300 hover:bg-[var(--panel)]",
+            !focusExitAnchor && "left-1/2 top-2 h-9 -translate-x-1/2 px-4",
             focusMode ? "opacity-100 delay-150" : "pointer-events-none opacity-0",
           )}
+          data-testid="focus-exit-button"
           onClick={exitFocusMode}
+          style={
+            focusExitAnchor
+              ? {
+                  height: focusExitAnchor.height,
+                  left: focusExitAnchor.left,
+                  top: focusExitAnchor.top,
+                  width: focusExitAnchor.width,
+                }
+              : undefined
+          }
           type="button"
         >
-          포커스 종료
-          <kbd className="rounded border border-[var(--line)] px-1 text-[10px] font-semibold text-[var(--muted)]">
-            Esc
-          </kbd>
+          {focusExitAnchor?.compact ? "종료" : "포커스 종료"}
         </button>
       ) : null}
 
-      {importError ? (
+      {!focusMode && importError ? (
         <div className="mb-4 rounded-xl border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]">
           {importError}
         </div>
       ) : null}
 
-      {analysisError ? (
+      {!focusMode && analysisError ? (
         <div
           className="mb-4 rounded-xl border border-[#efcaca] bg-[#fff7f7] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
           role="alert"
@@ -1709,7 +1783,7 @@ export function WritingWorkspace({
         </div>
       ) : null}
 
-      {saveConflict ? (
+      {!focusMode && saveConflict ? (
         <div
           className="mb-4 flex flex-col gap-3 rounded-xl border border-[#e1a7a7] bg-[#fff7f7] px-4 py-3 text-sm text-[#7b2828] md:flex-row md:items-center md:justify-between"
           role="alert"
@@ -1742,7 +1816,7 @@ export function WritingWorkspace({
         </div>
       ) : null}
 
-      {draftBackup ? (
+      {!focusMode && draftBackup ? (
         <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#f0c56b] bg-[#fff8e8] px-4 py-3 text-sm text-[#6f4a16] md:flex-row md:items-center md:justify-between">
           <div>
             <p className="font-bold">임시 백업된 원고가 있습니다.</p>
@@ -1803,6 +1877,7 @@ export function WritingWorkspace({
               <div
                 className={clsx(
                   "min-w-0 transition-[flex-basis,min-width,transform,opacity] duration-300 ease-in-out",
+                  focusMode && "hidden",
                   "max-xl:fixed max-xl:bottom-6 max-xl:right-3 max-xl:top-20 max-xl:z-40 max-xl:flex max-xl:w-[min(380px,calc(100vw-2.5rem))] max-xl:flex-col max-xl:gap-2",
                   "xl:sticky xl:top-4 xl:self-start xl:overflow-hidden",
                   dockOpen
@@ -2663,7 +2738,7 @@ function ModeSwitch({
   focusActive?: boolean;
   mode: WorkspaceMode;
   onChange: (mode: WorkspaceMode) => void;
-  onFocusMode: () => void;
+  onFocusMode: (anchor: FocusExitAnchor) => void;
 }) {
   const options: Array<{
     label: string;
@@ -2693,9 +2768,16 @@ function ModeSwitch({
                 : "text-[var(--muted)] hover:text-[#25302b]",
             )}
             key={option.value}
-            onClick={() => {
+            onClick={(event) => {
               if (option.value === "focus") {
-                onFocusMode();
+                const rect = event.currentTarget.getBoundingClientRect();
+                onFocusMode({
+                  compact,
+                  height: rect.height,
+                  left: rect.left,
+                  top: rect.top,
+                  width: rect.width,
+                });
                 return;
               }
 
