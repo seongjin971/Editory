@@ -9,7 +9,7 @@ export const ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE =
 
 const DEFAULT_DAILY_LIMIT_PER_USER = 10;
 const DEFAULT_DAILY_LIMIT_GLOBAL = 40;
-const COUNTED_ANALYSIS_STATUSES = ["completed", "failed"];
+const COUNTED_ANALYSIS_STATUSES = ["running", "completed", "failed"];
 const COUNTED_ANALYSIS_PROVIDER = "openai";
 
 export class AnalysisDailyQuotaExceededError extends Error {
@@ -25,53 +25,64 @@ export function isAnalysisDailyQuotaExceededError(
   return error instanceof AnalysisDailyQuotaExceededError;
 }
 
-export async function assertAnalysisDailyQuotaAvailable(input: {
+export async function reserveAnalysisQuota(input: {
+  manuscriptId?: string | null;
   ownerId: string | null;
+  projectId: string;
   scope: StoryAnalyzerScope;
 }) {
   if (!shouldUseOpenAI(input.scope)) {
-    return;
+    return null;
   }
 
   const limits = getAnalysisDailyLimits();
 
   if (limits.perUser === 0 && limits.global === 0) {
-    return;
+    return null;
   }
 
-  const createdAt = { gte: getLocalDayStart() };
-  const provider = COUNTED_ANALYSIS_PROVIDER;
-  const status = { in: COUNTED_ANALYSIS_STATUSES };
-  const [userCount, globalCount] = await Promise.all([
-    limits.perUser > 0 && input.ownerId
-      ? prisma.analysisRun.count({
-          where: {
-            createdAt,
-            provider,
-            status,
-            project: {
-              ownerId: input.ownerId,
+  return prisma.$transaction(async (tx) => {
+    const createdAt = { gte: getLocalDayStart() };
+    const provider = COUNTED_ANALYSIS_PROVIDER;
+    const status = { in: COUNTED_ANALYSIS_STATUSES };
+    const [userCount, globalCount] = await Promise.all([
+      limits.perUser > 0 && input.ownerId
+        ? tx.analysisRun.count({
+            where: {
+              createdAt,
+              provider,
+              status,
+              project: { ownerId: input.ownerId },
             },
-          },
-        })
-      : Promise.resolve(0),
-    limits.global > 0
-      ? prisma.analysisRun.count({
-          where: {
-            createdAt,
-            provider,
-            status,
-          },
-        })
-      : Promise.resolve(0),
-  ]);
+          })
+        : Promise.resolve(0),
+      limits.global > 0
+        ? tx.analysisRun.count({ where: { createdAt, provider, status } })
+        : Promise.resolve(0),
+    ]);
 
-  if (
-    (limits.perUser > 0 && userCount >= limits.perUser) ||
-    (limits.global > 0 && globalCount >= limits.global)
-  ) {
-    throw new AnalysisDailyQuotaExceededError();
-  }
+    if (
+      (limits.perUser > 0 && userCount >= limits.perUser) ||
+      (limits.global > 0 && globalCount >= limits.global)
+    ) {
+      throw new AnalysisDailyQuotaExceededError();
+    }
+
+    const reservation = await tx.analysisRun.create({
+      data: {
+        manuscriptId: input.manuscriptId ?? null,
+        projectId: input.projectId,
+        provider,
+        rawJson: "{}",
+        scope: input.scope,
+        status: "running",
+        summary: "",
+      },
+      select: { id: true },
+    });
+
+    return reservation.id;
+  });
 }
 
 export function getLocalDayStart(date = new Date()) {

@@ -292,7 +292,9 @@ export function WritingWorkspace({
   const draftBackupKey = makeDraftBackupKey(projectId, draft.manuscriptId);
   const initialContent = editorSeed.content;
 
-  busyStateRef.current = busy;
+  useEffect(() => {
+    busyStateRef.current = busy;
+  }, [busy]);
 
   useEffect(() => {
     // Server refreshes replace the local chapter cache after create/import actions.
@@ -982,7 +984,9 @@ export function WritingWorkspace({
     settings,
   ]);
 
-  autoSaveDraftRef.current = () => persistDraft("auto");
+  useEffect(() => {
+    autoSaveDraftRef.current = () => persistDraft("auto");
+  }, [persistDraft]);
 
   async function handleSave() {
     try {

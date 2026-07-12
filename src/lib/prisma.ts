@@ -16,7 +16,10 @@ async function applySqlitePragmas(client: PrismaClient) {
     await client.$queryRawUnsafe("PRAGMA journal_mode=WAL;");
     await client.$queryRawUnsafe("PRAGMA busy_timeout=5000;");
   } catch (error) {
-    console.warn("SQLite 안전 설정을 적용하지 못했습니다.", error);
+    console.warn(
+      "SQLite 안전 설정을 적용하지 못했습니다.",
+      error instanceof Error ? error.name : "UnknownError",
+    );
   }
 }
 

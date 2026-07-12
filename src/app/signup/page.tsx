@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentSession } from "@/lib/auth";
+import { getSafeNextPath } from "@/lib/navigation";
 import { SignupForm } from "./signup-form";
 
 export default async function SignupPage({
@@ -6,8 +9,12 @@ export default async function SignupPage({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
+  if (await getCurrentSession()) {
+    redirect("/");
+  }
+
   const { next } = await searchParams;
-  const nextPath = next ?? "/";
+  const nextPath = getSafeNextPath(next);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-5 py-10">

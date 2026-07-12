@@ -3,19 +3,12 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-
-function safeReturnTo(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return null;
-  }
-
-  return value;
-}
+import { getSafeSameOriginPath } from "@/lib/navigation";
 
 export function GlobalSettingsBackLink() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const returnTo = safeReturnTo(searchParams.get("returnTo"));
+  const returnTo = getSafeSameOriginPath(searchParams.get("returnTo"));
 
   if (returnTo) {
     return (

@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import { isAcceptablePassword } from "../src/lib/password-policy";
 
 const prisma = new PrismaClient();
 const email = process.env.TESTER_EMAIL ?? "test@test.com";
@@ -14,10 +15,16 @@ async function main() {
     );
   }
 
+  if (!isAcceptablePassword(newPassword)) {
+    throw new Error(
+      "Password must be 12-72 characters and at most 72 UTF-8 bytes.",
+    );
+  }
+
   const passwordHash = await bcrypt.hash(newPassword, 12);
   const user = await prisma.user.upsert({
     where: { email },
-    update: { passwordHash },
+    update: { passwordHash, sessionVersion: { increment: 1 } },
     create: {
       email,
       passwordHash,

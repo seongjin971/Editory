@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { isAcceptablePassword } from "../src/lib/password-policy";
 
 const prisma = new PrismaClient();
 
@@ -20,6 +21,7 @@ async function main() {
       where: { email: account.email },
       update: {
         passwordHash,
+        sessionVersion: { increment: 1 },
         role: "tester",
       },
       create: {
@@ -74,9 +76,9 @@ function getTesterAccounts(): TesterAccount[] {
       const email = account.email.trim().toLowerCase();
       const password = account.password;
 
-      if (!email || !email.includes("@") || password.length < 8) {
+      if (!email || !email.includes("@") || !isAcceptablePassword(password)) {
         throw new Error(
-          `TESTER_ACCOUNTS_JSON account ${index + 1} has an invalid email or a password shorter than 8 characters.`,
+          `TESTER_ACCOUNTS_JSON account ${index + 1} has an invalid email or a password outside the 12-72 character / 72-byte limit.`,
         );
       }
 
@@ -97,6 +99,12 @@ function getTesterAccounts(): TesterAccount[] {
   if (!password) {
     throw new Error(
       "Set TESTER_ACCOUNTS_JSON or TESTER_PASSWORD before creating tester accounts.",
+    );
+  }
+
+  if (!isAcceptablePassword(password)) {
+    throw new Error(
+      "TESTER_PASSWORD must be 12-72 characters and at most 72 UTF-8 bytes.",
     );
   }
 

@@ -6,6 +6,7 @@ export type SessionPayload = {
   exp: number;
   role: string;
   sub: string;
+  ver: number;
 };
 
 const encoder = new TextEncoder();
@@ -26,13 +27,19 @@ export async function createSessionToken(
 }
 
 export async function verifySessionToken(token: string | undefined | null) {
-  if (!token) {
+  if (!token || token.length > 4_096) {
     return null;
   }
 
-  const [payloadPart, signaturePart] = token.split(".");
+  const tokenParts = token.split(".");
 
-  if (!payloadPart || !signaturePart) {
+  if (tokenParts.length !== 2) {
+    return null;
+  }
+
+  const [payloadPart, signaturePart] = tokenParts;
+
+  if (!payloadPart || !signaturePart || signaturePart.length !== 43) {
     return null;
   }
 
@@ -43,15 +50,38 @@ export async function verifySessionToken(token: string | undefined | null) {
       return null;
     }
 
-    const payload = JSON.parse(
+    const payload: unknown = JSON.parse(
       new TextDecoder().decode(base64UrlDecode(payloadPart)),
-    ) as SessionPayload;
+    );
 
-    if (!payload.sub || !payload.email || payload.exp < Math.floor(Date.now() / 1000)) {
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      !("sub" in payload) ||
+      typeof payload.sub !== "string" ||
+      payload.sub.length === 0 ||
+      payload.sub.length > 200 ||
+      !("email" in payload) ||
+      typeof payload.email !== "string" ||
+      payload.email.length === 0 ||
+      payload.email.length > 254 ||
+      !("role" in payload) ||
+      typeof payload.role !== "string" ||
+      payload.role.length === 0 ||
+      payload.role.length > 40 ||
+      !("ver" in payload) ||
+      !Number.isInteger(payload.ver) ||
+      typeof payload.ver !== "number" ||
+      payload.ver < 1 ||
+      !("exp" in payload) ||
+      typeof payload.exp !== "number" ||
+      !Number.isInteger(payload.exp) ||
+      payload.exp < Math.floor(Date.now() / 1000)
+    ) {
       return null;
     }
 
-    return payload;
+    return payload as SessionPayload;
   } catch {
     return null;
   }
@@ -106,6 +136,10 @@ function base64UrlEncode(bytes: Uint8Array) {
 }
 
 function base64UrlDecode(value: string) {
+  if (!/^[a-z0-9_-]+$/iu.test(value) || value.length % 4 === 1) {
+    throw new Error("Invalid base64url value.");
+  }
+
   const padded = value.replaceAll("-", "+").replaceAll("_", "/").padEnd(
     Math.ceil(value.length / 4) * 4,
     "=",
@@ -115,6 +149,10 @@ function base64UrlDecode(value: string) {
 
   for (let index = 0; index < binary.length; index += 1) {
     bytes[index] = binary.charCodeAt(index);
+  }
+
+  if (base64UrlEncode(bytes) !== value) {
+    throw new Error("Non-canonical base64url value.");
   }
 
   return bytes;

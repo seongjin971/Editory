@@ -17,17 +17,17 @@ npm run dev
 
 공개 회원가입은 없으며, 서버의 공통 초대 코드를 받은 테스터만 `/signup`에서 계정을 만들 수 있습니다. `npx prisma db seed`를 실행하면 개발용 tester 계정 1개도 생성됩니다. 운영 테스트에서는 계정마다 프로젝트가 분리되어 다른 테스터의 데이터가 보이지 않습니다.
 
-- 기본 이메일: `test@test.com`
-- 기본 비밀번호: `102800`
+- 기본 이메일은 `TESTER_EMAIL`로 지정합니다.
+- 기본 비밀번호는 제공되지 않습니다. `TESTER_PASSWORD`에 12~72자이면서 UTF-8 72바이트 이하인 고유 비밀번호를 설정해야 합니다.
 
 `.env`에는 최소한 아래 값이 필요합니다. 실제 `.env`는 GitHub에 올리지 않습니다.
 
 ```bash
 DATABASE_URL="file:./dev.db?connection_limit=1"
-SESSION_SECRET="replace-with-a-random-32-byte-secret"
+SESSION_SECRET="generate-a-unique-random-secret-of-at-least-32-characters"
 ADMIN_EMAIL="admin@example.com"
 TESTER_EMAIL="test@test.com"
-TESTER_PASSWORD="102800"
+TESTER_PASSWORD="use-a-unique-password-of-12-or-more-characters"
 TESTER_SIGNUP_INVITE_CODE="테스터에게-공유할-초대-코드"
 STORY_ANALYZER_PROVIDER="mock"
 ```
@@ -38,16 +38,16 @@ tester 비밀번호를 재설정하려면 로컬 관리자 터미널에서 실�
 npm run auth:reset-tester -- new-password
 ```
 
-테스터는 로그인 화면의 `초대 코드로 가입`에서 이메일, 8자 이상의 비밀번호, 공통 초대 코드를 입력합니다. 모집이 끝나면 `TESTER_SIGNUP_INVITE_CODE`를 바꾸고 서버를 재시작해 기존 코드를 만료시킵니다.
+테스터는 로그인 화면의 `초대 코드로 가입`에서 이메일, 12자 이상의 비밀번호, 공통 초대 코드를 입력합니다. 모집이 끝나면 `TESTER_SIGNUP_INVITE_CODE`를 바꾸고 서버를 재시작해 기존 코드를 만료시킵니다.
 
 `ADMIN_EMAIL`과 일치하는 계정은 전역 설정에서 `/admin` 계정 관리 화면에 접근할 수 있습니다. 관리자는 테스터 계정 생성, 비밀번호 재설정, 계정 삭제를 할 수 있으며 계정 삭제 시 해당 계정의 프로젝트와 원고도 함께 삭제됩니다.
 
-여러 테스터 계정을 만들려면 `.env`에 계정 목록을 JSON으로 넣고 일괄 생성합니다. 비밀번호는 계정마다 다르게 지정하며 8자 이상이어야 합니다.
+여러 테스터 계정을 만들려면 `.env`에 계정 목록을 JSON으로 넣고 일괄 생성합니다. 비밀번호는 계정마다 다르게 지정하고 12~72자, UTF-8 72바이트 이하로 설정해야 합니다.
 
 ```bash
 TESTER_ACCOUNTS_JSON='[
-  {"email":"tester01@example.com","password":"change-me-01"},
-  {"email":"tester02@example.com","password":"change-me-02"}
+  {"email":"tester01@example.com","password":"unique-password-01-long"},
+  {"email":"tester02@example.com","password":"unique-password-02-long"}
 ]'
 ```
 

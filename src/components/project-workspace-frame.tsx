@@ -19,6 +19,7 @@ const layoutLabels: Record<WorkspaceLayout, string> = {
 export function ProjectWorkspaceFrame({
   children,
   companion,
+  companionSticky = false,
   companionTitle = "보조 창",
   defaultLayout = "splitLeft",
   eyebrow,
@@ -29,6 +30,7 @@ export function ProjectWorkspaceFrame({
 }: {
   children: ReactNode;
   companion?: ReactNode;
+  companionSticky?: boolean;
   companionTitle?: string;
   defaultLayout?: WorkspaceLayout;
   eyebrow?: string;
@@ -144,7 +146,12 @@ export function ProjectWorkspaceFrame({
   const mainStyle = showCompanion ? { flex: "1 1 0%" } : undefined;
 
   const companionPanel = showCompanion ? (
-    <aside className="h-full min-w-0 rounded-lg border border-[var(--line)] bg-white p-4">
+    <aside
+      className={clsx(
+        "min-w-0 rounded-lg border border-[var(--line)] bg-white p-4",
+        !companionSticky && "h-full",
+      )}
+    >
       <h2 className="text-lg font-bold">{companionTitle}</h2>
       <div className="mt-4">{companion}</div>
     </aside>
@@ -257,7 +264,13 @@ export function ProjectWorkspaceFrame({
         ref={splitRef}
       >
         {layout === "splitLeft" && companionPanel ? (
-          <div className="min-w-0 md:min-w-[280px]" style={companionStyle}>
+          <div
+            className={clsx(
+              "min-w-0 md:min-w-[280px]",
+              companionSticky && "md:sticky md:top-4 md:self-start",
+            )}
+            style={companionStyle}
+          >
             {companionPanel}
           </div>
         ) : null}
@@ -271,7 +284,13 @@ export function ProjectWorkspaceFrame({
         {layout === "splitRight" ? splitHandle : null}
 
         {layout === "splitRight" && companionPanel ? (
-          <div className="min-w-0 md:min-w-[280px]" style={companionStyle}>
+          <div
+            className={clsx(
+              "min-w-0 md:min-w-[280px]",
+              companionSticky && "md:sticky md:top-4 md:self-start",
+            )}
+            style={companionStyle}
+          >
             {companionPanel}
           </div>
         ) : null}

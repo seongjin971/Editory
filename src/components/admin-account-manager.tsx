@@ -9,6 +9,11 @@ import {
   type AdminActionState,
 } from "@/app/admin/actions";
 import { SubmitButton } from "@/components/submit-button";
+import {
+  MAX_EMAIL_LENGTH,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "@/lib/password-policy";
 
 const initialState: AdminActionState = { error: "", success: "" };
 
@@ -54,6 +59,7 @@ export function AdminAccountManager({
             <input
               autoComplete="off"
               className="field-input"
+              maxLength={MAX_EMAIL_LENGTH}
               name="email"
               placeholder="tester@example.com"
               type="email"
@@ -64,9 +70,10 @@ export function AdminAccountManager({
             <input
               autoComplete="new-password"
               className="field-input"
-              minLength={8}
+              maxLength={MAX_PASSWORD_LENGTH}
+              minLength={MIN_PASSWORD_LENGTH}
               name="password"
-              placeholder="임시 비밀번호 8자 이상"
+              placeholder={`임시 비밀번호 ${MIN_PASSWORD_LENGTH}자 이상`}
               type="password"
             />
           </label>
@@ -184,9 +191,10 @@ function AccountRow({ account }: { account: ManagedAccount }) {
             <input
               autoComplete="new-password"
               className="field-input"
-              minLength={8}
+              maxLength={MAX_PASSWORD_LENGTH}
+              minLength={MIN_PASSWORD_LENGTH}
               name="password"
-              placeholder="새 비밀번호 8자 이상"
+              placeholder={`새 비밀번호 ${MIN_PASSWORD_LENGTH}자 이상`}
               type="password"
             />
           </label>

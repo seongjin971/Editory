@@ -24,7 +24,7 @@ type WorkerResult = {
 };
 
 async function main() {
-  console.log(`Using DATABASE_URL=${process.env.DATABASE_URL}`);
+  console.log("Using the configured test database.");
   console.log(
     `Starting SQLite concurrency smoke: ${USER_COUNT} users, ${DURATION_MS / 1000}s`,
   );

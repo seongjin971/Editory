@@ -1,0 +1,2105 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>원고 안전 상태 독립 목업 — Editory</title>
+  <style>
+    /*
+      INDEPENDENT MOCKUP ONLY
+      - 실제 API, 운영 데이터, 서비스 컴포넌트와 연결되지 않습니다.
+      - 모든 텍스트와 시각 상태는 검토용 더미 데이터입니다.
+      - 외부 폰트, 이미지, 라이브러리, 네트워크 요청을 사용하지 않습니다.
+    */
+    :root {
+      --background: #f4f6f5;
+      --foreground: #1d2320;
+      --muted: #69726d;
+      --line: #dfe3de;
+      --panel: #ffffff;
+      --panel-soft: #f7f9f7;
+      --field: #ffffff;
+      --editor-shell: #f2f4f2;
+      --editor-paper: #fffefb;
+      --editor-foreground: #202722;
+      --accent: #235f63;
+      --accent-strong: #17484b;
+      --accent-soft: #d9e7e4;
+      --accent-text: #133f42;
+      --success: #256044;
+      --success-soft: #e4f1ec;
+      --warning: #8a5b13;
+      --warning-soft: #fff1d6;
+      --danger: #a33d3d;
+      --danger-soft: #fff1f1;
+      --info: #405b7a;
+      --info-soft: #eaf0f7;
+      --shadow-soft: 0 18px 45px rgb(35 48 43 / 8%);
+      --shadow-float: 0 24px 70px rgb(35 48 43 / 18%);
+      color-scheme: light;
+    }
+
+    [data-theme="dark"] {
+      --background: #0f1211;
+      --foreground: #eef3ef;
+      --muted: #a1aea7;
+      --line: #2b3631;
+      --panel: #171c1a;
+      --panel-soft: #202724;
+      --field: #111614;
+      --editor-shell: #121715;
+      --editor-paper: #181d1b;
+      --editor-foreground: #edf3ef;
+      --accent: #7fc9ca;
+      --accent-strong: #a8dedf;
+      --accent-soft: #1c3432;
+      --accent-text: #a8dedf;
+      --success: #8fd2ab;
+      --success-soft: #1a3025;
+      --warning: #e2ad68;
+      --warning-soft: #332817;
+      --danger: #ff9696;
+      --danger-soft: #351e20;
+      --info: #a9c4e2;
+      --info-soft: #1d2936;
+      --shadow-soft: 0 18px 45px rgb(0 0 0 / 28%);
+      --shadow-float: 0 24px 70px rgb(0 0 0 / 48%);
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    button,
+    [tabindex] {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 48%, transparent);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .page {
+      width: min(1500px, 100%);
+      margin: 0 auto;
+      padding: 24px clamp(16px, 3vw, 40px) 80px;
+    }
+
+    .masthead {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .eyebrow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mock-label,
+    .dummy-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 26px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .02em;
+    }
+
+    .mock-label {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .dummy-label {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--muted);
+    }
+
+    .masthead h1 {
+      margin: 12px 0 0;
+      font-size: clamp(25px, 4vw, 38px);
+      line-height: 1.2;
+      letter-spacing: -.035em;
+    }
+
+    .masthead-copy {
+      max-width: 780px;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.75;
+    }
+
+    .theme-button,
+    .quiet-button,
+    .primary-button,
+    .danger-button,
+    .tab-button {
+      border: 0;
+      cursor: pointer;
+      transition: transform 150ms ease, background 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+
+    .theme-button:hover,
+    .quiet-button:hover,
+    .primary-button:hover,
+    .danger-button:hover {
+      transform: translateY(-1px);
+    }
+
+    .theme-button {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--foreground);
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .theme-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent) 50%, var(--foreground) 50%);
+    }
+
+    .safety-notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 20px;
+      padding: 13px 15px;
+      border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--line));
+      border-radius: 12px;
+      background: var(--warning-soft);
+      color: var(--warning);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .notice-icon {
+      display: grid;
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      font-weight: 900;
+    }
+
+    .state-picker {
+      margin-top: 18px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .picker-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 11px;
+    }
+
+    .picker-heading h2 {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .picker-heading p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .state-tabs {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(104px, 1fr));
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+    }
+
+    .tab-button {
+      min-height: 42px;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .tab-button:hover {
+      border-color: var(--line);
+      color: var(--foreground);
+    }
+
+    .tab-button[aria-selected="true"] {
+      border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 196px minmax(0, 1fr);
+      min-height: 760px;
+      margin-top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--editor-shell);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .project-sidebar {
+      padding: 18px 13px;
+      border-right: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 72%, var(--panel-soft));
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .project-brand {
+      margin-top: 22px;
+      padding: 0 8px 17px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .project-brand small {
+      color: var(--accent);
+      font-weight: 800;
+    }
+
+    .project-brand h2 {
+      margin: 8px 0 0;
+      font-size: 18px;
+      line-height: 1.35;
+    }
+
+    .nav-group {
+      margin: 18px 0 7px;
+      padding: 0 9px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 38px;
+      margin-top: 3px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .nav-item::before {
+      width: 8px;
+      height: 8px;
+      border: 1.5px solid currentColor;
+      border-radius: 3px;
+      content: "";
+    }
+
+    .nav-item.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .workspace-main {
+      min-width: 0;
+      padding: 14px;
+    }
+
+    .workspace-topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 58px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+    }
+
+    .chapter-button {
+      display: inline-flex;
+      min-width: 0;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--foreground);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .chapter-number {
+      flex: 0 0 auto;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 10px;
+    }
+
+    .chapter-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .topbar-spacer {
+      flex: 1;
+    }
+
+    .save-status {
+      display: inline-flex;
+      max-width: min(100%, 390px);
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .status-mark {
+      display: grid;
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      place-items: center;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .save-status.is-pending {
+      background: var(--info-soft);
+      color: var(--info);
+    }
+
+    .save-status.is-warning {
+      background: var(--warning-soft);
+      color: var(--warning);
+    }
+
+    .save-status.is-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .save-status.is-neutral {
+      background: var(--panel-soft);
+      color: var(--muted);
+    }
+
+    .save-status.is-pending .status-mark {
+      border-top-color: transparent;
+      animation: spin 900ms linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .more-button {
+      display: grid;
+      flex: 0 0 auto;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--panel);
+      color: var(--muted);
+      cursor: default;
+      font-weight: 900;
+    }
+
+    .context-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      margin-top: 10px;
+      padding: 11px 13px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1.6;
+    }
+
+    .context-banner.warning {
+      border-color: color-mix(in srgb, var(--warning) 34%, var(--line));
+      background: var(--warning-soft);
+      color: var(--warning);
+    }
+
+    .context-banner.danger {
+      border-color: color-mix(in srgb, var(--danger) 34%, var(--line));
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .context-banner.info {
+      border-color: color-mix(in srgb, var(--info) 28%, var(--line));
+      background: var(--info-soft);
+      color: var(--info);
+    }
+
+    .editor-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(360px, 430px);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .editor-card,
+    .safety-dock {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+    }
+
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 48px;
+      padding: 7px 10px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--line);
+      scrollbar-width: thin;
+    }
+
+    .tool {
+      display: grid;
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      place-items: center;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .tool-divider {
+      flex: 0 0 auto;
+      width: 1px;
+      height: 22px;
+      margin: 0 3px;
+      background: var(--line);
+    }
+
+    .title-field {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      font-size: 20px;
+      font-weight: 850;
+    }
+
+    .paper-wrap {
+      min-height: 540px;
+      padding: clamp(18px, 4vw, 42px);
+      background: var(--editor-shell);
+    }
+
+    .paper {
+      width: min(720px, 100%);
+      min-height: 470px;
+      margin: 0 auto;
+      padding: clamp(24px, 5vw, 54px);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--editor-paper);
+      color: var(--editor-foreground);
+      box-shadow: var(--shadow-soft);
+      font-family: Georgia, "Batang", "AppleMyungjo", serif;
+      font-size: 16px;
+      line-height: 2;
+    }
+
+    .paper p {
+      margin: 0 0 1.45em;
+    }
+
+    .paper-note {
+      color: var(--muted);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px 14px;
+      min-height: 46px;
+      padding: 8px 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .safety-dock {
+      align-self: start;
+      position: sticky;
+      top: 14px;
+      min-height: 640px;
+    }
+
+    .dock-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .dock-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dock-header h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .mock-chip {
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .dock-header p {
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .dock-body {
+      padding: 15px;
+    }
+
+    .state-kicker {
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .state-panel h3 {
+      margin: 6px 0 0;
+      font-size: 19px;
+      line-height: 1.35;
+    }
+
+    .panel-copy {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .status-card,
+    .version-card,
+    .recovery-row,
+    .timeline-item,
+    .feature-card {
+      margin-top: 13px;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--panel-soft);
+    }
+
+    .status-card strong,
+    .version-card strong,
+    .timeline-item strong,
+    .feature-card strong {
+      display: block;
+      font-size: 13px;
+    }
+
+    .status-card p,
+    .version-card p,
+    .timeline-item p,
+    .feature-card p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .status-list {
+      display: grid;
+      gap: 7px;
+      margin: 13px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .status-list li {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .status-list b {
+      color: var(--foreground);
+      font-weight: 800;
+      text-align: right;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .quiet-button,
+    .primary-button,
+    .danger-button {
+      min-height: 38px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .quiet-button {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--foreground);
+    }
+
+    .primary-button {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .primary-button {
+      color: #102220;
+    }
+
+    .danger-button {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .mini-alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 13px;
+      padding: 10px 11px;
+      border-radius: 9px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.6;
+    }
+
+    .comparison-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 13px;
+    }
+
+    .version-card {
+      min-width: 0;
+      margin-top: 0;
+      background: var(--panel);
+    }
+
+    .version-meta {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .version-text {
+      margin-top: 9px !important;
+      color: var(--foreground) !important;
+      overflow-wrap: anywhere;
+    }
+
+    mark {
+      border-radius: 3px;
+      background: var(--warning-soft);
+      color: var(--warning);
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    .timeline {
+      position: relative;
+      margin-top: 12px;
+      padding-left: 14px;
+    }
+
+    .timeline::before {
+      position: absolute;
+      inset: 8px auto 8px 4px;
+      width: 2px;
+      border-radius: 2px;
+      background: var(--line);
+      content: "";
+    }
+
+    .timeline-item {
+      position: relative;
+      margin-top: 8px;
+      background: var(--panel);
+    }
+
+    .timeline-item::before {
+      position: absolute;
+      top: 18px;
+      left: -16px;
+      width: 8px;
+      height: 8px;
+      border: 2px solid var(--panel);
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 1px var(--line);
+      content: "";
+    }
+
+    .timeline-item.current {
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+      background: var(--accent-soft);
+    }
+
+    .timeline-actions {
+      margin-top: 9px;
+    }
+
+    .recovery-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      background: var(--panel);
+    }
+
+    .recovery-row h4 {
+      margin: 0;
+      font-size: 13px;
+    }
+
+    .recovery-row p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    .recovery-row[data-restored="true"] {
+      border-color: color-mix(in srgb, var(--success) 32%, var(--line));
+      background: var(--success-soft);
+    }
+
+    .recovery-row button:disabled {
+      cursor: default;
+      opacity: .68;
+      transform: none;
+    }
+
+    .ai-original,
+    .ai-after {
+      min-height: 122px;
+    }
+
+    .ai-undone .ai-after {
+      opacity: .45;
+    }
+
+    .ai-undone .ai-after::after {
+      display: block;
+      margin-top: 8px;
+      color: var(--danger);
+      font-size: 10px;
+      font-weight: 800;
+      content: "적용 취소됨 · 원문 유지";
+    }
+
+    .feature-card {
+      background: var(--warning-soft);
+    }
+
+    .feature-card .disabled-feature {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 11px;
+      padding: 10px;
+      border: 1px dashed color-mix(in srgb, var(--warning) 45%, var(--line));
+      border-radius: 9px;
+      color: var(--warning);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .disabled-feature button {
+      min-height: 30px;
+      padding: 5px 9px;
+      border: 0;
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: inherit;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .disabled-feature button:disabled {
+      opacity: .7;
+    }
+
+    .docs-section {
+      margin-top: 24px;
+    }
+
+    .docs-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .docs-heading h2 {
+      margin: 0;
+      font-size: 22px;
+    }
+
+    .docs-heading p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .docs-count {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 850;
+    }
+
+    .doc-card {
+      padding: clamp(18px, 3vw, 28px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .doc-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .doc-card h3 {
+      margin: 0;
+      font-size: 19px;
+    }
+
+    .difficulty {
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 850;
+    }
+
+    .doc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 16px 0 0;
+    }
+
+    .doc-item {
+      min-width: 0;
+      margin: 0;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--panel-soft);
+    }
+
+    .doc-item dt {
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .03em;
+    }
+
+    .doc-item dd {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .mock-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding: 14px 2px 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 80;
+      width: min(360px, calc(100vw - 36px));
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--panel);
+      color: var(--foreground);
+      box-shadow: var(--shadow-float);
+      font-size: 12px;
+      font-weight: 750;
+      line-height: 1.5;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgb(15 18 17 / 48%);
+    }
+
+    .modal {
+      width: min(480px, 100%);
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: var(--shadow-float);
+    }
+
+    .modal h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .modal p {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .modal-summary {
+      margin-top: 13px;
+      padding: 11px;
+      border-radius: 10px;
+      background: var(--panel-soft);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 1180px) {
+      .state-tabs {
+        grid-template-columns: repeat(9, 116px);
+      }
+
+      .editor-grid {
+        grid-template-columns: minmax(0, 1fr) 370px;
+      }
+    }
+
+    @media (max-width: 1020px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .project-sidebar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 10px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        scrollbar-width: thin;
+      }
+
+      .back-link,
+      .project-brand,
+      .nav-group {
+        display: none;
+      }
+
+      .nav-item {
+        flex: 0 0 auto;
+        min-height: 34px;
+        margin: 0;
+        padding: 6px 9px;
+        white-space: nowrap;
+      }
+
+      .editor-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .safety-dock {
+        position: static;
+        min-height: 0;
+      }
+
+      .doc-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 680px) {
+      .page {
+        padding: 15px 12px 68px;
+      }
+
+      .masthead {
+        display: block;
+      }
+
+      .theme-button {
+        margin-top: 14px;
+      }
+
+      .state-picker {
+        padding: 11px;
+      }
+
+      .picker-heading {
+        display: block;
+      }
+
+      .picker-heading p {
+        margin-top: 4px;
+      }
+
+      .workspace {
+        min-height: 0;
+        border-radius: 14px;
+      }
+
+      .workspace-main {
+        padding: 8px;
+      }
+
+      .workspace-topbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 7px;
+      }
+
+      .topbar-spacer {
+        display: none;
+      }
+
+      .save-status {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        max-width: none;
+        justify-content: center;
+        border-radius: 9px;
+      }
+
+      .more-button {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .editor-grid {
+        gap: 8px;
+      }
+
+      .paper-wrap {
+        min-height: 0;
+        padding: 12px;
+      }
+
+      .paper {
+        min-height: 430px;
+        padding: 24px 20px;
+        font-size: 15px;
+        line-height: 1.9;
+      }
+
+      .comparison-grid,
+      .doc-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .recovery-row {
+        grid-template-columns: 1fr;
+      }
+
+      .recovery-row button {
+        width: 100%;
+      }
+
+      .modal-actions {
+        flex-direction: column-reverse;
+      }
+
+      .modal-actions button {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-state="saved">
+  <div class="page">
+    <header class="masthead">
+      <div>
+        <div class="eyebrow-row">
+          <span class="mock-label">독립 UI 목업</span>
+          <span class="dummy-label">더미 데이터 · API 미연결</span>
+          <span class="dummy-label">서비스 코드 미적용</span>
+        </div>
+        <h1>원고 안전 상태와 복구 흐름</h1>
+        <p class="masthead-copy">
+          현재 Editory의 패널, 배지, 색상 문법을 유지하면서 저장 실패·충돌·복구 같은 필수 안전 상태를
+          어디에 어떻게 표시할지 검토하는 단일 HTML 목업입니다. 버튼은 화면 상태만 바꾸며 실제 원고나
+          브라우저 저장소를 변경하지 않습니다.
+        </p>
+      </div>
+      <button class="theme-button" id="themeToggle" type="button" aria-pressed="false">
+        <span class="theme-dot" aria-hidden="true"></span>
+        <span id="themeLabel">다크 테마</span>
+      </button>
+    </header>
+
+    <div class="safety-notice" role="note">
+      <span class="notice-icon" aria-hidden="true">i</span>
+      <div>
+        <strong>검토용 시뮬레이션입니다.</strong>
+        실제 저장, 로컬 백업, 버전 복원, 삭제 복구, AI 적용, 기능 플래그 변경은 수행하지 않습니다.
+        각 상태를 선택하면 아래 화면과 구현 검토 문서가 함께 바뀝니다.
+      </div>
+    </div>
+
+    <section class="state-picker" aria-labelledby="statePickerTitle">
+      <div class="picker-heading">
+        <h2 id="statePickerTitle">안전 상태 선택</h2>
+        <p>키보드 Tab 또는 가로 스크롤로 모든 상태를 확인할 수 있습니다.</p>
+      </div>
+      <div class="state-tabs" role="tablist" aria-label="원고 안전 상태">
+        <button class="tab-button" id="tab-saved" data-state-button="saved" role="tab" aria-selected="true" aria-controls="demoSurface" type="button">저장됨</button>
+        <button class="tab-button" id="tab-saving" data-state-button="saving" role="tab" aria-selected="false" aria-controls="demoSurface" type="button">저장 중</button>
+        <button class="tab-button" id="tab-offline" data-state-button="offline" role="tab" aria-selected="false" aria-controls="demoSurface" type="button">오프라인</button>
+        <button class="tab-button" id="tab-failure" data-state-button="failure" role="tab" aria-selected="false" aria-controls="demoSurface" type="button">저장 실패</button>
+        <button class="tab-button" id="tab-conflict" data-state-button="conflict" role="tab" aria-selected="false" aria-controls="demoSurface" type="button">편집 충돌</button>
+        <button class="tab-button" id="tab-history" data-state-button="history" role="tab" aria-selected="false" aria-controls="demoSurface" type="button">버전 복원</button>
+        <button class="tab-button" id="tab-trash" data-state-button="trash" role="tab" aria-selected="false" aria-controls="demoSurface" type="button">삭제 복구</button>
+        <button class="tab-button" id="tab-ai" data-state-button="ai" role="tab" aria-selected="false" aria-controls="demoSurface" type="button">AI 되돌리기</button>
+        <button class="tab-button" id="tab-recall" data-state-button="recall" role="tab" aria-selected="false" aria-controls="demoSurface" type="button">기능 리콜</button>
+      </div>
+    </section>
+
+    <section class="workspace" id="demoSurface" aria-label="Editory 원고 안전 상태 화면 목업">
+      <aside class="project-sidebar" aria-label="프로젝트 메뉴 목업">
+        <span class="back-link">← 프로젝트</span>
+        <div class="project-brand">
+          <small>Editory</small>
+          <h2>잿빛 서약</h2>
+        </div>
+        <p class="nav-group">쓰기 / 설계</p>
+        <span class="nav-item active">쓰기</span>
+        <span class="nav-item">인물 설계</span>
+        <span class="nav-item">인물 관계도</span>
+        <p class="nav-group">AI 분석</p>
+        <span class="nav-item">분석 리포트</span>
+        <p class="nav-group">관리</p>
+        <span class="nav-item">원고</span>
+        <span class="nav-item">설정</span>
+      </aside>
+
+      <main class="workspace-main">
+        <header class="workspace-topbar">
+          <button class="chapter-button" type="button" aria-label="현재 챕터: 3장 폐허의 계약">
+            <span class="chapter-number">3장</span>
+            <span class="chapter-title">폐허의 계약</span>
+            <span aria-hidden="true">⌄</span>
+          </button>
+          <span class="topbar-spacer"></span>
+          <div class="save-status" id="saveStatus" role="status" aria-live="polite">
+            <span class="status-mark" id="statusMark" aria-hidden="true">✓</span>
+            <span id="statusLabel">저장됨 · 서버 확인 14:32</span>
+          </div>
+          <span class="more-button" aria-hidden="true">•••</span>
+        </header>
+
+        <div class="context-banner" id="contextBanner" hidden>
+          <span class="notice-icon" aria-hidden="true">!</span>
+          <span id="contextText"></span>
+        </div>
+
+        <div class="editor-grid">
+          <section class="editor-card" aria-label="더미 원고 편집기">
+            <div class="editor-toolbar" aria-hidden="true">
+              <span class="tool">↶</span>
+              <span class="tool">↷</span>
+              <span class="tool-divider"></span>
+              <span class="tool">B</span>
+              <span class="tool"><i>I</i></span>
+              <span class="tool"><u>U</u></span>
+              <span class="tool-divider"></span>
+              <span class="tool">≡</span>
+              <span class="tool">☷</span>
+              <span class="tool">“</span>
+            </div>
+            <div class="title-field">3장 폐허의 계약</div>
+            <div class="paper-wrap">
+              <article class="paper" tabindex="0" aria-label="검토용 더미 원고 본문">
+                <p>무너진 성문 앞에서 세라는 걸음을 멈췄다. 잿빛 하늘 아래, 한때 왕국의 심장이라 불리던 도시는 이제 돌무더기와 침묵만을 남기고 있었다.</p>
+                <p>“여기까지 온 이상 돌아갈 수 없어.” 카일이 낮게 말했다. 바람이 지날 때마다 오래된 깃발 조각이 성벽에 부딪혀 메마른 소리를 냈다.</p>
+                <p>세라는 외투 안쪽에서 낡은 양피지를 꺼냈다. 계약의 문장은 여전히 희미하게 빛나고 있었고, 그것이 그녀가 가진 유일한 증거였다.</p>
+                <p class="paper-note">이 본문은 상태 배치를 확인하기 위한 더미 데이터이며 편집되지 않습니다.</p>
+              </article>
+            </div>
+            <footer class="stats-bar">
+              <span><b>12,480</b>자</span>
+              <span>18문단</span>
+              <span>예상 읽기 23분</span>
+              <span>더미 원고</span>
+            </footer>
+          </section>
+
+          <aside class="safety-dock" aria-labelledby="safetyDockTitle">
+            <header class="dock-header">
+              <div class="dock-header-row">
+                <h2 id="safetyDockTitle">원고 안전 센터</h2>
+                <span class="mock-chip">목업</span>
+              </div>
+              <p>작성 흐름을 가리지 않으면서 필요한 복구 동작만 제공합니다.</p>
+            </header>
+            <div class="dock-body">
+              <section class="state-panel" data-panel="saved" aria-labelledby="panelSavedTitle">
+                <span class="state-kicker">Server confirmed</span>
+                <h3 id="panelSavedTitle">최근 변경이 안전하게 저장됐습니다</h3>
+                <p class="panel-copy">서버가 저장 성공과 새 버전 번호를 반환한 뒤에만 완료 상태를 표시합니다.</p>
+                <ul class="status-list">
+                  <li><span>서버 버전</span><b>v42</b></li>
+                  <li><span>마지막 정상 저장</span><b>오늘 14:32:18</b></li>
+                  <li><span>기기 임시본</span><b>서버 확인 후 정리됨</b></li>
+                </ul>
+                <div class="action-row">
+                  <button class="primary-button" data-simulate-save type="button">새 저장 시뮬레이션</button>
+                  <button class="quiet-button" data-state-jump="history" type="button">버전 기록 보기</button>
+                </div>
+              </section>
+
+              <section class="state-panel" data-panel="saving" aria-labelledby="panelSavingTitle" hidden>
+                <span class="state-kicker">Saving</span>
+                <h3 id="panelSavingTitle">변경 내용을 저장하고 있습니다</h3>
+                <p class="panel-copy">편집을 계속해도 됩니다. 현재 요청 이후의 입력은 다음 저장 차수로 분리해 표시합니다.</p>
+                <ul class="status-list">
+                  <li><span>현재 요청</span><b>revision 42 → 43</b></li>
+                  <li><span>기기 임시본</span><b>14:33:04 기록</b></li>
+                  <li><span>추가 입력</span><b>다음 저장 대기</b></li>
+                </ul>
+                <div class="action-row">
+                  <button class="primary-button" data-complete-save type="button">서버 성공 응답</button>
+                  <button class="quiet-button" data-state-jump="failure" type="button">실패 응답 보기</button>
+                </div>
+              </section>
+
+              <section class="state-panel" data-panel="offline" aria-labelledby="panelOfflineTitle" hidden>
+                <span class="state-kicker">Offline · local safe</span>
+                <h3 id="panelOfflineTitle">오프라인 · 이 기기에 임시 보관됨</h3>
+                <p class="panel-copy">서버 저장으로 오해하지 않도록 오프라인 상태와 로컬 보관 시점을 함께 보여줍니다.</p>
+                <div class="status-card">
+                  <strong>복구 가능한 임시본</strong>
+                  <p>3장 폐허의 계약 · 오늘 14:34:10 · 12,486자</p>
+                </div>
+                <ul class="status-list">
+                  <li><span>서버 마지막 정상본</span><b>v42 · 14:32</b></li>
+                  <li><span>재연결 동작</span><b>revision 확인 후 재시도</b></li>
+                </ul>
+                <div class="action-row">
+                  <button class="primary-button" data-reconnect type="button">연결 복구 시뮬레이션</button>
+                  <button class="quiet-button" data-local-restore type="button">임시본 복원</button>
+                </div>
+              </section>
+
+              <section class="state-panel" data-panel="failure" aria-labelledby="panelFailureTitle" hidden>
+                <span class="state-kicker">Save failed</span>
+                <h3 id="panelFailureTitle">서버 저장에 실패했습니다</h3>
+                <p class="panel-copy">성공으로 표시하지 않고, 원문이 기기에 남아 있는지와 다음 행동을 명확히 안내합니다.</p>
+                <div class="mini-alert" role="alert">
+                  <span aria-hidden="true">!</span>
+                  <span>서버가 응답하지 않았습니다. 오류 코드 SAVE-503 · 요청 ID mock-8421</span>
+                </div>
+                <ul class="status-list">
+                  <li><span>원고 임시본</span><b>이 기기에 보관됨</b></li>
+                  <li><span>서버 반영</span><b>확인되지 않음</b></li>
+                </ul>
+                <div class="action-row">
+                  <button class="primary-button" data-retry-save type="button">다시 저장</button>
+                  <button class="quiet-button" data-copy-simulate type="button">원문 복사 시뮬레이션</button>
+                </div>
+              </section>
+
+              <section class="state-panel" data-panel="conflict" aria-labelledby="panelConflictTitle" hidden>
+                <span class="state-kicker">Revision conflict</span>
+                <h3 id="panelConflictTitle">다른 곳에서 수정된 원고가 있습니다</h3>
+                <p class="panel-copy">어느 쪽도 자동으로 덮어쓰지 않고 두 버전을 같은 화면에서 비교합니다.</p>
+                <div class="comparison-grid" aria-label="내 편집본과 서버 편집본 비교">
+                  <article class="version-card">
+                    <strong>이 탭의 편집본</strong>
+                    <span class="version-meta">14:36 · 이 기기 · v42 기반</span>
+                    <p class="version-text">계약의 문장은 <mark>푸른빛으로 다시 타올랐다.</mark></p>
+                  </article>
+                  <article class="version-card">
+                    <strong>서버의 최신본</strong>
+                    <span class="version-meta">14:35 · 다른 기기 · v43</span>
+                    <p class="version-text">계약의 문장은 <mark>금빛 흔적만 남긴 채 사라졌다.</mark></p>
+                  </article>
+                </div>
+                <div class="action-row">
+                  <button class="primary-button" data-conflict-choice="preserve" type="button">둘 다 버전으로 보관</button>
+                  <button class="quiet-button" data-conflict-choice="server" type="button">서버 최신본 유지</button>
+                </div>
+              </section>
+
+              <section class="state-panel" data-panel="history" aria-labelledby="panelHistoryTitle" hidden>
+                <span class="state-kicker">Version history</span>
+                <h3 id="panelHistoryTitle">버전 기록에서 안전하게 복원</h3>
+                <p class="panel-copy">복원은 현재 원고를 삭제하지 않고 새 버전을 만든 뒤 선택한 내용을 적용합니다.</p>
+                <div class="timeline">
+                  <article class="timeline-item current">
+                    <strong>v43 · 현재 버전</strong>
+                    <p>오늘 14:35 · 자동 저장 · 다른 기기</p>
+                  </article>
+                  <article class="timeline-item">
+                    <strong>v42 · 마지막 정상본</strong>
+                    <p>오늘 14:32 · 자동 저장 · 이 기기</p>
+                    <div class="timeline-actions">
+                      <button class="quiet-button" data-open-restore type="button">이 버전 복원</button>
+                    </div>
+                  </article>
+                  <article class="timeline-item">
+                    <strong>v41 · AI 적용 전</strong>
+                    <p>오늘 14:20 · 보호 스냅샷</p>
+                  </article>
+                </div>
+              </section>
+
+              <section class="state-panel" data-panel="trash" aria-labelledby="panelTrashTitle" hidden>
+                <span class="state-kicker">Recoverable trash</span>
+                <h3 id="panelTrashTitle">삭제한 작품과 챕터 복구</h3>
+                <p class="panel-copy">보관 기간 안에는 영구 삭제하지 않고 원래 위치로 복원할 수 있습니다.</p>
+                <article class="recovery-row" data-recovery-row="project" data-restored="false">
+                  <div>
+                    <h4>작품 · 유리 숲의 왕</h4>
+                    <p>어제 삭제 · 챕터 8개 · 29일 뒤 영구 삭제 예정</p>
+                  </div>
+                  <button class="primary-button" data-restore-item="project" type="button">작품 복원</button>
+                </article>
+                <article class="recovery-row" data-recovery-row="chapter" data-restored="false">
+                  <div>
+                    <h4>챕터 · 2장 국경의 밤</h4>
+                    <p>12분 전 삭제 · 잿빛 서약으로 복원</p>
+                  </div>
+                  <button class="quiet-button" data-restore-item="chapter" type="button">챕터 복원</button>
+                </article>
+              </section>
+
+              <section class="state-panel" data-panel="ai" aria-labelledby="panelAiTitle" hidden>
+                <span class="state-kicker">AI protected apply</span>
+                <h3 id="panelAiTitle">AI 적용 전후 비교와 원문 복구</h3>
+                <p class="panel-copy">AI 결과를 바로 덮어쓰지 않고 원문 스냅샷과 변경 문장을 함께 보여줍니다.</p>
+                <div class="comparison-grid" id="aiComparison" aria-label="AI 적용 전후 비교">
+                  <article class="version-card ai-original">
+                    <strong>적용 전 원문</strong>
+                    <span class="version-meta">보호 스냅샷 v41</span>
+                    <p class="version-text">바람이 불었고 세라는 성문을 바라봤다.</p>
+                  </article>
+                  <article class="version-card ai-after">
+                    <strong>AI 적용 후</strong>
+                    <span class="version-meta">변경 1문장</span>
+                    <p class="version-text"><mark>메마른 바람이 성문을 핥자 세라는 시선을 들었다.</mark></p>
+                  </article>
+                </div>
+                <div class="action-row">
+                  <button class="primary-button" id="aiUndoButton" type="button">AI 적용 취소</button>
+                  <button class="quiet-button" data-state-jump="history" type="button">보호 버전 보기</button>
+                </div>
+              </section>
+
+              <section class="state-panel" data-panel="recall" aria-labelledby="panelRecallTitle" hidden>
+                <span class="state-kicker">Feature recall</span>
+                <h3 id="panelRecallTitle">문장 다듬기 기능 일시 중단</h3>
+                <p class="panel-copy">문제가 있는 AI 기능만 중단하며 원고 작성과 자동 저장은 계속 사용할 수 있습니다.</p>
+                <div class="feature-card">
+                  <strong>원고 편집 · 정상</strong>
+                  <p>자동 저장과 버전 기록은 리콜과 무관하게 계속 동작합니다.</p>
+                  <div class="disabled-feature">
+                    <span id="recalledFeatureLabel">AI 문장 다듬기 · 일시 중단</span>
+                    <button id="recalledFeatureButton" type="button" disabled>사용 불가</button>
+                  </div>
+                </div>
+                <ul class="status-list">
+                  <li><span>리콜 ID</span><b>mock-recall-07</b></li>
+                  <li><span>영향 범위</span><b>AI 문장 다듬기만</b></li>
+                  <li><span>원고 저장</span><b>정상</b></li>
+                </ul>
+                <div class="action-row">
+                  <button class="quiet-button" id="recallToggle" type="button">리콜 해제 시뮬레이션</button>
+                </div>
+              </section>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </section>
+
+    <section class="docs-section" aria-labelledby="docsTitle">
+      <div class="docs-heading">
+        <div>
+          <h2 id="docsTitle">상태별 구현 검토 문서</h2>
+          <p>위에서 선택한 상태의 사용자 문제, 영향, 난이도와 실제 적용 전 확인 사항을 함께 검토합니다.</p>
+        </div>
+        <span class="docs-count" id="docsCount">1 / 9 · 저장됨</span>
+      </div>
+
+      <article class="doc-card" data-doc="saved">
+        <div class="doc-title-row"><h3>저장됨</h3><span class="difficulty">난이도 하</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>클라이언트 요청 완료와 서버 저장 성공을 혼동하면 실제로 저장되지 않은 원고도 완료로 보일 수 있습니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>작가가 안심하고 이동·종료해도 되는 시점을 알 수 없다는 불안을 줄입니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>기존 저장 배지 문법을 유지하고 서버 확인 시각과 version 번호를 안전 센터에 보충합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>저장 성공의 근거가 명확해지고 마지막 정상 상태를 운영자와 사용자가 같은 기준으로 확인합니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>짧은 저장 요청마다 시각 변화가 잦으면 산만할 수 있어 성공 배지는 조용하게 갱신해야 합니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>하. 서버 응답의 revision과 저장 시각을 기존 배지에 연결하는 수준입니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>편집·메뉴·레이아웃은 유지됩니다. 저장 성공 판정만 서버 응답 기준으로 엄격해집니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>모바일에서도 배지를 숨기지 않으며 role=status와 aria-live=polite로 텍스트를 전달합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>서버 트랜잭션 완료 후에만 version이 증가하는지, 응답 유실 시 중복 저장이 안전한지 확인합니다.</dd></div>
+        </dl>
+      </article>
+
+      <article class="doc-card" data-doc="saving" hidden>
+        <div class="doc-title-row"><h3>저장 중</h3><span class="difficulty">난이도 중</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>저장 요청 중 새 입력이 생기면 먼저 끝난 요청이 최신 변경까지 저장한 것처럼 dirty 상태를 지울 수 있습니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>저장 중 계속 써도 마지막 문장이 빠지지 않는다는 확신을 제공합니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>기존 로딩 배지 안에서 현재 저장 차수와 추가 입력 대기를 구분합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>오래 걸리는 저장과 연속 입력에서도 최신 revision만 저장 완료로 인정할 수 있습니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>매 입력마다 요청을 만들면 서버 부하가 늘 수 있어 debounce와 단일 직렬 큐가 필요합니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>중. 클라이언트 revision, 저장 큐, 오래된 응답 무시 규칙이 필요합니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>편집 방식은 그대로이며 자동 저장 내부 상태 관리만 변경됩니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>회전 아이콘만 의존하지 않고 “저장 중”, “다음 저장 대기” 텍스트를 함께 제공합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>저장 지연 중 2차 입력, 순서가 뒤바뀐 응답, 연속 Ctrl+S를 자동 테스트합니다.</dd></div>
+        </dl>
+      </article>
+
+      <article class="doc-card" data-doc="offline" hidden>
+        <div class="doc-title-row"><h3>오프라인 및 로컬 복구</h3><span class="difficulty">난이도 중상</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>오프라인을 별도 상태로 추적하지 않고 저장 실패 이후에만 로컬 백업을 만들면 종료 직전 원고가 남지 않습니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>인터넷이 끊겨도 작성 내용을 잃지 않고 재연결 뒤 안전하게 이어 쓰도록 합니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>기존 저장 배지를 황색 오프라인 상태로 확장하고 같은 패널에 임시본 시각을 표시합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>서버 저장과 기기 임시 보관을 혼동하지 않으며 새로고침·재로그인 뒤 복구 근거가 생깁니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>공용 기기에 원고가 남을 수 있으므로 사용자·프로젝트별 격리, 보관 기한, 로그아웃 정책이 필요합니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>중상. IndexedDB 또는 검증된 로컬 저장, schema version, 용량 오류 처리가 필요합니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>온라인 저장 흐름은 유지하고 실패 전에도 복구 스냅샷을 남기는 안전 계층을 추가합니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>작은 화면에서도 임시 보관 여부가 항상 보이고 네트워크 회복은 polite 알림으로 전달합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>Offline→Online, 강제 종료, 저장소 용량 초과, 손상 JSON, 로그아웃 후 타 사용자 격리를 확인합니다.</dd></div>
+        </dl>
+      </article>
+
+      <article class="doc-card" data-doc="failure" hidden>
+        <div class="doc-title-row"><h3>저장 실패와 재시도</h3><span class="difficulty">난이도 중</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>일반 오류와 세션 만료, 충돌, DB 장애를 같은 실패로 처리하면 적절한 복구 행동을 안내할 수 없습니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>실패 이유와 원문 보존 여부, 지금 해야 할 행동을 한눈에 알게 합니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>기존 적색 배지와 인라인 배너를 재사용하고 재시도·원문 복사 동작만 추가합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>실패가 성공처럼 보이지 않고 사용자가 탭을 닫기 전에 원고를 확보할 수 있습니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>무제한 자동 재시도는 중복 저장과 서버 부하를 만들 수 있어 지수 backoff와 멱등 키가 필요합니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>중. 오류 코드를 분류하고 재시도 가능 여부를 응답 계약에 포함해야 합니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>정상 저장은 바뀌지 않으며 실패 경로의 안내와 로컬 보관만 강화됩니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>오류는 role=alert로 한 번 전달하고 배너가 에디터나 도크 아래에 가려지지 않게 합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>500, timeout, DB busy, 세션 만료, 중복 클릭에서 재시도 결과와 로그 식별자를 검증합니다.</dd></div>
+        </dl>
+      </article>
+
+      <article class="doc-card" data-doc="conflict" hidden>
+        <div class="doc-title-row"><h3>두 탭·기기간 편집 충돌</h3><span class="difficulty">난이도 상</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>서버가 manuscript ID만으로 무조건 갱신하면 오래된 탭이 최신 원고를 조용히 덮어씁니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>어느 기기의 원고도 사라지지 않고 차이를 확인한 뒤 선택하게 합니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>기존 도크 안에 두 버전 비교 카드와 보존 선택을 추가하며 편집 레이아웃은 유지합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>낙관적 동시성 제어로 silent overwrite를 차단하고 양쪽 내용을 버전 기록에 남깁니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>긴 원고의 문장 단위 병합은 복잡하며 잘못된 자동 병합보다 명시적 보존이 안전합니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>상. expected revision 조건부 갱신, 409 응답, 버전 보존 트랜잭션이 필요합니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>정상 단일 탭 흐름은 같고 stale revision 저장만 충돌 화면으로 분기합니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>비교 카드는 모바일에서 세로로 배치하고 시간·기기·버전 텍스트로 차이를 설명합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>두 탭, 두 실제 기기, 오프라인 편집 후 재접속, 충돌 해결 중 추가 편집을 검증합니다.</dd></div>
+        </dl>
+      </article>
+
+      <article class="doc-card" data-doc="history" hidden>
+        <div class="doc-title-row"><h3>버전 기록과 복원 확인</h3><span class="difficulty">난이도 상</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>현재 Manuscript 한 행만 갱신하면 저장 이전의 정상 원고를 서버에서 복구할 수 없습니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>잘못 편집하거나 AI 결과를 적용한 뒤 원하는 시점으로 안전하게 돌아가게 합니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>기존 더보기 메뉴의 버전 기록 진입과 기존 모달 문법의 복원 확인을 추가합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>단일 저장 오류가 영구 유실로 이어지지 않고 복원 자체도 새 버전으로 감사 가능합니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>저장마다 전문을 보관하면 DB가 커지므로 보존 주기·압축·정리 정책이 필요합니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>상. 버전 테이블, 트랜잭션, 보존 정책, 복원 권한 검사가 필요합니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>원고 저장 포맷은 유지하고 저장 전후 스냅샷 생성과 복원 API를 추가합니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>타임라인은 세로 목록으로 유지하고 확인 모달은 포커스 이동·Escape·명확한 제목을 제공합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>긴 원고, 리치 텍스트, 메모·설정 포함 범위, 복원 직후 재저장과 내보내기를 확인합니다.</dd></div>
+        </dl>
+      </article>
+
+      <article class="doc-card" data-doc="trash" hidden>
+        <div class="doc-title-row"><h3>삭제 작품·챕터 복구</h3><span class="difficulty">난이도 중상</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>작품·챕터 삭제가 즉시 cascade 영구 삭제되면 실수나 계정 오조작을 되돌릴 수 없습니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>삭제 실수를 보관 기간 안에 사용자가 직접 복구하게 합니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>삭제 확인 문구에 보관 기간을 표시하고 관리 화면에 복구함 목록을 추가합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>영구 유실 위험이 낮아지고 운영자가 DB를 직접 수정하지 않아도 됩니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>삭제 데이터가 쿼리·내보내기·AI 분석에 섞이지 않도록 모든 조회 조건을 점검해야 합니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>중상. deletedAt, 복원 충돌 규칙, 지연 영구 삭제 작업이 필요합니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>삭제 버튼 위치는 유지하고 실제 동작을 soft delete로 바꿉니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>항목별 대상·삭제 시각·영구 삭제 예정일을 읽을 수 있게 하고 버튼명을 구체화합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>프로젝트 제목·챕터 번호 충돌, 소유권, cascade 관계, 보관 만료 작업과 백업 복원을 확인합니다.</dd></div>
+        </dl>
+      </article>
+
+      <article class="doc-card" data-doc="ai" hidden>
+        <div class="doc-title-row"><h3>AI 적용 전후와 원문 되돌리기</h3><span class="difficulty">난이도 중상</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>AI 결과를 원고에 직접 적용하면 어떤 문장이 바뀌었는지, 원문을 어떻게 되돌릴지 불명확합니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>결과를 비교하고 적용한 뒤에도 한 번에 원문으로 돌아가게 합니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>기존 도크 카드 안에 적용 전·후 비교와 적용 취소 버튼을 추가합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>AI 기능에 대한 신뢰가 높아지고 잘못된 생성 결과가 원문을 영구 덮어쓰지 않습니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>리치 텍스트 diff가 복잡하고 대규모 변경 강조가 오히려 읽기 어려울 수 있습니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>중상. 적용 전 스냅샷, idempotency, 범위 기반 diff와 undo 기록이 필요합니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>AI 호출 방식은 유지하고 결과 적용 단계에 보호 스냅샷을 추가합니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>모바일은 전·후를 세로 배치하며 색상뿐 아니라 제목·변경 문장 텍스트로 구분합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>선택 영역·전체 챕터, 연속 AI 적용, 적용 취소 후 재실행, 분석 API timeout을 확인합니다.</dd></div>
+        </dl>
+      </article>
+
+      <article class="doc-card" data-doc="recall" hidden>
+        <div class="doc-title-row"><h3>기능 리콜 및 일시 중단</h3><span class="difficulty">난이도 중</span></div>
+        <dl class="doc-grid">
+          <div class="doc-item"><dt>현재 문제</dt><dd>문제가 있는 부가 기능을 끄기 위해 전체 앱을 재배포하거나 에디터까지 중단하면 원고 작성이 피해를 받습니다.</dd></div>
+          <div class="doc-item"><dt>개선하려는 사용자 문제</dt><dd>특정 기능 장애 중에도 원고를 계속 작성·저장할 수 있게 합니다.</dd></div>
+          <div class="doc-item"><dt>기존 UI와 달라지는 부분</dt><dd>문제가 있는 버튼만 비활성화하고 같은 자리에서 일시 중단 사유를 안내합니다.</dd></div>
+          <div class="doc-item"><dt>기대 효과</dt><dd>장애 범위를 격리하고 빈 화면·깨진 도크 없이 핵심 편집 흐름을 유지합니다.</dd></div>
+          <div class="doc-item"><dt>예상 부작용</dt><dd>클라이언트에 오래 캐시된 플래그와 서버 상태가 다르면 버튼 상태가 어긋날 수 있습니다.</dd></div>
+          <div class="doc-item"><dt>구현 난이도</dt><dd>중. 서버 기준 플래그, 갱신 주기, 감사 로그와 안전한 기본값이 필요합니다.</dd></div>
+          <div class="doc-item"><dt>기존 기능 영향</dt><dd>대상 기능만 비활성화하며 에디터·자동 저장·버전 기록에는 영향을 주지 않습니다.</dd></div>
+          <div class="doc-item"><dt>모바일 및 접근성</dt><dd>disabled만 사용하지 않고 중단 이유와 대체 행동을 텍스트로 제공하며 레이아웃 자리를 유지합니다.</dd></div>
+          <div class="doc-item"><dt>실제 적용 전 확인</dt><dd>플래그 on/off, 캐시 만료, 네트워크 단절, 리콜 중 저장, 해제 후 재사용과 실행 이력 기록을 확인합니다.</dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <footer class="mock-footer">
+      <span>목업 파일: docs/ui-mockups/manuscript-safety-states.html</span>
+      <span>외부 자산 없음 · 실제 API 없음 · 운영 데이터 없음 · 서비스 빌드 미연결</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="restoreModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="restoreTitle" aria-describedby="restoreDescription">
+      <h2 id="restoreTitle">v42를 복원할까요?</h2>
+      <p id="restoreDescription">현재 v43은 삭제하지 않고 별도 버전으로 보존합니다. 복원 결과는 새 v44로 기록됩니다.</p>
+      <div class="modal-summary">
+        <strong>복원 대상</strong><br>
+        3장 폐허의 계약 · 오늘 14:32 · 12,480자
+      </div>
+      <div class="modal-actions">
+        <button class="quiet-button" id="cancelRestore" type="button">취소</button>
+        <button class="primary-button" id="confirmRestore" type="button">새 버전으로 복원</button>
+      </div>
+    </section>
+  </div>
+
+  <p class="sr-only" id="stateAnnouncement" aria-live="polite"></p>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var stateOrder = ["saved", "saving", "offline", "failure", "conflict", "history", "trash", "ai", "recall"];
+      var stateMeta = {
+        saved: {
+          label: "저장됨",
+          status: "저장됨 · 서버 확인 14:32",
+          mark: "✓",
+          tone: "safe",
+          banner: "",
+          bannerTone: ""
+        },
+        saving: {
+          label: "저장 중",
+          status: "저장 중 · 편집을 계속할 수 있습니다",
+          mark: "",
+          tone: "pending",
+          banner: "현재 저장 요청 뒤에 생긴 새 입력은 다음 저장 차수로 안전하게 분리됩니다.",
+          bannerTone: "info"
+        },
+        offline: {
+          label: "오프라인",
+          status: "오프라인 · 이 기기에 임시 보관",
+          mark: "!",
+          tone: "warning",
+          banner: "서버에는 아직 반영되지 않았습니다. 연결이 돌아오면 최신 revision을 확인한 뒤 자동 재시도합니다.",
+          bannerTone: "warning"
+        },
+        failure: {
+          label: "저장 실패",
+          status: "저장 실패 · 원문은 이 기기에 보관됨",
+          mark: "!",
+          tone: "danger",
+          banner: "저장 성공으로 처리하지 않았습니다. 다시 저장하거나 원문 복사 시뮬레이션을 선택하세요.",
+          bannerTone: "danger"
+        },
+        conflict: {
+          label: "편집 충돌",
+          status: "편집 충돌 · 자동 덮어쓰기 중단",
+          mark: "!",
+          tone: "warning",
+          banner: "다른 탭 또는 기기에서 v43이 저장되었습니다. 두 버전을 비교하기 전에는 서버 원고를 바꾸지 않습니다.",
+          bannerTone: "warning"
+        },
+        history: {
+          label: "버전 복원",
+          status: "버전 기록 · 현재 v43",
+          mark: "↺",
+          tone: "neutral",
+          banner: "복원은 현재 버전을 보존하고 새 버전을 만드는 방식으로 시뮬레이션됩니다.",
+          bannerTone: "info"
+        },
+        trash: {
+          label: "삭제 복구",
+          status: "복구함 · 영구 삭제 전",
+          mark: "↺",
+          tone: "neutral",
+          banner: "삭제된 작품과 챕터는 보관 기간 동안 원래 위치로 복원할 수 있습니다.",
+          bannerTone: "info"
+        },
+        ai: {
+          label: "AI 되돌리기",
+          status: "AI 적용 후 · 원문 v41 보존",
+          mark: "✓",
+          tone: "safe",
+          banner: "AI 결과는 보호 스냅샷을 만든 뒤 적용되며 언제든 원문으로 되돌릴 수 있습니다.",
+          bannerTone: "info"
+        },
+        recall: {
+          label: "기능 리콜",
+          status: "AI 문장 다듬기 중단 · 저장 정상",
+          mark: "!",
+          tone: "warning",
+          banner: "AI 문장 다듬기만 일시 중단되었습니다. 원고 작성, 자동 저장, 버전 기록은 정상입니다.",
+          bannerTone: "warning"
+        }
+      };
+
+      var body = document.body;
+      var root = document.documentElement;
+      var stateButtons = Array.prototype.slice.call(document.querySelectorAll("[data-state-button]"));
+      var statePanels = Array.prototype.slice.call(document.querySelectorAll("[data-panel]"));
+      var docPanels = Array.prototype.slice.call(document.querySelectorAll("[data-doc]"));
+      var saveStatus = document.getElementById("saveStatus");
+      var statusMark = document.getElementById("statusMark");
+      var statusLabel = document.getElementById("statusLabel");
+      var contextBanner = document.getElementById("contextBanner");
+      var contextText = document.getElementById("contextText");
+      var docsCount = document.getElementById("docsCount");
+      var stateAnnouncement = document.getElementById("stateAnnouncement");
+      var toast = document.getElementById("toast");
+      var restoreModal = document.getElementById("restoreModal");
+      var cancelRestore = document.getElementById("cancelRestore");
+      var confirmRestore = document.getElementById("confirmRestore");
+      var themeToggle = document.getElementById("themeToggle");
+      var themeLabel = document.getElementById("themeLabel");
+      var aiComparison = document.getElementById("aiComparison");
+      var aiUndoButton = document.getElementById("aiUndoButton");
+      var recallToggle = document.getElementById("recallToggle");
+      var recalledFeatureButton = document.getElementById("recalledFeatureButton");
+      var recalledFeatureLabel = document.getElementById("recalledFeatureLabel");
+      var saveTimer = null;
+      var toastTimer = null;
+      var restoreOpener = null;
+      var aiUndone = false;
+      var recallReleased = false;
+
+      function setState(nextState, announce) {
+        var meta = stateMeta[nextState];
+        var index = stateOrder.indexOf(nextState);
+
+        if (!meta || index < 0) {
+          return;
+        }
+
+        body.setAttribute("data-state", nextState);
+
+        stateButtons.forEach(function (button) {
+          var active = button.getAttribute("data-state-button") === nextState;
+          button.setAttribute("aria-selected", active ? "true" : "false");
+          button.setAttribute("tabindex", active ? "0" : "-1");
+        });
+
+        statePanels.forEach(function (panel) {
+          panel.hidden = panel.getAttribute("data-panel") !== nextState;
+        });
+
+        docPanels.forEach(function (panel) {
+          panel.hidden = panel.getAttribute("data-doc") !== nextState;
+        });
+
+        saveStatus.className = "save-status";
+        if (meta.tone === "pending") saveStatus.classList.add("is-pending");
+        if (meta.tone === "warning") saveStatus.classList.add("is-warning");
+        if (meta.tone === "danger") saveStatus.classList.add("is-danger");
+        if (meta.tone === "neutral") saveStatus.classList.add("is-neutral");
+        statusMark.textContent = meta.mark;
+        statusLabel.textContent = meta.status;
+
+        contextBanner.hidden = !meta.banner;
+        contextBanner.className = "context-banner" + (meta.bannerTone ? " " + meta.bannerTone : "");
+        contextText.textContent = meta.banner;
+        docsCount.textContent = String(index + 1) + " / " + String(stateOrder.length) + " · " + meta.label;
+
+        if (announce !== false) {
+          stateAnnouncement.textContent = meta.label + " 상태 목업을 표시했습니다.";
+        }
+      }
+
+      function showToast(message) {
+        window.clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.classList.add("show");
+        toastTimer = window.setTimeout(function () {
+          toast.classList.remove("show");
+        }, 2600);
+      }
+
+      function simulateSuccessfulSave(message) {
+        window.clearTimeout(saveTimer);
+        setState("saving");
+        showToast(message || "저장 요청을 시뮬레이션합니다.");
+        saveTimer = window.setTimeout(function () {
+          setState("saved");
+          showToast("서버 성공 응답을 가정해 저장됨 상태로 전환했습니다.");
+        }, 1200);
+      }
+
+      function openRestoreDialog(opener) {
+        restoreOpener = opener;
+        restoreModal.hidden = false;
+        window.setTimeout(function () {
+          cancelRestore.focus();
+        }, 0);
+      }
+
+      function closeRestoreDialog() {
+        restoreModal.hidden = true;
+        if (restoreOpener) {
+          restoreOpener.focus();
+        }
+      }
+
+      stateButtons.forEach(function (button) {
+        button.addEventListener("click", function () {
+          setState(button.getAttribute("data-state-button"));
+        });
+
+        button.addEventListener("keydown", function (event) {
+          var currentIndex = stateButtons.indexOf(button);
+          var nextIndex = currentIndex;
+
+          if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % stateButtons.length;
+          if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + stateButtons.length) % stateButtons.length;
+          if (event.key === "Home") nextIndex = 0;
+          if (event.key === "End") nextIndex = stateButtons.length - 1;
+
+          if (nextIndex !== currentIndex) {
+            event.preventDefault();
+            stateButtons[nextIndex].focus();
+            stateButtons[nextIndex].click();
+          }
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-state-jump]"), function (button) {
+        button.addEventListener("click", function () {
+          setState(button.getAttribute("data-state-jump"));
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-simulate-save]"), function (button) {
+        button.addEventListener("click", function () {
+          simulateSuccessfulSave("새 자동 저장 요청을 시작했습니다.");
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-complete-save]"), function (button) {
+        button.addEventListener("click", function () {
+          window.clearTimeout(saveTimer);
+          setState("saved");
+          showToast("서버 성공 응답을 시뮬레이션했습니다.");
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-reconnect]"), function (button) {
+        button.addEventListener("click", function () {
+          simulateSuccessfulSave("연결 복구와 revision 확인을 시뮬레이션합니다.");
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-local-restore]"), function (button) {
+        button.addEventListener("click", function () {
+          showToast("이 기기 임시본을 편집기에 복원한 것으로 시뮬레이션했습니다.");
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-retry-save]"), function (button) {
+        button.addEventListener("click", function () {
+          simulateSuccessfulSave("같은 요청 ID로 안전한 재시도를 시뮬레이션합니다.");
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-copy-simulate]"), function (button) {
+        button.addEventListener("click", function () {
+          showToast("목업이므로 클립보드에 쓰지 않고 원문 복사 동작만 표시합니다.");
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-conflict-choice]"), function (button) {
+        button.addEventListener("click", function () {
+          var choice = button.getAttribute("data-conflict-choice");
+          setState("history");
+          showToast(choice === "preserve" ? "두 편집본을 각각 버전으로 보관했습니다." : "서버 최신본을 유지하고 내 편집본을 복구 버전으로 보관했습니다.");
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-open-restore]"), function (button) {
+        button.addEventListener("click", function () {
+          openRestoreDialog(button);
+        });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-restore-item]"), function (button) {
+        button.addEventListener("click", function () {
+          var item = button.getAttribute("data-restore-item");
+          var row = document.querySelector("[data-recovery-row=\"" + item + "\"]");
+          row.setAttribute("data-restored", "true");
+          button.disabled = true;
+          button.textContent = "복원 완료";
+          showToast(item === "project" ? "작품을 원래 프로젝트 목록에 복원했습니다." : "챕터를 잿빛 서약에 복원했습니다.");
+        });
+      });
+
+      aiUndoButton.addEventListener("click", function () {
+        aiUndone = !aiUndone;
+        aiComparison.classList.toggle("ai-undone", aiUndone);
+        aiUndoButton.textContent = aiUndone ? "AI 결과 다시 적용" : "AI 적용 취소";
+        statusLabel.textContent = aiUndone ? "AI 적용 취소 · 원문 v41 복구됨" : stateMeta.ai.status;
+        showToast(aiUndone ? "원문을 복구한 것으로 시뮬레이션했습니다." : "AI 결과를 다시 적용한 것으로 시뮬레이션했습니다.");
+      });
+
+      recallToggle.addEventListener("click", function () {
+        recallReleased = !recallReleased;
+        recalledFeatureButton.disabled = !recallReleased;
+        recalledFeatureButton.textContent = recallReleased ? "사용 가능" : "사용 불가";
+        recalledFeatureLabel.textContent = recallReleased ? "AI 문장 다듬기 · 정상" : "AI 문장 다듬기 · 일시 중단";
+        recallToggle.textContent = recallReleased ? "리콜 재적용 시뮬레이션" : "리콜 해제 시뮬레이션";
+        statusLabel.textContent = recallReleased ? "기능 리콜 해제 · 저장 정상" : stateMeta.recall.status;
+        showToast(recallReleased ? "기능 리콜 해제를 시뮬레이션했습니다." : "기능 리콜을 다시 적용했습니다.");
+      });
+
+      cancelRestore.addEventListener("click", closeRestoreDialog);
+
+      confirmRestore.addEventListener("click", function () {
+        restoreModal.hidden = true;
+        setState("saved");
+        showToast("v42 내용을 새 v44로 복원한 것으로 시뮬레이션했습니다.");
+      });
+
+      restoreModal.addEventListener("click", function (event) {
+        if (event.target === restoreModal) {
+          closeRestoreDialog();
+        }
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !restoreModal.hidden) {
+          closeRestoreDialog();
+        }
+      });
+
+      themeToggle.addEventListener("click", function () {
+        var dark = root.getAttribute("data-theme") !== "dark";
+        root.setAttribute("data-theme", dark ? "dark" : "light");
+        themeToggle.setAttribute("aria-pressed", dark ? "true" : "false");
+        themeLabel.textContent = dark ? "라이트 테마" : "다크 테마";
+      });
+
+      setState("saved", false);
+    })();
+  </script>
+</body>
+</html>

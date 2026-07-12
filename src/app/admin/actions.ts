@@ -5,6 +5,12 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isAdminAccount, requireAdmin } from "@/lib/admin-auth";
+import {
+  MAX_EMAIL_LENGTH,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  isAcceptablePassword,
+} from "@/lib/password-policy";
 import { prisma } from "@/lib/prisma";
 
 export type AdminActionState = {
@@ -13,13 +19,21 @@ export type AdminActionState = {
 };
 
 const AccountSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(8),
+  email: z.string().trim().max(MAX_EMAIL_LENGTH).email(),
+  password: z
+    .string()
+    .min(MIN_PASSWORD_LENGTH)
+    .max(MAX_PASSWORD_LENGTH)
+    .refine(isAcceptablePassword),
 });
 
 const PasswordSchema = z.object({
-  password: z.string().min(8),
-  userId: z.string().min(1),
+  password: z
+    .string()
+    .min(MIN_PASSWORD_LENGTH)
+    .max(MAX_PASSWORD_LENGTH)
+    .refine(isAcceptablePassword),
+  userId: z.string().min(1).max(200),
 });
 
 export async function createTesterAccount(
@@ -34,7 +48,7 @@ export async function createTesterAccount(
 
   if (!parsed.success) {
     return {
-      error: "이메일과 8자 이상의 임시 비밀번호를 확인해 주세요.",
+      error: `이메일과 ${MIN_PASSWORD_LENGTH}자 이상의 임시 비밀번호를 확인해 주세요.`,
       success: "",
     };
   }
@@ -75,7 +89,10 @@ export async function resetUserPassword(
   });
 
   if (!parsed.success) {
-    return { error: "8자 이상의 새 비밀번호를 입력해 주세요.", success: "" };
+    return {
+      error: `${MIN_PASSWORD_LENGTH}자 이상의 새 비밀번호를 입력해 주세요.`,
+      success: "",
+    };
   }
 
   const user = await prisma.user.findUnique({
@@ -91,6 +108,7 @@ export async function resetUserPassword(
     where: { id: user.id },
     data: {
       passwordHash: await bcrypt.hash(parsed.data.password, 12),
+      sessionVersion: { increment: 1 },
     },
   });
 
@@ -102,7 +120,7 @@ export async function resetUserPassword(
 
 export async function deleteTesterAccount(formData: FormData) {
   const admin = await requireAdmin();
-  const userId = z.string().min(1).safeParse(formData.get("userId"));
+  const userId = z.string().min(1).max(200).safeParse(formData.get("userId"));
 
   if (!userId.success) {
     return;

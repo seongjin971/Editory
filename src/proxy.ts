@@ -11,23 +11,18 @@ const PUBLIC_PREFIXES = [
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const nonce = btoa(crypto.randomUUID());
+  const contentSecurityPolicy = createContentSecurityPolicy(nonce);
+  const requestHeaders = new Headers(request.headers);
 
-  if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-    if (pathname === "/login" || pathname === "/signup") {
-      const session = await verifySessionToken(
-        request.cookies.get(SESSION_COOKIE_NAME)?.value,
-      );
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", contentSecurityPolicy);
 
-      if (session) {
-        const homeUrl = request.nextUrl.clone();
-        homeUrl.pathname = "/";
-        homeUrl.search = "";
-
-        return NextResponse.redirect(homeUrl);
-      }
-    }
-
-    return NextResponse.next();
+  if (PUBLIC_PREFIXES.some((prefix) => matchesPathPrefix(pathname, prefix))) {
+    return secureResponse(
+      NextResponse.next({ request: { headers: requestHeaders } }),
+      contentSecurityPolicy,
+    );
   }
 
   const session = await verifySessionToken(
@@ -36,7 +31,10 @@ export async function proxy(request: NextRequest) {
 
   if (!session) {
     if (request.method === "POST" && request.headers.has("next-action")) {
-      return NextResponse.next();
+      return secureResponse(
+        NextResponse.next({ request: { headers: requestHeaders } }),
+        contentSecurityPolicy,
+      );
     }
 
     const loginUrl = request.nextUrl.clone();
@@ -44,10 +42,71 @@ export async function proxy(request: NextRequest) {
     loginUrl.search = "";
     loginUrl.searchParams.set("next", `${pathname}${search}`);
 
-    return NextResponse.redirect(loginUrl);
+    return secureResponse(
+      NextResponse.redirect(loginUrl),
+      contentSecurityPolicy,
+    );
   }
 
-  return NextResponse.next();
+  return secureResponse(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    contentSecurityPolicy,
+  );
+}
+
+function matchesPathPrefix(pathname: string, prefix: string) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function createContentSecurityPolicy(nonce: string) {
+  const isDevelopment = process.env.NODE_ENV === "development";
+
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${
+      isDevelopment ? " 'unsafe-eval'" : ""
+    }`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:",
+    "font-src 'self' data:",
+    `connect-src 'self'${isDevelopment ? " ws: wss:" : ""}`,
+    "media-src 'self' blob:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(isDevelopment ? [] : ["upgrade-insecure-requests"]),
+  ].join("; ");
+}
+
+function secureResponse(response: NextResponse, contentSecurityPolicy: string) {
+  response.headers.set("Content-Security-Policy", contentSecurityPolicy);
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  response.headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  response.headers.set("Origin-Agent-Cluster", "?1");
+  response.headers.set("Permissions-Policy", "camera=(), geolocation=(), microphone=(self), payment=(), usb=()");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+
+  if (shouldSendHsts()) {
+    response.headers.set(
+      "Strict-Transport-Security",
+      "max-age=63072000; includeSubDomains",
+    );
+  }
+
+  return response;
+}
+
+function shouldSendHsts() {
+  return (
+    process.env.NODE_ENV === "production" &&
+    (process.env.SESSION_COOKIE_SECURE?.toLowerCase() === "true" ||
+      process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://"))
+  );
 }
 
 export const config = {

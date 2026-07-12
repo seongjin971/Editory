@@ -17,6 +17,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
         <input
           autoComplete="email"
           className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
+          maxLength={254}
           name="email"
           placeholder="test@test.com"
           type="email"
@@ -27,6 +28,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
         <input
           autoComplete="current-password"
           className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
+          maxLength={128}
           name="password"
           type="password"
         />

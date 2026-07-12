@@ -66,9 +66,6 @@ export default async function AnalysisPage({
       softenRecommendation(recommendation),
     ) ?? [];
   const priorityRecommendations = softenedRecommendations.slice(0, 3);
-  const characterArcTracks = analysis
-    ? buildCharacterArcTracks(analysis.characters, analysis.storyBeats)
-    : [];
 
   return (
     <ProjectWorkspaceFrame
@@ -83,8 +80,11 @@ export default async function AnalysisPage({
             storyBeatCount={analysis.storyBeats.length}
             timelineCount={analysis.timelineEvents.length}
           />
-        ) : undefined
+        ) : (
+          <ReportCompanionEmpty scope={analysisScope} />
+        )
       }
+      companionSticky
       companionTitle="리포트 목차"
       meta={
         analysis
@@ -99,59 +99,61 @@ export default async function AnalysisPage({
       projectId={projectId}
       title="분석 리포트"
     >
-      <div className="space-y-5">
-        <nav
-          aria-label="분석 리포트 범위"
-          className="flex w-fit rounded-lg border border-[var(--line)] bg-white p-1"
-        >
-          <Link
-            aria-current={analysisScope === "project" ? "page" : undefined}
-            className={
-              analysisScope === "project"
-                ? "rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white"
-                : "rounded-md px-4 py-2 text-sm font-semibold text-[var(--muted)] transition hover:bg-[var(--panel-soft)]"
-            }
-            href={`/projects/${projectId}/analysis?scope=project`}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav
+            aria-label="분석 리포트 범위"
+            className="flex w-fit rounded-lg border border-[var(--line)] bg-white p-1"
           >
-            전체 리포트
-          </Link>
-          <Link
-            aria-current={analysisScope === "chapter" ? "page" : undefined}
-            className={
-              analysisScope === "chapter"
-                ? "rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white"
-                : "rounded-md px-4 py-2 text-sm font-semibold text-[var(--muted)] transition hover:bg-[var(--panel-soft)]"
-            }
-            href={`/projects/${projectId}/analysis?scope=chapter`}
-          >
-            챕터 리포트
-          </Link>
-        </nav>
+            <Link
+              aria-current={analysisScope === "project" ? "page" : undefined}
+              className={
+                analysisScope === "project"
+                  ? "rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white"
+                  : "rounded-md px-4 py-2 text-sm font-semibold text-[var(--muted)] transition hover:bg-[var(--panel-soft)]"
+              }
+              href={`/projects/${projectId}/analysis?scope=project`}
+            >
+              전체 리포트
+            </Link>
+            <Link
+              aria-current={analysisScope === "chapter" ? "page" : undefined}
+              className={
+                analysisScope === "chapter"
+                  ? "rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white"
+                  : "rounded-md px-4 py-2 text-sm font-semibold text-[var(--muted)] transition hover:bg-[var(--panel-soft)]"
+              }
+              href={`/projects/${projectId}/analysis?scope=chapter`}
+            >
+              챕터 리포트
+            </Link>
+          </nav>
 
-        <div className="flex justify-end">
-          {analysisScope === "project" ? (
-            <form action={analyzeProject}>
-              <input name="projectId" type="hidden" value={projectId} />
-              <SubmitButton
-                confirmMessage={"AI 분석을 실행할까요?\n\nAI 분석에는 OpenAI API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."}
-                pendingText="분석 중"
-                variant="cost"
-              >
-                <WandSparkles aria-hidden="true" className="h-4 w-4" />
-                AI 분석 다시 실행
-              </SubmitButton>
-            </form>
-          ) : (
-            <p className="text-sm text-[var(--muted)]">
-              챕터 분석은 쓰기 화면의 분석 메뉴에서 실행할 수 있습니다.{" "}
-              <Link
-                className="font-semibold text-[var(--accent)] underline underline-offset-4"
-                href={`/projects/${projectId}/write`}
-              >
-                쓰기 화면으로 이동
-              </Link>
-            </p>
-          )}
+          <div className="shrink-0">
+            {analysisScope === "project" ? (
+              <form action={analyzeProject}>
+                <input name="projectId" type="hidden" value={projectId} />
+                <SubmitButton
+                  confirmMessage={"AI 분석을 실행할까요?\n\nAI 분석에는 OpenAI API 비용이 발생할 수 있습니다. 한도 5달러 환경에서는 필요한 경우에만 실행하세요."}
+                  pendingText="분석 중"
+                  variant="cost"
+                >
+                  <WandSparkles aria-hidden="true" className="h-4 w-4" />
+                  AI 분석 다시 실행
+                </SubmitButton>
+              </form>
+            ) : (
+              <p className="text-sm text-[var(--muted)]">
+                챕터 분석은 쓰기 화면의 분석 메뉴에서 실행할 수 있습니다.{" "}
+                <Link
+                  className="font-semibold text-[var(--accent)] underline underline-offset-4"
+                  href={`/projects/${projectId}/write`}
+                >
+                  쓰기 화면으로 이동
+                </Link>
+              </p>
+            )}
+          </div>
         </div>
 
         {analysisError ? (
@@ -316,36 +318,6 @@ export default async function AnalysisPage({
                           </p>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </ReportSection>
-
-                <ReportSection id="report-character-arcs" title="인물 아크">
-                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                    비트별 등장 여부와 갈등/회복 단어를 바탕으로 상승, 하강, 흔들림을
-                    추정한 시각화입니다.
-                  </p>
-                  <div className="mt-4 space-y-4">
-                    {characterArcTracks.map((track) => (
-                      <article className="rounded-md bg-[#f7f9f7] p-4" key={track.id}>
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="font-semibold">{track.name}</h3>
-                              <Badge className={arcTrendClass(track.trend)}>
-                                {track.trend}
-                              </Badge>
-                            </div>
-                            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                              {track.arcSummary}
-                            </p>
-                          </div>
-                          <span className="text-xs font-bold text-[var(--accent)]">
-                            등장 비트 {track.appearanceCount}개
-                          </span>
-                        </div>
-                        <ArcGraph points={track.points} />
-                      </article>
                     ))}
                   </div>
                 </ReportSection>
@@ -533,202 +505,6 @@ function clampPercent(value: number) {
   return Math.min(100, Math.max(0, value));
 }
 
-type ArcPoint = {
-  active: boolean;
-  beatOrder: number;
-  score: number;
-  title: string;
-  x: number;
-  y: number;
-};
-
-type ArcTrend = "상승" | "하강" | "흔들림";
-
-function buildCharacterArcTracks(
-  characters: Array<{
-    arcSummary: string;
-    id: string;
-    importanceScore: number;
-    name: string;
-  }>,
-  storyBeats: Array<{
-    beatOrder: number;
-    conflict: string;
-    involvedCharacters: string[];
-    outcome: string;
-    summary: string;
-    title: string;
-  }>,
-) {
-  return characters.slice(0, 6).map((character) => {
-    let currentScore = 50;
-    const points = storyBeats.map((beat, index) => {
-      const active = beat.involvedCharacters.some((name) =>
-        isSameCharacterName(name, character.name),
-      );
-
-      if (active) {
-        currentScore = scoreArcBeat(beat);
-      }
-
-      const x =
-        storyBeats.length <= 1 ? 50 : 8 + (index / (storyBeats.length - 1)) * 84;
-      const score = clampScore(currentScore);
-
-      return {
-        active,
-        beatOrder: beat.beatOrder,
-        score,
-        title: beat.title,
-        x,
-        y: 100 - score,
-      };
-    });
-    const activePoints = points.filter((point) => point.active);
-    const firstScore = activePoints[0]?.score ?? points[0]?.score ?? 50;
-    const lastScore =
-      activePoints[activePoints.length - 1]?.score ?? points[points.length - 1]?.score ?? 50;
-    const delta = lastScore - firstScore;
-
-    return {
-      arcSummary: character.arcSummary,
-      appearanceCount: activePoints.length,
-      id: character.id,
-      name: character.name,
-      points,
-      trend: delta > 10 ? "상승" as const : delta < -10 ? "하강" as const : "흔들림" as const,
-    };
-  });
-}
-
-function scoreArcBeat(beat: {
-  conflict: string;
-  outcome: string;
-  summary: string;
-}) {
-  const text = `${beat.summary} ${beat.conflict} ${beat.outcome}`;
-  const positiveWords = [
-    "회복",
-    "결심",
-    "성장",
-    "성공",
-    "해결",
-    "발견",
-    "신뢰",
-    "희망",
-    "구원",
-    "연대",
-    "선택",
-    "이해",
-  ];
-  const negativeWords = [
-    "죽음",
-    "상실",
-    "충돌",
-    "갈등",
-    "실패",
-    "의심",
-    "위협",
-    "배신",
-    "폭력",
-    "공포",
-    "고립",
-    "붕괴",
-    "상처",
-    "악몽",
-  ];
-  const positiveScore = countKeywordHits(text, positiveWords) * 10;
-  const negativeScore = countKeywordHits(text, negativeWords) * 9;
-
-  return clampScore(50 + positiveScore - negativeScore);
-}
-
-function countKeywordHits(text: string, keywords: string[]) {
-  return keywords.reduce((count, keyword) => count + (text.includes(keyword) ? 1 : 0), 0);
-}
-
-function clampScore(value: number) {
-  if (!Number.isFinite(value)) {
-    return 50;
-  }
-
-  return Math.min(92, Math.max(8, value));
-}
-
-function isSameCharacterName(sourceName: string, targetName: string) {
-  const source = sourceName.trim().toLowerCase();
-  const target = targetName.trim().toLowerCase();
-
-  if (!source || !target) {
-    return false;
-  }
-
-  return source === target || (target.length >= 2 && source.includes(target)) || (source.length >= 2 && target.includes(source));
-}
-
-function arcTrendClass(trend: ArcTrend) {
-  if (trend === "상승") {
-    return "bg-[#e4f1ec] text-[#256044]";
-  }
-
-  if (trend === "하강") {
-    return "bg-[#fdeaea] text-[#8c3030]";
-  }
-
-  return "bg-[#e9eef2] text-[#40515f]";
-}
-
-function ArcGraph({ points }: { points: ArcPoint[] }) {
-  const polyline = points.map((point) => `${point.x},${point.y}`).join(" ");
-
-  return (
-    <div className="mt-4">
-      <div className="grid grid-cols-[44px_minmax(0,1fr)] gap-3">
-        <div className="flex h-28 flex-col justify-between text-[11px] font-semibold text-[var(--muted)]">
-          <span>상승</span>
-          <span>흔들림</span>
-          <span>하강</span>
-        </div>
-        <div className="relative h-28 rounded-md border border-[var(--line)] bg-white p-2">
-          <svg
-            aria-hidden="true"
-            className="h-full w-full overflow-visible"
-            preserveAspectRatio="none"
-            viewBox="0 0 100 100"
-          >
-            <line stroke="#e6ebe8" strokeWidth="1" x1="0" x2="100" y1="20" y2="20" />
-            <line stroke="#e6ebe8" strokeWidth="1" x1="0" x2="100" y1="50" y2="50" />
-            <line stroke="#e6ebe8" strokeWidth="1" x1="0" x2="100" y1="80" y2="80" />
-            <polyline
-              fill="none"
-              points={polyline}
-              stroke="var(--accent)"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="3"
-              vectorEffect="non-scaling-stroke"
-            />
-            {points.map((point) => (
-              <circle
-                cx={point.x}
-                cy={point.y}
-                fill={point.active ? "var(--accent)" : "#cbd4cf"}
-                key={`${point.beatOrder}-${point.title}`}
-                r={point.active ? 3.8 : 2.4}
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </svg>
-        </div>
-      </div>
-      <div className="mt-2 flex justify-between gap-2 text-[11px] font-semibold text-[var(--muted)]">
-        <span>{points[0] ? `${points[0].beatOrder}번 비트` : "시작"}</span>
-        <span>{points.at(-1) ? `${points.at(-1)?.beatOrder}번 비트` : "끝"}</span>
-      </div>
-    </div>
-  );
-}
-
 function softenRecommendation(recommendation: string) {
   const softened = recommendation
     .trim()
@@ -767,7 +543,6 @@ function ReportCompanion({
     { href: "#report-timeline", label: "타임라인", value: timelineCount },
     { href: "#report-characters", label: "인물 분석", value: characterCount },
     { href: "#report-event-weights", label: "사건별 글 비중" },
-    { href: "#report-character-arcs", label: "인물 아크" },
     { href: "#report-issues", label: "설정 충돌", value: issueCount },
     { href: "#report-cliches", label: "클리셰", value: clicheCount },
     { href: "#report-similar-works", label: "유사 전개", value: similarWorkCount },
@@ -792,5 +567,19 @@ function ReportCompanion({
         ))}
       </ul>
     </nav>
+  );
+}
+
+function ReportCompanionEmpty({
+  scope,
+}: {
+  scope: "chapter" | "project";
+}) {
+  return (
+    <p className="rounded-md bg-[var(--panel-soft)] px-3 py-3 text-sm leading-6 text-[var(--muted)]">
+      {scope === "chapter"
+        ? "챕터 분석 결과가 없어 목차를 표시할 수 없습니다."
+        : "분석 결과가 없어 목차를 표시할 수 없습니다."}
+    </p>
   );
 }

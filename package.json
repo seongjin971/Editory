@@ -11,7 +11,7 @@
     "start": "next start -H 0.0.0.0",
     "lint": "eslint",
     "typecheck": "tsc --noEmit --incremental false",
-    "test": "tsx --test tests/stability.test.ts tests/version-retention.test.ts",
+    "test": "tsx --test tests/security.test.ts tests/stability.test.ts tests/version-retention.test.ts",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "deploy:init": "npm ci && npm run prisma:deploy && npm run auth:ensure-testers && npm run build",
     "deploy:update": "npm ci && npm run prisma:deploy && npm run build",
@@ -42,6 +42,7 @@
     "next": "latest",
     "react": "latest",
     "react-dom": "latest",
+    "server-only": "^0.0.1",
     "zod": "latest"
   },
   "devDependencies": {
@@ -57,5 +58,8 @@
     "tailwindcss": "latest",
     "tsx": "latest",
     "typescript": "latest"
+  },
+  "overrides": {
+    "postcss": "$postcss"
   }
 }

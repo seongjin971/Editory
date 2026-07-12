@@ -2,6 +2,13 @@
 
 import { UserPlus } from "lucide-react";
 import { useActionState } from "react";
+import {
+  MAX_EMAIL_LENGTH,
+  MAX_INVITE_CODE_LENGTH,
+  MAX_PASSWORD_LENGTH,
+  MIN_INVITE_CODE_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "@/lib/password-policy";
 import { signupAction, type SignupState } from "./actions";
 
 const initialState: SignupState = { error: "" };
@@ -17,6 +24,7 @@ export function SignupForm({ nextPath }: { nextPath: string }) {
         <input
           autoComplete="email"
           className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
+          maxLength={MAX_EMAIL_LENGTH}
           name="email"
           placeholder="tester@example.com"
           type="email"
@@ -27,9 +35,10 @@ export function SignupForm({ nextPath }: { nextPath: string }) {
         <input
           autoComplete="new-password"
           className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
-          minLength={8}
+          maxLength={MAX_PASSWORD_LENGTH}
+          minLength={MIN_PASSWORD_LENGTH}
           name="password"
-          placeholder="8자 이상"
+          placeholder={`${MIN_PASSWORD_LENGTH}자 이상`}
           type="password"
         />
       </label>
@@ -38,7 +47,8 @@ export function SignupForm({ nextPath }: { nextPath: string }) {
         <input
           autoComplete="new-password"
           className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
-          minLength={8}
+          maxLength={MAX_PASSWORD_LENGTH}
+          minLength={MIN_PASSWORD_LENGTH}
           name="passwordConfirm"
           type="password"
         />
@@ -48,6 +58,8 @@ export function SignupForm({ nextPath }: { nextPath: string }) {
         <input
           autoComplete="off"
           className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)]"
+          maxLength={MAX_INVITE_CODE_LENGTH}
+          minLength={MIN_INVITE_CODE_LENGTH}
           name="inviteCode"
           type="text"
         />

@@ -7,8 +7,8 @@ import { z } from "zod";
 import { getStoryAnalyzer, shouldUseOpenAI } from "@/lib/analysis";
 import {
   ANALYSIS_DAILY_QUOTA_EXCEEDED_MESSAGE,
-  assertAnalysisDailyQuotaAvailable,
   isAnalysisDailyQuotaExceededError,
+  reserveAnalysisQuota,
 } from "@/lib/analysis/quota";
 import { getCurrentSession, requireUser } from "@/lib/auth";
 import {
@@ -35,18 +35,20 @@ import { prisma } from "@/lib/prisma";
 import { requireOwnedProject } from "@/lib/project-access";
 import {
   CharacterConceptInputSchema,
+  MAX_ENTITY_ID_CHARS,
+  MAX_RELATIONSHIP_MAP_JSON_CHARS,
   ManuscriptInputSchema,
   ProjectInputSchema,
   RelationshipMapSchema,
   formDataToObject,
   parseRelationshipMapJson,
 } from "@/lib/validation";
-import { parseWordDocument } from "@/lib/word-import";
+import { parseWordDocument, WordImportError } from "@/lib/word-import";
 
-const IdSchema = z.string().min(1);
+const IdSchema = z.string().min(1).max(MAX_ENTITY_ID_CHARS);
 const SaveWritingManuscriptSchema = ManuscriptInputSchema.extend({
   expectedRevision: z.number().int().positive().optional().nullable(),
-  manuscriptId: z.string().min(1).optional().nullable(),
+  manuscriptId: IdSchema.optional().nullable(),
   requestId: z.string().min(1).max(200),
 });
 const LoadWritingManuscriptSchema = z.object({
@@ -76,7 +78,7 @@ const ImportAnalyzedCharactersAsConceptsSchema = z.object({
 });
 const SaveRelationshipMapSchema = z.object({
   projectId: IdSchema,
-  mapJson: z.string(),
+  mapJson: z.string().max(MAX_RELATIONSHIP_MAP_JSON_CHARS),
 });
 const NO_ANALYSIS_ERROR = "분석 결과가 없습니다. 먼저 분석을 실행해 주세요.";
 type WorkspaceAnalysisActionResult =
@@ -224,7 +226,7 @@ export async function importWordManuscript(formData: FormData) {
           body: imported.plainText,
           contentHtml: imported.contentHtml,
           contentJson: null,
-          memo: `Word 문서에서 가져옴: ${file.name}`,
+          memo: `Word 문서에서 가져옴: ${imported.fileBaseName}.docx`,
         },
       });
     });
@@ -235,7 +237,7 @@ export async function importWordManuscript(formData: FormData) {
   } catch (error) {
     return {
       error:
-        error instanceof Error
+        error instanceof WordImportError
           ? error.message
           : "Word 문서를 가져오는 중 오류가 발생했습니다.",
       ok: false,
@@ -347,7 +349,10 @@ async function pruneVersionHistory(projectId: string, manuscriptId: string) {
       });
     }
   } catch (error) {
-    console.error("버전 기록 정리에 실패했습니다:", error);
+    console.error(
+      "버전 기록 정리에 실패했습니다:",
+      error instanceof Error ? error.name : "UnknownError",
+    );
   }
 }
 
@@ -988,25 +993,27 @@ async function runProjectAnalysis(projectId: string) {
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
   });
-  await assertAnalysisDailyQuotaAvailable({
-    ownerId: project.ownerId,
-    scope: "project",
-  });
   const manuscripts = await prisma.manuscript.findMany({
     where: { projectId },
     orderBy: { chapterNumber: "asc" },
   });
   const analyzer = getStoryAnalyzer("project");
+  const analysisRunId = await reserveAnalysisQuota({
+    ownerId: project.ownerId,
+    projectId,
+    scope: "project",
+  });
 
   try {
     const analysis = await analyzer.analyze({ project, manuscripts });
     await saveAnalysisResult({
+      analysisRunId,
       projectId,
       scope: "project",
       analysis,
     });
   } catch (error) {
-    await recordFailedAnalysis(projectId, null, "project", error);
+    await recordFailedAnalysis(projectId, null, "project", error, analysisRunId);
     throw error;
   }
 }
@@ -1015,10 +1022,6 @@ async function runChapterAnalysis(projectId: string, manuscriptId: string) {
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
   });
-  await assertAnalysisDailyQuotaAvailable({
-    ownerId: project.ownerId,
-    scope: "chapter",
-  });
   const manuscript = await prisma.manuscript.findFirstOrThrow({
     where: {
       id: manuscriptId,
@@ -1026,6 +1029,12 @@ async function runChapterAnalysis(projectId: string, manuscriptId: string) {
     },
   });
   const analyzer = getStoryAnalyzer("chapter");
+  const analysisRunId = await reserveAnalysisQuota({
+    manuscriptId,
+    ownerId: project.ownerId,
+    projectId,
+    scope: "chapter",
+  });
 
   try {
     const analysis = await analyzer.analyze({
@@ -1033,13 +1042,20 @@ async function runChapterAnalysis(projectId: string, manuscriptId: string) {
       manuscripts: [manuscript],
     });
     await saveAnalysisResult({
+      analysisRunId,
       projectId,
       manuscriptId,
       scope: "chapter",
       analysis,
     });
   } catch (error) {
-    await recordFailedAnalysis(projectId, manuscriptId, "chapter", error);
+    await recordFailedAnalysis(
+      projectId,
+      manuscriptId,
+      "chapter",
+      error,
+      analysisRunId,
+    );
     throw error;
   }
 }
@@ -1049,20 +1065,41 @@ async function recordFailedAnalysis(
   manuscriptId: string | null,
   scope: "project" | "chapter",
   error: unknown,
+  analysisRunId: string | null,
 ) {
-  await prisma.analysisRun.create({
-    data: {
-      projectId,
-      manuscriptId,
-      provider: shouldUseOpenAI(scope) ? "openai" : "mock",
-      scope,
-      status: "failed",
-      summary: "분석 중 오류가 발생했습니다.",
-      rawJson: JSON.stringify({
-        message: error instanceof Error ? error.message : "Unknown error",
-      }),
-    },
-  });
+  const data = {
+    projectId,
+    manuscriptId,
+    provider: shouldUseOpenAI(scope) ? "openai" : "mock",
+    scope,
+    status: "failed",
+    summary: "분석 중 오류가 발생했습니다.",
+    rawJson: JSON.stringify({
+      errorType: getSafeErrorType(error),
+    }),
+  };
+
+  if (analysisRunId) {
+    const updated = await prisma.analysisRun.updateMany({
+      where: { id: analysisRunId, projectId, status: "running" },
+      data,
+    });
+
+    if (updated.count === 1) {
+      return;
+    }
+  }
+
+  await prisma.analysisRun.create({ data });
+}
+
+function getSafeErrorType(error: unknown) {
+  if (!(error instanceof Error)) {
+    return "UnknownError";
+  }
+
+  const normalized = error.name.replace(/[^a-z0-9_.-]/giu, "").slice(0, 80);
+  return normalized || "Error";
 }
 
 function revalidateProject(projectId: string) {

@@ -8,7 +8,7 @@ Editory는 Next.js 서버 앱입니다. 정적 HTML만 올리는 일반 웹호�
 - 가능하지만 제약이 있는 선택: Cafe24 Node.js 호스팅
 - 부적합: PHP/Apache 중심 일반 웹호스팅
 
-Cafe24 안내 기준으로 Node.js 호스팅은 Git으로 소스를 올리며, Node.js 호스팅 자체는 SSL 인증서 설치를 지원하지 않습니다. 테스터에게 HTTPS 링크를 주고 싶다면 VPS에서 nginx + SSL 구성이 더 안전합니다.
+Cafe24 안내 기준으로 Node.js 호스팅은 Git으로 소스를 올리며, Node.js 호스팅 자체는 SSL 인증서 설치를 지원하지 않습니다. Editory 인증 쿠키는 운영 환경에서 HTTPS가 필수이므로, SSL을 종단할 수 있는 VPS의 nginx/Apache 구성이나 동등한 HTTPS 프록시 뒤에 배포해야 합니다.
 
 ## 서버 요구사항
 
@@ -34,6 +34,7 @@ nano .env
 ```bash
 DATABASE_URL="file:./prod.db?connection_limit=1"
 SESSION_SECRET="32자 이상 랜덤 문자열"
+AUTH_RATE_LIMIT_SECRET="SESSION_SECRET과 다른 32자 이상 랜덤 문자열"
 ADMIN_EMAIL="관리자 이메일"
 TESTER_EMAIL="test@test.com"
 TESTER_PASSWORD="테스터에게 줄 비밀번호"
@@ -41,11 +42,13 @@ TESTER_SIGNUP_INVITE_CODE="테스터에게 공유할 초대 코드"
 NODE_ENV="production"
 PORT="3000"
 NEXT_PUBLIC_BASE_PATH=""
-NEXT_PUBLIC_SITE_URL="http://서버주소"
-SESSION_COOKIE_SECURE="false"
+NEXT_PUBLIC_SITE_URL="https://도메인"
+SESSION_COOKIE_SECURE="true"
+# 신뢰하는 프록시가 X-Forwarded-For를 덮어쓰거나 추가할 때만 true
+AUTH_TRUST_PROXY="true"
 ```
 
-테스터는 `/signup`에서 이메일, 8자 이상의 비밀번호, `TESTER_SIGNUP_INVITE_CODE`를 입력해 직접 가입할 수 있습니다. 모집이 끝나면 초대 코드를 변경하고 앱을 재시작해 기존 코드를 만료시킵니다.
+테스터는 `/signup`에서 이메일, 12자 이상이면서 UTF-8 72바이트 이하인 비밀번호, `TESTER_SIGNUP_INVITE_CODE`를 입력해 직접 가입할 수 있습니다. 모집이 끝나면 초대 코드를 변경하고 앱을 재시작해 기존 코드를 만료시킵니다.
 
 `ADMIN_EMAIL`과 동일한 이메일로 로그인하면 전역 설정에서 `계정 관리`를 열 수 있습니다. 여기서 테스터 계정 생성, 비밀번호 재설정, 계정 삭제가 가능하며 삭제된 계정의 프로젝트와 원고도 함께 삭제됩니다.
 
@@ -146,7 +149,7 @@ npm run auth:reset-tester -- 새비밀번호
 
 ## 테스터에게 전달할 것
 
-- 접속 링크: `http://서버주소:포트` 또는 도메인
+- 접속 링크: `https://도메인`
 - 이메일/비밀번호: 각 테스터에게 배정한 개별 계정
 
 ## 기존 도메인 아래 경로로 붙일 때
@@ -173,7 +176,7 @@ ProxyPassReverse /editory/ http://127.0.0.1:3200/editory/
 - `.env`와 `prisma/prod.db`는 GitHub에 올리지 않습니다.
 - SQLite는 MVP 테스트용으로 충분하지만, 동시에 여러 사용자가 장시간 쓰는 운영 서비스로 커지면 PostgreSQL 전환을 권장합니다.
 - Word 업로드를 쓰므로 서버 액션 업로드 한도는 16MB로 설정되어 있습니다.
-- 현재처럼 HTTP로 테스트할 때는 `SESSION_COOKIE_SECURE="false"`로 둡니다. HTTPS를 붙인 뒤에는 `NEXT_PUBLIC_SITE_URL`을 `https://...`로 바꾸고 `SESSION_COOKIE_SECURE="true"`로 전환합니다.
+- 운영 모드에서는 HTTP 로그인을 허용하지 않습니다. 로컬 개발에서만 `npm run dev`와 `http://127.0.0.1:3000`을 사용하고, 배포 환경은 처음부터 `NEXT_PUBLIC_SITE_URL="https://..."`, `SESSION_COOKIE_SECURE="true"`로 구성합니다.
 
 ## 이지업 StartUP 실전 절차 (Ubuntu 24.04 / OS+APM / HTTPS)
 
@@ -242,7 +245,7 @@ certbot이 443 설정과 HTTP→HTTPS 리다이렉트를 자동으로 잡아준�
 
 ### 6. 포트 개방
 
-카페24 보안/방화벽 패널에서 80/443을 허용한다. (도메인 없이 임시로 `http://IP:3000` 테스트가 필요하면 3000도 임시 허용)
+카페24 보안/방화벽 패널에서는 80/443만 허용하고 애플리케이션 포트(예: 3000)는 외부에 공개하지 않는다. 배포 전 점검은 서버 내부의 `127.0.0.1` 또는 SSH 터널을 사용한다.
 
 ### 다른 서비스 추가
 

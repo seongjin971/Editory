@@ -2,10 +2,11 @@ import "dotenv/config";
 
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import { isAcceptablePassword } from "../src/lib/password-policy";
 
 const prisma = new PrismaClient();
 const testerEmail = process.env.TESTER_EMAIL ?? "test@test.com";
-const testerPassword = process.env.TESTER_PASSWORD ?? "102800";
+const testerPassword = process.env.TESTER_PASSWORD;
 
 function guardProductionSeed() {
   const databaseUrl = process.env.DATABASE_URL ?? "";
@@ -20,6 +21,12 @@ function guardProductionSeed() {
 
 async function main() {
   guardProductionSeed();
+
+  if (!testerPassword || !isAcceptablePassword(testerPassword)) {
+    throw new Error(
+      "TESTER_PASSWORD must be 12-72 characters and at most 72 UTF-8 bytes.",
+    );
+  }
 
   const passwordHash = await bcrypt.hash(testerPassword, 12);
 
@@ -38,6 +45,7 @@ async function main() {
     update: {
       passwordHash,
       role: "tester",
+      sessionVersion: { increment: 1 },
     },
     create: {
       email: testerEmail,

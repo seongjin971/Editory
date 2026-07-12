@@ -36,7 +36,6 @@ export function versionKind(version: { requestId: string; source: string }) {
 /** 보존 정책에 따라 삭제해도 되는 버전 id 목록을 돌려준다. */
 export function selectPrunableVersionIds(
   versions: RetentionVersion[],
-  _now: Date = new Date(),
 ): string[] {
   if (versions.length === 0) {
     return [];

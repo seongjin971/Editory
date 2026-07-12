@@ -31,7 +31,7 @@ function version(
 }
 
 function prunedIds(versions: RetentionVersion[]) {
-  return selectPrunableVersionIds(versions, NOW).sort();
+  return selectPrunableVersionIds(versions).sort();
 }
 
 test("requestId 접두사로 수동 저장과 자동 저장을 구분한다", () => {

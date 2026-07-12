@@ -294,31 +294,52 @@ export async function getLatestAnalysis(
 }
 
 export async function saveAnalysisResult(input: {
+  analysisRunId?: string | null;
   projectId: string;
   manuscriptId?: string | null;
   scope: "project" | "chapter";
   analysis: StoryAnalysis;
 }) {
-  const { projectId, manuscriptId, scope, analysis } = input;
+  const { analysisRunId, projectId, manuscriptId, scope, analysis } = input;
 
   return prisma.$transaction(async (tx) => {
-    const run = await tx.analysisRun.create({
-      data: {
-        projectId,
-        manuscriptId: manuscriptId ?? null,
-        scope,
-        status: "completed",
-        provider: analysis.metadata?.provider ?? "unknown",
-        summary: analysis.summary,
-        rawJson: JSON.stringify({
-          metadata: analysis.metadata ?? null,
-          recommendations: analysis.recommendations ?? [],
-          relationships: analysis.relationships ?? [],
-          cliches: analysis.cliches ?? [],
-          similarWorks: analysis.similarWorks ?? [],
-        }),
-      },
-    });
+    const runData = {
+      projectId,
+      manuscriptId: manuscriptId ?? null,
+      scope,
+      status: "completed",
+      provider: analysis.metadata?.provider ?? "unknown",
+      summary: analysis.summary,
+      rawJson: JSON.stringify({
+        metadata: analysis.metadata ?? null,
+        recommendations: analysis.recommendations ?? [],
+        relationships: analysis.relationships ?? [],
+        cliches: analysis.cliches ?? [],
+        similarWorks: analysis.similarWorks ?? [],
+      }),
+    };
+    let run;
+
+    if (analysisRunId) {
+      const updated = await tx.analysisRun.updateMany({
+        where: {
+          id: analysisRunId,
+          manuscriptId: manuscriptId ?? null,
+          projectId,
+          scope,
+          status: "running",
+        },
+        data: runData,
+      });
+
+      if (updated.count !== 1) {
+        throw new Error("Analysis quota reservation is no longer valid.");
+      }
+
+      run = await tx.analysisRun.findUniqueOrThrow({ where: { id: analysisRunId } });
+    } else {
+      run = await tx.analysisRun.create({ data: runData });
+    }
 
     if (analysis.storyline.length > 0) {
       await tx.storyBeat.createMany({
@@ -416,6 +437,7 @@ async function pruneOldAnalysisRuns(
     where: {
       projectId,
       scope,
+      status: { not: "running" },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true },
@@ -431,6 +453,7 @@ async function pruneOldAnalysisRuns(
     where: {
       projectId,
       scope,
+      status: { not: "running" },
       createdAt: { lt: getLocalDayStart() },
       id: { notIn: keepIds },
     },

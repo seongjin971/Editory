@@ -385,11 +385,11 @@
     function show(opt) {
       tabs.forEach((t) => t.classList.toggle("on", t.getAttribute("data-opt") === opt));
       $$(".opt").forEach((s) => (s.hidden = s.getAttribute("data-opt") !== opt));
-      try { localStorage.setItem("editory.wf.tab", opt); } catch (e) {}
+      try { localStorage.setItem("editory.wf.tab", opt); } catch {}
     }
     tabs.forEach((t) => t.addEventListener("click", () => show(t.getAttribute("data-opt"))));
     let init = "A";
-    try { init = localStorage.getItem("editory.wf.tab") || "A"; } catch (e) {}
+    try { init = localStorage.getItem("editory.wf.tab") || "A"; } catch {}
     show(["A", "B", "C"].includes(init) ? init : "A");
   }
 
@@ -398,11 +398,11 @@
     const btn = $("#themeToggle");
     function apply(t) {
       document.documentElement.setAttribute("data-theme", t);
-      try { localStorage.setItem("editory.wf.theme", t); } catch (e) {}
+      try { localStorage.setItem("editory.wf.theme", t); } catch {}
       if (btn) $(".lbl", btn).textContent = t === "dark" ? "라이트" : "다크";
     }
     let t = "light";
-    try { t = localStorage.getItem("editory.wf.theme") || "light"; } catch (e) {}
+    try { t = localStorage.getItem("editory.wf.theme") || "light"; } catch {}
     apply(t === "dark" ? "dark" : "light");
     if (btn) btn.addEventListener("click", () => apply(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
   }
