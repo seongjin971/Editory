@@ -11,7 +11,7 @@
 
 export const MANUAL_SAVE_REQUEST_PREFIX = "manual-";
 export const MANUAL_KEEP = 15;
-export const AUTO_KEEP = 3;
+export const AUTO_KEEP = 2;
 export const AUTO_DAILY_KEEP_DAYS = 7;
 
 const HOUR_MS = 60 * 60 * 1000;

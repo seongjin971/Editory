@@ -70,34 +70,34 @@ test("수동 저장은 최신 15개만 남기고 오래된 것을 지운다", ()
   assert.deepEqual(prunedIds(versions), ["v2", "v3", "v4", "v5"]);
 });
 
-test("자동 저장은 최근 3개와 7일 내 하루 마지막 1개만 남긴다", () => {
+test("자동 저장은 개수 캡과 7일 내 하루 마지막 저장만 남긴다", () => {
   const versions = [
     version(1, 700, "create"),
     version(2, 480), // 20일 전 → 삭제
     version(3, 126), // 5일 전 오후 (같은 날 rev 4가 더 최신) → 삭제
     version(4, 120), // 5일 전 저녁 → 그날의 마지막 저장으로 보관
     version(5, 48), // 2일 전 → 그날의 마지막 저장으로 보관
-    version(6, 3), // 오늘 → 최근 3개로 보관
-    version(7, 2),
-    version(8, 1),
+    version(6, 3), // 오늘 — 캡(2개)이 이미 오늘을 채워 삭제
+    version(7, 2), // 캡으로 보관
+    version(8, 1), // 캡으로 보관
     version(9, 0.5), // 헤드 → 항상 보관
   ];
 
-  assert.deepEqual(prunedIds(versions), ["v2", "v3"]);
+  assert.deepEqual(prunedIds(versions), ["v2", "v3", "v6"]);
 });
 
 test("헤드는 보존 기한이 지난 자동 저장이어도 지우지 않는다", () => {
   const versions = [
     version(1, 720, "create"),
-    version(2, 480), // 20일 전, 개수 캡 밖 → 삭제
-    version(3, 400), // 아래 셋은 오래됐어도 "최근 3개"로 보관
-    version(4, 390),
+    version(2, 480), // 개수 캡 밖 + 7일 지남 → 삭제
+    version(3, 400), // 개수 캡 밖 + 7일 지남 → 삭제
+    version(4, 390), // 아래 둘은 오래됐어도 "최근 2개"로 보관
     version(5, 380),
     version(6, 360), // 15일 전이지만 헤드 → 항상 보관
   ];
   const pruned = prunedIds(versions);
 
-  assert.deepEqual(pruned, ["v2"]);
+  assert.deepEqual(pruned, ["v2", "v3"]);
   assert.ok(!pruned.includes("v6"));
 });
 

@@ -80,7 +80,12 @@ import {
   type DraftRecoveryRecord,
   type RecoverableDraft,
 } from "@/lib/manuscript-draft-recovery";
-import { MANUAL_SAVE_REQUEST_PREFIX } from "@/lib/manuscript-version-retention";
+import {
+  AUTO_DAILY_KEEP_DAYS,
+  AUTO_KEEP,
+  MANUAL_KEEP,
+  MANUAL_SAVE_REQUEST_PREFIX,
+} from "@/lib/manuscript-version-retention";
 
 type WritingManuscriptSummary = {
   characterCount: number;
@@ -3193,6 +3198,9 @@ function VersionHistoryPanel({
   const [error, setError] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [collapsedSections, setCollapsedSections] = useState<
+    Record<string, boolean>
+  >({});
 
   useEffect(() => {
     if (!manuscriptId) {
@@ -3261,13 +3269,13 @@ function VersionHistoryPanel({
 
   const sections = [
     {
-      description: "저장 버튼·Ctrl+S로 저장한 시점 — 최대 15개 보관",
+      description: `저장 버튼·Ctrl+S로 저장한 시점 — 최대 ${MANUAL_KEEP}개 보관`,
       empty: "저장 버튼이나 Ctrl+S로 저장하면 여기에 보관됩니다.",
       items: versions.filter((version) => manualVersionKinds.has(version.kind)),
       title: "저장 파일",
     },
     {
-      description: "자동 저장 — 최근 3개와 지난 7일의 하루 마지막 저장만 보관",
+      description: `자동 저장 — 최근 ${AUTO_KEEP}개와 지난 ${AUTO_DAILY_KEEP_DAYS}일의 하루 마지막 저장만 보관`,
       empty: "아직 자동 저장 기록이 없습니다.",
       items: versions.filter(
         (version) => !manualVersionKinds.has(version.kind),
@@ -3301,17 +3309,62 @@ function VersionHistoryPanel({
       {loading && versions.length === 0 ? (
         <p className="text-sm text-[var(--muted)]">버전 기록을 불러오는 중…</p>
       ) : (
-        sections.map((section) => (
-          <section key={section.title}>
-            <h3 className="text-sm font-bold">{section.title}</h3>
-            <p className="mt-0.5 text-[11px] leading-4 text-[var(--muted)]">
-              {section.description}
-            </p>
-            {section.items.length === 0 ? (
-              <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
-                {section.empty}
-              </p>
-            ) : (
+        sections.map((section) => {
+          const collapsed = collapsedSections[section.title] ?? false;
+
+          return (
+            <section key={section.title}>
+              {/* 섹션 접기 — 상단 바·서식 툴바와 같은 grid-rows 접힘 패턴 */}
+              <button
+                aria-expanded={!collapsed}
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-[var(--panel-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                onClick={() =>
+                  setCollapsedSections((current) => ({
+                    ...current,
+                    [section.title]: !collapsed,
+                  }))
+                }
+                type="button"
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold">
+                    {section.title}
+                    <span className="ml-1.5 text-xs font-semibold text-[var(--muted)]">
+                      {section.items.length}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-4 text-[var(--muted)]">
+                    {section.description}
+                  </span>
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={clsx(
+                    "h-4 w-4 shrink-0 text-[var(--muted)] transition-transform duration-300 motion-reduce:transition-none",
+                    collapsed && "-rotate-90",
+                  )}
+                />
+              </button>
+
+              <div
+                className={clsx(
+                  "grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none",
+                  collapsed
+                    ? "[grid-template-rows:0fr] opacity-0"
+                    : "[grid-template-rows:1fr]",
+                )}
+              >
+                <div
+                  className={clsx(
+                    "min-h-0 overflow-hidden px-1.5",
+                    collapsed && "invisible",
+                  )}
+                >
+                  {section.items.length === 0 ? (
+                    <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
+                      {section.empty}
+                    </p>
+                  ) : (
               groupVersionsByDate(section.items).map((group) => (
                 <div className="mt-2" key={group.label}>
                   <p className="text-[11px] font-bold text-[var(--muted)]">
@@ -3360,9 +3413,12 @@ function VersionHistoryPanel({
                   </ul>
                 </div>
               ))
-            )}
-          </section>
-        ))
+                  )}
+                </div>
+              </div>
+            </section>
+          );
+        })
       )}
     </div>
   );
