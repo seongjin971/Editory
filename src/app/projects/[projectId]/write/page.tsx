@@ -57,6 +57,7 @@ export default async function WritePage({
               contentJson: initialManuscript.contentJson,
               editorSettings: initialManuscript.editorSettings,
               memo: initialManuscript.memo,
+              revision: initialManuscript.revision,
               updatedAt: initialManuscript.updatedAt.toISOString(),
             }
           : null

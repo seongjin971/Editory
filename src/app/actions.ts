@@ -19,6 +19,10 @@ import {
   saveAnalysisResult,
 } from "@/lib/data";
 import { roleLabels } from "@/lib/labels";
+import {
+  createManuscriptVersioned,
+  saveManuscriptOptimistically,
+} from "@/lib/manuscript-persistence";
 import { prisma } from "@/lib/prisma";
 import { requireOwnedProject } from "@/lib/project-access";
 import {
@@ -33,7 +37,9 @@ import { parseWordDocument } from "@/lib/word-import";
 
 const IdSchema = z.string().min(1);
 const SaveWritingManuscriptSchema = ManuscriptInputSchema.extend({
+  expectedRevision: z.number().int().positive().optional().nullable(),
   manuscriptId: z.string().min(1).optional().nullable(),
+  requestId: z.string().min(1).max(200),
 });
 const LoadWritingManuscriptSchema = z.object({
   projectId: IdSchema,
@@ -219,11 +225,18 @@ export type SaveWritingManuscriptResult =
   | {
       ok: true;
       manuscriptId: string;
+      revision: number;
       updatedAt: string;
     }
   | {
       ok: false;
       error: "session-expired";
+    }
+  | {
+      ok: false;
+      currentRevision: number;
+      error: "conflict";
+      updatedAt: string;
     };
 
 export async function saveWritingManuscript(
@@ -238,48 +251,55 @@ export async function saveWritingManuscript(
   const data = SaveWritingManuscriptSchema.parse(input);
   const manuscriptId = data.manuscriptId ?? null;
 
-  await requireOwnedProject(data.projectId);
-  if (manuscriptId) {
-    await prisma.manuscript.findFirstOrThrow({
-      where: {
-        id: manuscriptId,
-        projectId: data.projectId,
-      },
-    });
+  if (manuscriptId && !data.expectedRevision) {
+    throw new Error("기존 원고를 저장하려면 기준 리비전이 필요합니다.");
   }
 
-  const manuscript = manuscriptId
-    ? await prisma.manuscript.update({
-        where: { id: manuscriptId },
-        data: {
-          chapterNumber: data.chapterNumber,
-          title: data.title,
-          body: data.body,
-          contentHtml: data.contentHtml ?? null,
-          contentJson: data.contentJson ?? null,
-          editorSettings: data.editorSettings ?? null,
-          memo: data.memo,
-        },
+  const snapshot = {
+    chapterNumber: data.chapterNumber,
+    title: data.title,
+    body: data.body,
+    contentHtml: data.contentHtml ?? null,
+    contentJson: data.contentJson ?? null,
+    editorSettings: data.editorSettings ?? null,
+    memo: data.memo,
+  };
+  const result = manuscriptId
+    ? await saveManuscriptOptimistically({
+        actorId: session.sub,
+        projectId: data.projectId,
+        manuscriptId,
+        expectedRevision: data.expectedRevision!,
+        requestId: data.requestId,
+        ...snapshot,
       })
-    : await prisma.manuscript.create({
-        data: {
-          projectId: data.projectId,
-          chapterNumber: data.chapterNumber,
-          title: data.title,
-          body: data.body,
-          contentHtml: data.contentHtml ?? null,
-          contentJson: data.contentJson ?? null,
-          editorSettings: data.editorSettings ?? null,
-          memo: data.memo,
-        },
+    : await createManuscriptVersioned({
+        actorId: session.sub,
+        projectId: data.projectId,
+        requestId: data.requestId,
+        ...snapshot,
       });
+
+  if (!result.ok) {
+    if (result.status === "conflict") {
+      return {
+        ok: false,
+        currentRevision: result.currentRevision,
+        error: "conflict",
+        updatedAt: result.currentUpdatedAt,
+      };
+    }
+
+    throw new Error(`원고 저장에 실패했습니다: ${result.errorCode}`);
+  }
 
   revalidateWritingScope(data.projectId, { includeWorkspace: false });
 
   return {
     ok: true,
-    manuscriptId: manuscript.id,
-    updatedAt: manuscript.updatedAt.toISOString(),
+    manuscriptId: result.manuscriptId,
+    revision: result.revision,
+    updatedAt: result.createdAt,
   };
 }
 
@@ -302,6 +322,7 @@ export async function loadWritingManuscript(input: unknown) {
     contentJson: manuscript.contentJson,
     editorSettings: manuscript.editorSettings,
     memo: manuscript.memo,
+    revision: manuscript.revision,
     updatedAt: manuscript.updatedAt.toISOString(),
   };
 }

@@ -12,6 +12,7 @@ export const getOwnedProject = cache(async function getOwnedProject(
 
   return prisma.project.findFirst({
     where: {
+      deletedAt: null,
       id: projectId,
       ownerId: user.sub,
     },

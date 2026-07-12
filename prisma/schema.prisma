@@ -26,9 +26,11 @@ model Project {
   genre               String             @default("")
   targetAudience      String             @default("")
   relationshipMapJson String?
+  deletedAt           DateTime?
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
   manuscripts         Manuscript[]
+  manuscriptVersions  ManuscriptVersion[] @relation("ProjectManuscriptVersions")
   analysisRuns        AnalysisRun[]
   characterConcepts   CharacterConcept[]
   storyBeats          StoryBeat[]
@@ -85,11 +87,73 @@ model Manuscript {
   contentJson    String?
   editorSettings String?
   memo           String        @default("")
+  deletedAt      DateTime?
+  revision       Int           @default(1)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   analysisRuns   AnalysisRun[]
+  versions       ManuscriptVersion[]
 
   @@index([projectId, chapterNumber])
+  @@index([projectId, deletedAt, chapterNumber])
+}
+
+model ManuscriptVersion {
+  id                    String     @id @default(cuid())
+  projectId             String
+  project               Project    @relation("ProjectManuscriptVersions", fields: [projectId], references: [id], onDelete: Cascade)
+  manuscriptId          String
+  manuscript            Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  revision              Int
+  requestId             String     @unique
+  source                String     @default("save")
+  actorId               String?
+  chapterNumber         Int
+  title                 String
+  body                  String     @default("")
+  contentHtml           String?
+  contentJson           String?
+  editorSettings        String?
+  memo                  String     @default("")
+  deletedAt             DateTime?
+  restoredFromVersionId String?
+  createdAt             DateTime   @default(now())
+
+  @@unique([manuscriptId, revision])
+  @@index([projectId, manuscriptId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model OperationalFeatureFlag {
+  key       String   @id
+  enabled   Boolean  @default(true)
+  reason    String   @default("")
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OperationalEvent {
+  id                String   @id @default(cuid())
+  eventType         String
+  outcome           String
+  actorId           String?
+  projectId         String?
+  manuscriptId      String?
+  versionId         String?
+  requestId         String?
+  featureKey        String?
+  deploymentVersion String?
+  errorCode         String?
+  durationMs        Int?
+  createdAt         DateTime @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([outcome, createdAt])
+  @@index([projectId, createdAt])
+  @@index([manuscriptId, createdAt])
+  @@index([requestId])
+  @@index([featureKey, createdAt])
 }
 
 model AnalysisRun {

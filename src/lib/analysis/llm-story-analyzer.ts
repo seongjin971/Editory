@@ -1,4 +1,5 @@
 import type { Manuscript, Project } from "@prisma/client";
+import { logOperationalEvent } from "@/lib/operational-log";
 import { StoryAnalysisSchema, type StoryAnalysis } from "./schema";
 import type { StoryAnalyzer } from "./story-analyzer";
 
@@ -29,6 +30,9 @@ const DEFAULT_MODEL = "gpt-5.6-luna";
 const DEFAULT_MAX_INPUT_CHARS = 18_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 const DEFAULT_REASONING_EFFORT = "low";
+const DEFAULT_TIMEOUT_MS = 60_000;
+const MIN_TIMEOUT_MS = 1_000;
+const MAX_TIMEOUT_MS = 300_000;
 const TRUNCATED_OUTPUT_ERROR_MESSAGE =
   "분석 출력이 토큰 한도에서 잘렸습니다. 챕터를 더 짧게 나누거나 OPENAI_MAX_OUTPUT_TOKENS 를 높여 주세요.";
 
@@ -38,6 +42,33 @@ type LlmStoryAnalyzerOptions = {
   maxInputChars?: number;
   model?: string;
   reasoningEffort?: OpenAiReasoningEffort;
+  timeoutMs?: number;
+};
+
+class OpenAiHttpError extends Error {
+  readonly requestId: string | undefined;
+
+  readonly status: number;
+
+  constructor(message: string, status: number, requestId: string | undefined) {
+    super(message);
+    this.name = "OpenAiHttpError";
+    this.requestId = requestId;
+    this.status = status;
+  }
+}
+
+class OpenAiTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`OpenAI analysis timed out after ${timeoutMs}ms.`);
+    this.name = "OpenAiTimeoutError";
+  }
+}
+
+type OpenAiFailureDetails = {
+  errorCode: string;
+  httpStatus?: number;
+  providerRequestId?: string;
 };
 
 type OpenAiReasoningEffort =
@@ -327,6 +358,8 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
 
   private readonly reasoningEffort: OpenAiReasoningEffort;
 
+  private readonly timeoutMs: number;
+
   constructor(options: LlmStoryAnalyzerOptions = {}) {
     this.apiKey = options.apiKey ?? process.env.OPENAI_API_KEY;
     this.fallback = options.fallback;
@@ -344,6 +377,14 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
       process.env.OPENAI_MAX_OUTPUT_TOKENS,
       DEFAULT_MAX_OUTPUT_TOKENS,
     );
+    this.timeoutMs =
+      options.timeoutMs ??
+      readBoundedPositiveInteger(
+        process.env.OPENAI_TIMEOUT_MS,
+        DEFAULT_TIMEOUT_MS,
+        MIN_TIMEOUT_MS,
+        MAX_TIMEOUT_MS,
+      );
   }
 
   async analyze(input: {
@@ -351,13 +392,59 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
     manuscripts: Manuscript[];
   }): Promise<StoryAnalysis> {
     if (!this.apiKey) {
-      return this.fallbackOrThrow(input, new Error("OPENAI_API_KEY is not set."));
+      return this.fallbackOrThrow(
+        input,
+        new Error("OPENAI_API_KEY is not set."),
+        "configuration_error",
+        0,
+      );
     }
 
+    const startedAt = Date.now();
+    logOperationalEvent({
+      event: "ai.analysis.request",
+      level: "info",
+      model: this.model,
+      outcome: "started",
+      provider: "openai",
+      timeoutMs: this.timeoutMs,
+    });
+
     try {
-      return await this.analyzeWithOpenAI(input);
+      const analysis = await this.analyzeWithOpenAI(input);
+      logOperationalEvent({
+        durationMs: Date.now() - startedAt,
+        event: "ai.analysis.request",
+        level: "info",
+        model: this.model,
+        outcome: "succeeded",
+        provider: "openai",
+        timeoutMs: this.timeoutMs,
+      });
+      return analysis;
     } catch (error) {
-      return this.fallbackOrThrow(input, error);
+      const failure = classifyOpenAiFailure(error);
+      const durationMs = Date.now() - startedAt;
+      logOperationalEvent({
+        durationMs,
+        errorCode: failure.errorCode,
+        event: "ai.analysis.request",
+        httpStatus: failure.httpStatus,
+        level: "error",
+        model: this.model,
+        outcome: "failed",
+        provider: "openai",
+        providerRequestId: failure.providerRequestId,
+        timeoutMs: this.timeoutMs,
+      });
+      return this.fallbackOrThrow(
+        input,
+        error,
+        failure.errorCode,
+        durationMs,
+        failure.httpStatus,
+        failure.providerRequestId,
+      );
     }
   }
 
@@ -365,57 +452,77 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
     project: Project;
     manuscripts: Manuscript[];
   }) {
-    const response = await fetch(OPENAI_RESPONSES_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: this.model,
-        instructions: STORY_ANALYSIS_PROMPT_TEMPLATE,
-        input: buildUserPrompt(input, this.maxInputChars),
-        max_output_tokens: this.maxOutputTokens,
-        reasoning: {
-          effort: this.reasoningEffort,
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
+
+    try {
+      const response = await fetch(OPENAI_RESPONSES_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          "Content-Type": "application/json",
         },
-        text: {
-          format: {
-            type: "json_schema",
-            name: "story_analysis",
-            strict: true,
-            schema: storyAnalysisJsonSchema,
+        body: JSON.stringify({
+          model: this.model,
+          instructions: STORY_ANALYSIS_PROMPT_TEMPLATE,
+          input: buildUserPrompt(input, this.maxInputChars),
+          max_output_tokens: this.maxOutputTokens,
+          reasoning: {
+            effort: this.reasoningEffort,
           },
+          text: {
+            format: {
+              type: "json_schema",
+              name: "story_analysis",
+              strict: true,
+              schema: storyAnalysisJsonSchema,
+            },
+          },
+        }),
+        signal: controller.signal,
+      });
+
+      const payload = (await response
+        .json()
+        .catch(() => ({}))) as OpenAiResponseJson;
+
+      if (!response.ok) {
+        throw new OpenAiHttpError(
+          payload.error?.message ??
+            `OpenAI Responses API request failed with status ${response.status}.`,
+          response.status,
+          response.headers.get("x-request-id") ?? undefined,
+        );
+      }
+
+      if (isTruncatedByOutputLimit(payload)) {
+        throw new Error(TRUNCATED_OUTPUT_ERROR_MESSAGE);
+      }
+
+      const outputText = extractResponseText(payload);
+      const parsed = parseJsonText(outputText);
+      const analysis = StoryAnalysisSchema.parse(parsed);
+      return {
+        ...analysis,
+        metadata: {
+          provider: "openai" as const,
+          model: this.model,
+          generatedAt: new Date().toISOString(),
         },
-      }),
-    });
+      };
+    } catch (error) {
+      if (timedOut) {
+        throw new OpenAiTimeoutError(this.timeoutMs);
+      }
 
-    const payload = (await response
-      .json()
-      .catch(() => ({}))) as OpenAiResponseJson;
-
-    if (!response.ok) {
-      throw new Error(
-        payload.error?.message ??
-          `OpenAI Responses API request failed with status ${response.status}.`,
-      );
+      throw error;
+    } finally {
+      clearTimeout(timeoutId);
     }
-
-    if (isTruncatedByOutputLimit(payload)) {
-      throw new Error(TRUNCATED_OUTPUT_ERROR_MESSAGE);
-    }
-
-    const outputText = extractResponseText(payload);
-    const parsed = parseJsonText(outputText);
-    const analysis = StoryAnalysisSchema.parse(parsed);
-    return {
-      ...analysis,
-      metadata: {
-        provider: "openai" as const,
-        model: this.model,
-        generatedAt: new Date().toISOString(),
-      },
-    };
   }
 
   private async fallbackOrThrow(
@@ -424,13 +531,28 @@ export class LlmStoryAnalyzer implements StoryAnalyzer {
       manuscripts: Manuscript[];
     },
     error: unknown,
+    errorCode: string,
+    durationMs: number,
+    httpStatus?: number,
+    providerRequestId?: string,
   ) {
     if (!this.fallback) {
       throw error;
     }
 
-    const message = error instanceof Error ? error.message : String(error);
-    console.warn(`[LlmStoryAnalyzer] Falling back to mock analyzer: ${message}`);
+    logOperationalEvent({
+      durationMs,
+      errorCode,
+      event: "ai.analysis.fallback",
+      fallbackProvider: "mock",
+      httpStatus,
+      level: "warn",
+      model: this.model,
+      outcome: "degraded",
+      provider: "openai",
+      providerRequestId,
+      timeoutMs: this.timeoutMs,
+    });
     return this.fallback.analyze(input);
   }
 }
@@ -547,6 +669,59 @@ function parseJsonText(text: string) {
 function readPositiveInteger(value: string | undefined, fallback: number) {
   const parsed = Number.parseInt(value ?? "", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function readBoundedPositiveInteger(
+  value: string | undefined,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+) {
+  const parsed = Number.parseInt(value ?? "", 10);
+
+  if (!Number.isFinite(parsed) || parsed < minimum || parsed > maximum) {
+    return fallback;
+  }
+
+  return parsed;
+}
+
+function classifyOpenAiFailure(error: unknown): OpenAiFailureDetails {
+  if (error instanceof OpenAiTimeoutError) {
+    return { errorCode: "timeout" };
+  }
+
+  if (error instanceof OpenAiHttpError) {
+    return {
+      errorCode: `http_${error.status}`,
+      httpStatus: error.status,
+      providerRequestId: error.requestId,
+    };
+  }
+
+  if (error instanceof SyntaxError) {
+    return { errorCode: "response_json_invalid" };
+  }
+
+  if (error instanceof Error) {
+    if (error.message === TRUNCATED_OUTPUT_ERROR_MESSAGE) {
+      return { errorCode: "response_truncated" };
+    }
+
+    if (error.name === "ZodError") {
+      return { errorCode: "response_schema_invalid" };
+    }
+
+    if (error.name === "AbortError") {
+      return { errorCode: "request_aborted" };
+    }
+
+    if (error instanceof TypeError) {
+      return { errorCode: "network_error" };
+    }
+  }
+
+  return { errorCode: "request_failed" };
 }
 
 function readReasoningEffort(
