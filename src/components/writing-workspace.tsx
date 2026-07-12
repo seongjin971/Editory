@@ -3374,6 +3374,7 @@ function VersionHistoryPanel({
                     [section.title]: !collapsed,
                   }))
                 }
+                data-testid={section.scrollable ? "saved-version-toggle" : undefined}
                 type="button"
               >
                 <span className="min-w-0">
@@ -3395,7 +3396,7 @@ function VersionHistoryPanel({
 
               <div
                 className={clsx(
-                  "grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none",
+                  "grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none",
                   collapsed
                     ? "[grid-template-rows:0fr] opacity-0"
                     : "[grid-template-rows:1fr]",
@@ -3405,10 +3406,12 @@ function VersionHistoryPanel({
                   aria-label={section.scrollable ? "저장 파일 목록" : undefined}
                   className={clsx(
                     "min-h-0 px-1.5",
+                    section.scrollable &&
+                      "max-h-[52vh] overscroll-contain pr-2 [scrollbar-gutter:stable]",
                     collapsed
                       ? "invisible overflow-hidden"
                       : section.scrollable
-                        ? "max-h-[52vh] overflow-y-auto overscroll-contain pr-2"
+                        ? "overflow-y-auto"
                         : "overflow-hidden",
                   )}
                   data-testid={section.scrollable ? "saved-version-scroll" : undefined}
