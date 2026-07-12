@@ -9,6 +9,7 @@ export const EditorSettingsSchema = z.object({
   smartQuotes: z.boolean().default(true),
   typewriterMode: z.boolean().default(false),
   showCharacterCount: z.boolean().default(true),
+  showWritingStats: z.boolean().default(true),
 });
 
 export type EditorSettings = z.infer<typeof EditorSettingsSchema>;
@@ -22,6 +23,7 @@ export const defaultEditorSettings: EditorSettings = {
   smartQuotes: true,
   typewriterMode: false,
   showCharacterCount: true,
+  showWritingStats: true,
 };
 
 export function parseEditorSettings(value?: string | null): EditorSettings {

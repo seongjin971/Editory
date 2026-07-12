@@ -1540,7 +1540,6 @@ export function WritingWorkspace({
     </section>
   );
 
-  const readingMinutes = Math.max(1, Math.ceil(characterCount / 550));
   const toolbarVisible = workspaceMode === "tools" && !focusMode;
   const redesignEditorPanel = (
     <section
@@ -1588,12 +1587,12 @@ export function WritingWorkspace({
         {manuscriptEditor}
       </div>
 
-      {/* 하단 커맨드 바 — 통계·목표를 한 줄로, 몰입에서는 도구 소환 버튼까지.
-          포커스에서는 아래로 가라앉으며 사라진다. */}
+      {/* 몰입 집필에서는 최소 통계만 남긴다. 도구 모드 통계는 우측 도크 상단에 표시한다. */}
       <div
         className={clsx(
           "pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-4 transition-[opacity,transform] duration-300 ease-in-out",
-          focusMode && "hidden",
+          (focusMode || workspaceMode === "tools" || !settings.showWritingStats) &&
+            "hidden",
         )}
       >
         <div
@@ -1616,22 +1615,6 @@ export function WritingWorkspace({
             </b>
             문단
           </span>
-          <span>예상 읽기 {readingMinutes}분</span>
-          {workspaceMode === "immersive" ? (
-            <>
-              <span aria-hidden="true" className="h-4 w-px bg-[var(--line)]" />
-              <button
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#d9e7e4] px-2.5 py-1.5 text-xs font-bold text-[#133f42] transition hover:bg-[#cfe0dc]"
-                onClick={() => setWorkspaceMode("tools")}
-                type="button"
-              >
-                도구 열기
-                <kbd className="rounded border border-current px-1 text-[10px] font-semibold opacity-70">
-                  Ctrl K
-                </kbd>
-              </button>
-            </>
-          ) : null}
         </div>
       </div>
     </section>
@@ -1738,11 +1721,14 @@ export function WritingWorkspace({
         <button
           aria-label="포커스 종료"
           className={clsx(
-            "fixed right-5 top-5 z-[60] inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--panel-soft)] text-[var(--muted)] shadow-sm transition-[opacity,background-color,color] duration-300 hover:bg-[var(--panel)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+            "fixed top-5 z-[60] inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--panel-soft)] text-[var(--muted)] shadow-sm transition-[opacity,background-color,color] duration-300 hover:bg-[var(--panel)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
             focusMode ? "opacity-100 delay-150" : "pointer-events-none opacity-0",
           )}
           data-testid="focus-exit-button"
           onClick={exitFocusMode}
+          style={{
+            left: `calc(50% + min(${settings.documentWidth / 2 + 20}px, 40vw))`,
+          }}
           title="포커스 종료 (Esc)"
           type="button"
         >
@@ -2050,6 +2036,28 @@ function CompanionPanel({
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{companionLabels[companionView]}</h2>
           <div className="flex shrink-0 items-center gap-1">
+            {variant === "dock" ? (
+              <button
+                aria-label={settings.showWritingStats ? "집필 통계 숨기기" : "집필 통계 표시"}
+                aria-pressed={settings.showWritingStats}
+                className={clsx(
+                  "inline-flex h-8 w-8 items-center justify-center rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+                  settings.showWritingStats
+                    ? "bg-[var(--panel-soft)] text-[var(--accent-strong)]"
+                    : "text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--foreground)]",
+                )}
+                onClick={() =>
+                  onSettingsChange({
+                    ...settings,
+                    showWritingStats: !settings.showWritingStats,
+                  })
+                }
+                title={settings.showWritingStats ? "집필 통계 숨기기" : "집필 통계 표시"}
+                type="button"
+              >
+                <BarChart3 aria-hidden="true" className="h-4 w-4" />
+              </button>
+            ) : null}
             {variant === "dock" ? null : layout === "drawer" ? (
               <button
                 className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-bold text-[var(--accent)] transition hover:bg-[var(--panel-soft)]"
@@ -2090,6 +2098,24 @@ function CompanionPanel({
             </button>
           </div>
         </div>
+        {variant === "dock" && settings.showWritingStats ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--line)] bg-[var(--panel-soft)] px-3 py-2 text-xs font-semibold text-[var(--muted)]">
+            {settings.showCharacterCount ? (
+              <span>
+                <b className="font-bold text-[var(--foreground)]">
+                  {formatNumber(characterCount)}
+                </b>{" "}
+                자
+              </span>
+            ) : null}
+            <span>
+              <b className="font-bold text-[var(--foreground)]">
+                {formatNumber(paragraphCount)}
+              </b>{" "}
+              문단
+            </span>
+          </div>
+        ) : null}
         <CompanionTabs
           activeView={companionView}
           compact={layout === "drawer"}

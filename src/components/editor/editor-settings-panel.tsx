@@ -85,6 +85,11 @@ export function EditorSettingsPanel({
         label="글자 수 표시"
         onChange={(showCharacterCount) => update({ showCharacterCount })}
       />
+      <SettingToggle
+        checked={settings.showWritingStats}
+        label="집필 통계 표시"
+        onChange={(showWritingStats) => update({ showWritingStats })}
+      />
     </div>
   );
 }
