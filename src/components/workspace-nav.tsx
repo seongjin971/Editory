@@ -4,7 +4,6 @@ import {
   BarChart3,
   FileText,
   Globe2,
-  LayoutDashboard,
   PencilLine,
   Settings,
   Share2,
@@ -31,7 +30,7 @@ const navGroups = [
   {
     title: "관리",
     links: [
-      { label: "개요", href: "", icon: LayoutDashboard },
+      // 개요는 원고 페이지로 흡수됨 (지표·최근 분석 요약 포함).
       { label: "원고", href: "/manuscripts", icon: FileText },
       { label: "프로젝트 설정", href: "/settings", icon: Settings },
       { label: "전역 설정", href: "/settings", global: true, icon: Globe2 },
@@ -66,9 +65,7 @@ export function WorkspaceNav({
           const active =
             "global" in link && link.global
               ? pathname === link.href || pathname.startsWith(`${link.href}/`)
-              : link.href === ""
-                ? pathname === base
-                : pathname === href || pathname.startsWith(`${href}/`);
+              : pathname === href || pathname.startsWith(`${href}/`);
 
           return {
             ...link,

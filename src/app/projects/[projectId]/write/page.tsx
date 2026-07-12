@@ -28,10 +28,17 @@ export default async function WritePage({
     notFound();
   }
 
+  // 랜딩이 쓰기이므로, 명시된 챕터가 없으면 최근 수정한 챕터로 이어 쓴다.
+  const latestEditedManuscriptId =
+    manuscripts.length > 0
+      ? [...manuscripts].sort(
+          (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+        )[0].id
+      : null;
   const initialManuscriptId =
     manuscriptId && manuscripts.some((manuscript) => manuscript.id === manuscriptId)
       ? manuscriptId
-      : manuscripts[0]?.id ?? null;
+      : latestEditedManuscriptId;
   const initialManuscript = initialManuscriptId
     ? await getManuscript(projectId, initialManuscriptId)
     : null;
