@@ -3319,16 +3319,16 @@ function VersionHistoryPanel({
 
   const sections = [
     {
-      empty: "저장 버튼이나 Ctrl+S로 저장하면 여기에 보관됩니다.",
-      items: versions.filter((version) => !autoVersionKinds.has(version.kind)),
-      title: "저장 파일",
-    },
-    {
       empty: "아직 자동 저장 기록이 없습니다.",
       items: versions.filter(
         (version) => autoVersionKinds.has(version.kind),
       ),
       title: "자동 저장",
+    },
+    {
+      empty: "저장 버튼이나 Ctrl+S로 저장하면 여기에 보관됩니다.",
+      items: versions.filter((version) => !autoVersionKinds.has(version.kind)),
+      title: "저장 파일",
     },
   ];
 
