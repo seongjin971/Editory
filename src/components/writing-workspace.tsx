@@ -1829,12 +1829,15 @@ export function WritingWorkspace({
 
       {WRITE_REDESIGN ? (
         <div
-          className="flex flex-col gap-3 xl:flex-row xl:items-stretch xl:gap-1"
+          className={clsx(
+            "flex flex-col xl:flex-row xl:items-stretch",
+            focusMode ? "gap-0" : "gap-3 xl:gap-1",
+          )}
           ref={splitRef}
         >
           <div className="min-w-0 flex-1">{redesignEditorPanel}</div>
 
-          {companionPanel ? (
+          {!focusMode && companionPanel ? (
             <>
               {/* 분할 핸들도 도크와 함께 폭이 접힌다 */}
               <div
@@ -1850,7 +1853,6 @@ export function WritingWorkspace({
               <div
                 className={clsx(
                   "min-w-0 transition-[flex-basis,min-width,transform,opacity] duration-300 ease-in-out",
-                  focusMode && "hidden",
                   "max-xl:fixed max-xl:bottom-6 max-xl:right-3 max-xl:top-20 max-xl:z-40 max-xl:flex max-xl:w-[min(380px,calc(100vw-2.5rem))] max-xl:flex-col max-xl:gap-2",
                   "xl:sticky xl:top-4 xl:self-start xl:overflow-hidden",
                   dockOpen
