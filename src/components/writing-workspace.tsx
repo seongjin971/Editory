@@ -1276,16 +1276,24 @@ export function WritingWorkspace({
     }
 
     const previousBodyOverflow = document.body.style.overflow;
+    const previousDocumentOverflowY = document.documentElement.style.overflowY;
+    const previousDocumentScrollbarGutter =
+      document.documentElement.style.scrollbarGutter;
     const themeToggle = document.querySelector<HTMLElement>(".theme-toggle");
     const themeToggleWasHidden = themeToggle?.hidden ?? false;
 
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflowY = "hidden";
+    document.documentElement.style.scrollbarGutter = "auto";
     if (themeToggle) {
       themeToggle.hidden = true;
     }
 
     return () => {
       document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflowY = previousDocumentOverflowY;
+      document.documentElement.style.scrollbarGutter =
+        previousDocumentScrollbarGutter;
       if (themeToggle) {
         themeToggle.hidden = themeToggleWasHidden;
       }
@@ -1696,7 +1704,7 @@ export function WritingWorkspace({
         className={clsx(
           "min-h-[calc(100vh-32px)]",
           focusMode &&
-            "fixed inset-0 z-50 min-h-0 overflow-y-auto bg-[var(--editor-shell)]",
+            "fixed inset-0 z-50 min-h-0 overflow-y-auto bg-[var(--editor-shell)] [scrollbar-gutter:stable_both-edges]",
         )}
         data-writing-focus={focusMode ? "true" : undefined}
       >
