@@ -33,6 +33,7 @@ export function ProjectShell({
   const sidebarDragCleanupRef = useRef<(() => void) | null>(null);
   const storageReadyRef = useRef(false);
   const expandedWritingNav = sidebarWidth >= LABEL_VISIBLE_WIDTH;
+  const renderedSidebarWidth = sidebarHidden ? 0 : sidebarWidth;
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -68,28 +69,10 @@ export function ProjectShell({
 
   useEffect(() => {
     function handleCollapseEvent(event: Event) {
-      const detail = (event as CustomEvent<{ collapsed?: boolean; hidden?: boolean }>)
-        .detail;
-      const collapsed = Boolean(detail?.collapsed);
+      const detail = (event as CustomEvent<{ hidden?: boolean }>).detail;
       const hidden = Boolean(detail?.hidden);
 
-      if (sidebarWidthRef.current > COLLAPSED_SIDEBAR_WIDTH) {
-        expandedWidthRef.current = sidebarWidthRef.current;
-      }
-
       setSidebarHidden(hidden);
-
-      if (hidden) {
-        setSidebarWidth(0);
-        return;
-      }
-
-      if (collapsed) {
-        setSidebarWidth(COLLAPSED_SIDEBAR_WIDTH);
-        return;
-      }
-
-      setSidebarWidth(clampSidebarWidth(expandedWidthRef.current));
     }
 
     window.addEventListener(SIDEBAR_COLLAPSE_EVENT, handleCollapseEvent);
@@ -207,7 +190,7 @@ export function ProjectShell({
         className="mx-auto grid w-full max-w-[1760px] gap-4 px-4 py-4 md:grid-cols-[var(--project-sidebar-width)_minmax(0,1fr)] md:px-6 md:transition-[grid-template-columns] md:duration-300 md:ease-in-out"
         style={
           {
-            "--project-sidebar-width": `${sidebarWidth}px`,
+            "--project-sidebar-width": `${renderedSidebarWidth}px`,
           } as React.CSSProperties
         }
       >
