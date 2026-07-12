@@ -12,7 +12,23 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { clsx } from "clsx";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+type ActiveIndicator = {
+  height: number;
+  left: number;
+  top: number;
+  visible: boolean;
+  width: number;
+};
 
 const navGroups = [
   {
@@ -48,7 +64,16 @@ export function WorkspaceNav({
   const pathname = usePathname();
   const router = useRouter();
   const base = `/projects/${projectId}`;
+  const navRef = useRef<HTMLElement | null>(null);
+  const linkRefsRef = useRef(new Map<string, HTMLAnchorElement>());
   const prefetchedLinksRef = useRef(new Set<string>());
+  const [activeIndicator, setActiveIndicator] = useState<ActiveIndicator>({
+    height: 0,
+    left: 0,
+    top: 0,
+    visible: false,
+    width: 0,
+  });
   const [pendingLink, setPendingLink] = useState<{
     fromPathname: string;
     href: string;
@@ -76,6 +101,44 @@ export function WorkspaceNav({
       })),
     [base, pathname],
   );
+  const activeHref = useMemo(() => {
+    const pendingHref =
+      pendingLink?.fromPathname === pathname ? pendingLink.href : null;
+
+    if (pendingHref) {
+      return pendingHref;
+    }
+
+    for (const group of linksByGroup) {
+      const activeLink = group.links.find((link) => link.active);
+      if (activeLink) {
+        return activeLink.href;
+      }
+    }
+
+    return null;
+  }, [linksByGroup, pathname, pendingLink]);
+  const updateActiveIndicator = useCallback(() => {
+    const nav = navRef.current;
+    const target = activeHref ? linkRefsRef.current.get(activeHref) : null;
+
+    if (!nav || !target) {
+      setActiveIndicator((current) =>
+        current.visible ? { ...current, visible: false } : current,
+      );
+      return;
+    }
+
+    const navRect = nav.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    setActiveIndicator({
+      height: targetRect.height,
+      left: targetRect.left - navRect.left + nav.scrollLeft,
+      top: targetRect.top - navRect.top + nav.scrollTop,
+      visible: true,
+      width: targetRect.width,
+    });
+  }, [activeHref]);
   const prefetchLink = useCallback(
     (href: string, global?: boolean) => {
       if (global || prefetchedLinksRef.current.has(href)) {
@@ -100,13 +163,45 @@ export function WorkspaceNav({
     return () => window.clearTimeout(timeoutId);
   }, [linksByGroup, prefetchLink]);
 
+  useLayoutEffect(() => {
+    updateActiveIndicator();
+
+    const nav = navRef.current;
+    const target = activeHref ? linkRefsRef.current.get(activeHref) : null;
+    const observer = new ResizeObserver(updateActiveIndicator);
+
+    if (nav) {
+      observer.observe(nav);
+    }
+    if (target) {
+      observer.observe(target);
+    }
+    window.addEventListener("resize", updateActiveIndicator);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateActiveIndicator);
+    };
+  }, [activeHref, compact, updateActiveIndicator]);
+
   return (
     <nav
       className={clsx(
-        "flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible",
+        "relative flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible",
         compact && "items-center",
       )}
+      ref={navRef}
     >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-0 z-0 rounded-md bg-[#d9e7e4] transition-[transform,width,height,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        style={{
+          height: activeIndicator.height,
+          opacity: activeIndicator.visible ? 1 : 0,
+          transform: `translate3d(${activeIndicator.left}px, ${activeIndicator.top}px, 0)`,
+          width: activeIndicator.width,
+        }}
+      />
       {linksByGroup.map((group, groupIndex) => (
         <Fragment key={group.title}>
           {!compact ? (
@@ -131,18 +226,19 @@ export function WorkspaceNav({
               pendingLink?.href === link.href &&
               pendingLink.fromPathname === pathname &&
               !link.active;
+            const isHighlighted = link.href === activeHref;
             const prefetch = () => prefetchLink(link.href, "global" in link && link.global);
 
             return (
               <Link
                 aria-busy={isPending || undefined}
+                aria-current={link.active ? "page" : undefined}
                 className={clsx(
-                  "inline-flex shrink-0 items-center gap-2 rounded-md text-sm font-medium transition",
+                  "group relative z-10 inline-flex shrink-0 items-center gap-2 rounded-md text-sm font-medium transition-[color,transform] duration-200 motion-reduce:transition-none",
                   compact ? "h-10 w-10 justify-center px-0 py-0" : "px-3 py-2",
-                  link.active || isPending
-                    ? "bg-[#d9e7e4] text-[#133f42]"
+                  isHighlighted
+                    ? "text-[#133f42]"
                     : "text-[#58615c] hover:bg-white hover:text-[#25302b]",
-                  isPending && "animate-pulse",
                 )}
                 href={link.href}
                 key={link.href}
@@ -159,10 +255,32 @@ export function WorkspaceNav({
                 onPointerDown={prefetch}
                 onTouchStart={prefetch}
                 prefetch
+                ref={(node) => {
+                  if (node) {
+                    linkRefsRef.current.set(link.href, node);
+                  } else {
+                    linkRefsRef.current.delete(link.href);
+                  }
+                }}
                 title={link.label}
               >
-                <Icon aria-hidden="true" className="h-4 w-4" />
-                <span className={compact ? "sr-only" : ""}>{link.label}</span>
+                <Icon
+                  aria-hidden="true"
+                  className={clsx(
+                    "h-4 w-4 transition-transform duration-200 motion-reduce:transition-none",
+                    isHighlighted
+                      ? "scale-110"
+                      : "group-hover:scale-105",
+                  )}
+                />
+                <span
+                  className={clsx(
+                    compact ? "sr-only" : "transition-transform duration-200 motion-reduce:transition-none",
+                    !compact && isHighlighted && "translate-x-0.5",
+                  )}
+                >
+                  {link.label}
+                </span>
               </Link>
             );
           })}
