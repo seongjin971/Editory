@@ -1564,22 +1564,6 @@ export function WritingWorkspace({
 
       <div
         className={clsx(
-          "border-b border-[var(--line)] px-5 py-4",
-          focusMode && "hidden",
-        )}
-      >
-        <input
-          aria-label="챕터 제목"
-          className="w-full border-0 bg-transparent p-0 text-2xl font-bold outline-none"
-          maxLength={160}
-          onChange={(event) => updateDraft({ title: event.target.value })}
-          placeholder="챕터 제목"
-          value={draft.title}
-        />
-      </div>
-
-      <div
-        className={clsx(
           focusMode &&
             "min-h-screen [&_.story-editor-shell]:min-h-screen",
         )}
