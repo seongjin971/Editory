@@ -3323,11 +3323,13 @@ function VersionHistoryPanel({
       items: versions.filter(
         (version) => autoVersionKinds.has(version.kind),
       ),
+      scrollable: false,
       title: "자동 저장",
     },
     {
       empty: "저장 버튼이나 Ctrl+S로 저장하면 여기에 보관됩니다.",
       items: versions.filter((version) => !autoVersionKinds.has(version.kind)),
+      scrollable: true,
       title: "저장 파일",
     },
   ];
@@ -3400,10 +3402,17 @@ function VersionHistoryPanel({
                 )}
               >
                 <div
+                  aria-label={section.scrollable ? "저장 파일 목록" : undefined}
                   className={clsx(
-                    "min-h-0 overflow-hidden px-1.5",
-                    collapsed && "invisible",
+                    "min-h-0 px-1.5",
+                    collapsed
+                      ? "invisible overflow-hidden"
+                      : section.scrollable
+                        ? "max-h-[52vh] overflow-y-auto overscroll-contain pr-2"
+                        : "overflow-hidden",
                   )}
+                  data-testid={section.scrollable ? "saved-version-scroll" : undefined}
+                  tabIndex={section.scrollable ? 0 : undefined}
                 >
                   {section.items.length === 0 ? (
                     <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
