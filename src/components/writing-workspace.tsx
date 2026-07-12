@@ -106,14 +106,6 @@ type EditorSeed = {
   key: string;
 };
 
-type FocusExitAnchor = {
-  compact: boolean;
-  height: number;
-  left: number;
-  top: number;
-  width: number;
-};
-
 type BusyState =
   | null
   | "save"
@@ -215,7 +207,6 @@ export function WritingWorkspace({
     sequence: number;
   } | null>(null);
   const [focusMode, setFocusMode] = useState(false);
-  const [focusExitAnchor, setFocusExitAnchor] = useState<FocusExitAnchor | null>(null);
   const [layoutMode, setLayoutModeState] = useState<LayoutMode>(
     WRITE_REDESIGN ? "splitRight" : "drawer",
   );
@@ -488,9 +479,8 @@ export function WritingWorkspace({
     setOpenMenu(null);
   }
 
-  function enterFocusMode(anchor: FocusExitAnchor) {
+  function enterFocusMode() {
     focusReturnLayoutRef.current = layoutMode;
-    setFocusExitAnchor(anchor);
     setOpenMenu(null);
     setFocusMode(true);
   }
@@ -1424,16 +1414,7 @@ export function WritingWorkspace({
 
           <button
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--line)] bg-white px-3 text-sm font-semibold transition hover:border-[#9aa6a0]"
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              enterFocusMode({
-                compact: false,
-                height: rect.height,
-                left: rect.left,
-                top: rect.top,
-                width: rect.width,
-              });
-            }}
+            onClick={enterFocusMode}
             type="button"
           >
             <Focus aria-hidden="true" className="h-4 w-4" />
@@ -1510,6 +1491,7 @@ export function WritingWorkspace({
     <div className={settings.typewriterMode ? "story-typewriter-mode" : ""}>
       <RichManuscriptEditor
         bubbleToolbar={WRITE_REDESIGN}
+        fillViewport={WRITE_REDESIGN && focusMode}
         initialContent={initialContent}
         key={editorSeed.key}
         onChange={handleEditorChange}
@@ -1591,7 +1573,7 @@ export function WritingWorkspace({
       <div
         className={clsx(
           focusMode &&
-            "min-h-screen [&_.story-editor-shell]:min-h-screen [&_.ProseMirror]:min-h-[calc(100vh-56px)]",
+            "min-h-screen [&_.story-editor-shell]:min-h-screen",
         )}
       >
         {manuscriptEditor}
@@ -1745,26 +1727,17 @@ export function WritingWorkspace({
 
       {WRITE_REDESIGN ? (
         <button
+          aria-label="포커스 종료"
           className={clsx(
-            "fixed z-[60] inline-flex items-center justify-center rounded-full border border-[var(--line)] bg-[var(--panel-soft)] px-2 text-xs font-bold text-[var(--foreground)] shadow-sm transition-opacity duration-300 hover:bg-[var(--panel)]",
-            !focusExitAnchor && "left-1/2 top-2 h-9 -translate-x-1/2 px-4",
+            "fixed right-5 top-5 z-[60] inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--panel-soft)] text-[var(--muted)] shadow-sm transition-[opacity,background-color,color] duration-300 hover:bg-[var(--panel)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
             focusMode ? "opacity-100 delay-150" : "pointer-events-none opacity-0",
           )}
           data-testid="focus-exit-button"
           onClick={exitFocusMode}
-          style={
-            focusExitAnchor
-              ? {
-                  height: focusExitAnchor.height,
-                  left: focusExitAnchor.left,
-                  top: focusExitAnchor.top,
-                  width: focusExitAnchor.width,
-                }
-              : undefined
-          }
+          title="포커스 종료 (Esc)"
           type="button"
         >
-          {focusExitAnchor?.compact ? "종료" : "포커스 종료"}
+          <X aria-hidden="true" className="h-4 w-4" />
         </button>
       ) : null}
 
@@ -2738,7 +2711,7 @@ function ModeSwitch({
   focusActive?: boolean;
   mode: WorkspaceMode;
   onChange: (mode: WorkspaceMode) => void;
-  onFocusMode: (anchor: FocusExitAnchor) => void;
+  onFocusMode: () => void;
 }) {
   const options: Array<{
     label: string;
@@ -2768,16 +2741,9 @@ function ModeSwitch({
                 : "text-[var(--muted)] hover:text-[#25302b]",
             )}
             key={option.value}
-            onClick={(event) => {
+            onClick={() => {
               if (option.value === "focus") {
-                const rect = event.currentTarget.getBoundingClientRect();
-                onFocusMode({
-                  compact,
-                  height: rect.height,
-                  left: rect.left,
-                  top: rect.top,
-                  width: rect.width,
-                });
+                onFocusMode();
                 return;
               }
 

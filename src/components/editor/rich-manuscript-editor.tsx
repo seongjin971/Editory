@@ -29,6 +29,7 @@ export type RichEditorSnapshot = {
 
 export function RichManuscriptEditor({
   bubbleToolbar = false,
+  fillViewport = false,
   initialContent,
   onChange,
   onEditorReady,
@@ -37,6 +38,7 @@ export function RichManuscriptEditor({
   settings,
 }: {
   bubbleToolbar?: boolean;
+  fillViewport?: boolean;
   initialContent: JSONContent | string;
   onChange: (snapshot: RichEditorSnapshot) => void;
   onEditorReady: (editor: Editor | null) => void;
@@ -73,6 +75,7 @@ export function RichManuscriptEditor({
     () => ({
       attributes: {
         class: "story-editor-content",
+        style: "min-height: var(--editor-min-height, 680px)",
       },
       handleKeyDown: (_view: unknown, event: KeyboardEvent) => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
@@ -110,6 +113,7 @@ export function RichManuscriptEditor({
   const style = {
     "--editor-document-width": `${settings.documentWidth}px`,
     "--editor-font-size": `${settings.fontSize}px`,
+    "--editor-min-height": fillViewport ? "calc(100vh - 56px)" : "680px",
     "--editor-line-height": settings.lineHeight,
     "--editor-paragraph-spacing": `${settings.paragraphSpacing}px`,
     "--editor-font-family": fontFamilyValue(settings.fontFamily),
