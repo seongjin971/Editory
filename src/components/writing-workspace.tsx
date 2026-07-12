@@ -31,7 +31,14 @@ import type {
   PointerEvent as ReactPointerEvent,
   ReactNode,
 } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { clsx } from "clsx";
 import {
   analyzeChapterFromWorkspace,
@@ -210,6 +217,7 @@ export function WritingWorkspace({
   const [layoutMode, setLayoutModeState] = useState<LayoutMode>(
     WRITE_REDESIGN ? "splitRight" : "drawer",
   );
+  const [layoutMotionReady, setLayoutMotionReady] = useState(false);
   const focusReturnLayoutRef = useRef<LayoutMode>(layoutMode);
   const [companionView, setCompanionViewState] =
     useState<CompanionView>("memo");
@@ -253,6 +261,7 @@ export function WritingWorkspace({
   const hasCompanion = layoutMode !== "draft";
   const hasDockedCompanion =
     layoutMode === "splitLeft" || layoutMode === "splitRight";
+  const layoutStorageKey = `editory:write-layout-v2:${projectId}`;
   const imageStorageKey = `editory:image-reference:${projectId}`;
   const draftBackupKey = makeDraftBackupKey(projectId, draft.manuscriptId);
   const initialContent = editorSeed.content;
@@ -263,60 +272,50 @@ export function WritingWorkspace({
     setChapterList(manuscripts);
   }, [manuscripts]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const storedLayout = window.localStorage.getItem(
-        `editory:write-layout-v2:${projectId}`,
+  useLayoutEffect(() => {
+    const storedLayout = window.localStorage.getItem(layoutStorageKey);
+    const storedCompanionView = window.localStorage.getItem(
+      `editory:companion-view:${projectId}`,
+    );
+    const storedPercent = Number(
+      window.localStorage.getItem(`editory:split-percent:${projectId}`),
+    );
+
+    if (isLayoutMode(storedLayout)) {
+      // 리디자인에서는 몰입(draft)/도구(splitRight) 두 모드만 사용한다.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLayoutModeState(
+        WRITE_REDESIGN && storedLayout !== "draft" ? "splitRight" : storedLayout,
       );
-      const storedCompanionView = window.localStorage.getItem(
-        `editory:companion-view:${projectId}`,
-      );
-      const storedPercent = Number(
-        window.localStorage.getItem(`editory:split-percent:${projectId}`),
-      );
-
-      if (isLayoutMode(storedLayout)) {
-        // 리디자인에서는 몰입(draft)/도구(splitRight) 두 모드만 사용한다.
-        setLayoutModeState(
-          WRITE_REDESIGN && storedLayout !== "draft" ? "splitRight" : storedLayout,
-        );
-      }
-
-      let migratedCompanion: CompanionView | null = null;
-      if (isCompanionView(storedCompanionView)) {
-        migratedCompanion =
-          storedCompanionView === "chapters"
-            ? "memo"
-            : storedCompanionView === "insight" ||
-                storedCompanionView === "analysis"
-              ? "assistant"
-              : storedCompanionView;
-      }
-      if (migratedCompanion) {
-        setCompanionViewState(
-          isVisibleCompanionView(migratedCompanion)
-            ? migratedCompanion
-            : "memo",
-        );
-      }
-
-      if (Number.isFinite(storedPercent)) {
-        setCompanionPercent(clamp(storedPercent, 24, 56));
-      }
-
-      storageLoadedRef.current = true;
-    }, 0);
-
-    return () => window.clearTimeout(timer);
-  }, [projectId]);
-
-  useEffect(() => {
-    if (!storageLoadedRef.current) {
-      return;
     }
 
-    window.localStorage.setItem(`editory:write-layout-v2:${projectId}`, layoutMode);
-  }, [layoutMode, projectId]);
+    let migratedCompanion: CompanionView | null = null;
+    if (isCompanionView(storedCompanionView)) {
+      migratedCompanion =
+        storedCompanionView === "chapters"
+          ? "memo"
+          : storedCompanionView === "insight" ||
+              storedCompanionView === "analysis"
+            ? "assistant"
+            : storedCompanionView;
+    }
+    if (migratedCompanion) {
+      setCompanionViewState(
+        isVisibleCompanionView(migratedCompanion) ? migratedCompanion : "memo",
+      );
+    }
+
+    if (Number.isFinite(storedPercent)) {
+      setCompanionPercent(clamp(storedPercent, 24, 56));
+    }
+
+    storageLoadedRef.current = true;
+    const animationFrame = window.requestAnimationFrame(() => {
+      setLayoutMotionReady(true);
+    });
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [layoutStorageKey, projectId]);
 
   useEffect(() => {
     if (!storageLoadedRef.current) {
@@ -476,6 +475,7 @@ export function WritingWorkspace({
 
   function setLayoutMode(nextMode: LayoutMode) {
     setLayoutModeState(nextMode);
+    window.localStorage.setItem(layoutStorageKey, nextMode);
     setOpenMenu(null);
   }
 
@@ -498,7 +498,7 @@ export function WritingWorkspace({
     setCompanionViewState(isVisibleCompanionView(nextView) ? nextView : "memo");
 
     if (layoutMode === "draft") {
-      setLayoutModeState(WRITE_REDESIGN ? "splitRight" : "drawer");
+      setLayoutMode(WRITE_REDESIGN ? "splitRight" : "drawer");
     }
 
     setOpenMenu(null);
@@ -508,8 +508,7 @@ export function WritingWorkspace({
     layoutMode === "draft" ? "immersive" : "tools";
 
   function setWorkspaceMode(nextMode: WorkspaceMode) {
-    setLayoutModeState(nextMode === "immersive" ? "draft" : "splitRight");
-    setOpenMenu(null);
+    setLayoutMode(nextMode === "immersive" ? "draft" : "splitRight");
   }
 
   function markDraftDirty() {
@@ -1207,16 +1206,16 @@ export function WritingWorkspace({
       return;
     }
 
-    // 몰입 모드에서는 좌측 프로젝트 네비를 레일로 접고, 포커스에서는 완전히 접는다.
+    // 프로젝트 네비 폭은 사용자가 정한 상태를 유지하고, 포커스만 완전히 숨긴다.
     window.dispatchEvent(
       new CustomEvent(SIDEBAR_COLLAPSE_EVENT, {
         detail: {
-          collapsed: workspaceMode === "immersive" || focusMode,
+          collapsed: focusMode,
           hidden: focusMode,
         },
       }),
     );
-  }, [focusMode, workspaceMode]);
+  }, [focusMode]);
 
   useEffect(() => {
     if (!WRITE_REDESIGN) {
@@ -1241,16 +1240,18 @@ export function WritingWorkspace({
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setFocusMode(false);
-        setLayoutModeState((current) =>
-          current === "draft" ? "splitRight" : "draft",
-        );
+        setLayoutModeState((current) => {
+          const nextMode = current === "draft" ? "splitRight" : "draft";
+          window.localStorage.setItem(layoutStorageKey, nextMode);
+          return nextMode;
+        });
       }
     }
 
     window.addEventListener("keydown", handleModeShortcut);
 
     return () => window.removeEventListener("keydown", handleModeShortcut);
-  }, []);
+  }, [layoutStorageKey]);
 
   useEffect(() => {
     if (!WRITE_REDESIGN || !focusMode) {
@@ -1850,7 +1851,10 @@ export function WritingWorkspace({
               {/* 분할 핸들도 도크와 함께 폭이 접힌다 */}
               <div
                 className={clsx(
-                  "hidden overflow-hidden transition-[width] duration-300 ease-in-out xl:flex xl:self-stretch",
+                  "hidden overflow-hidden xl:flex xl:self-stretch",
+                  layoutMotionReady
+                    ? "transition-[width] duration-300 ease-in-out"
+                    : "transition-none",
                   dockOpen ? "w-3" : "w-0",
                 )}
               >
@@ -1860,7 +1864,10 @@ export function WritingWorkspace({
                   임계폭(xl) 아래에선 본문을 밀지 않고 오버레이(슬라이드 인/아웃) */}
               <div
                 className={clsx(
-                  "min-w-0 transition-[flex-basis,min-width,transform,opacity] duration-300 ease-in-out",
+                  "min-w-0",
+                  layoutMotionReady
+                    ? "transition-[flex-basis,min-width,transform,opacity] duration-300 ease-in-out"
+                    : "transition-none",
                   "max-xl:fixed max-xl:bottom-6 max-xl:right-3 max-xl:top-20 max-xl:z-40 max-xl:flex max-xl:w-[min(380px,calc(100vw-2.5rem))] max-xl:flex-col max-xl:gap-2",
                   "xl:sticky xl:top-4 xl:self-start xl:overflow-hidden",
                   dockOpen
