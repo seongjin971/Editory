@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, PanelLeft, PanelLeftClose } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
@@ -99,6 +99,23 @@ export function ProjectShell({
     };
   }, []);
 
+  function toggleSidebar() {
+    if (expandedWritingNav) {
+      if (sidebarWidthRef.current > COLLAPSED_SIDEBAR_WIDTH) {
+        expandedWidthRef.current = sidebarWidthRef.current;
+      }
+
+      setSidebarWidth(COLLAPSED_SIDEBAR_WIDTH);
+      return;
+    }
+
+    setSidebarWidth(
+      clampSidebarWidth(
+        Math.max(expandedWidthRef.current, DEFAULT_EXPANDED_SIDEBAR_WIDTH),
+      ),
+    );
+  }
+
   useEffect(() => {
     const handle = sidebarResizeHandleRef.current;
 
@@ -196,29 +213,35 @@ export function ProjectShell({
       >
         <aside
           className={clsx(
-            "relative min-w-0 overflow-hidden rounded-lg border bg-[#f9faf8] transition-[padding,border-color,opacity] duration-300 ease-in-out md:sticky md:top-4 md:h-[calc(100vh-32px)]",
+            "relative min-w-0 overflow-hidden rounded-lg border bg-[#f9faf8] transition-[padding,border-color,opacity] duration-300 ease-in-out md:sticky md:top-4 md:flex md:h-[calc(100vh-32px)] md:flex-col",
             sidebarHidden
-              ? "hidden border-transparent p-0 opacity-0 md:block"
+              ? "hidden border-transparent p-0 opacity-0 md:flex"
               : "border-[var(--line)] p-2 pr-3",
           )}
         >
-          <Link
+          <button
+            aria-expanded={expandedWritingNav}
             className={clsx(
-              "inline-flex items-center gap-2 rounded-md text-sm font-semibold text-[#58615c] hover:text-[#25302b]",
-              !expandedWritingNav && "md:h-10 md:w-10 md:justify-center",
+              "hidden h-10 items-center gap-2 rounded-md text-sm font-semibold text-[#58615c] transition hover:bg-white hover:text-[#25302b] md:inline-flex",
+              expandedWritingNav ? "self-start px-2" : "w-10 justify-center self-center",
             )}
-            href="/dashboard"
-            title="프로젝트"
+            onClick={toggleSidebar}
+            title={expandedWritingNav ? "메뉴 접기" : "메뉴 펼치기"}
+            type="button"
           >
-            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-            <span className={!expandedWritingNav ? "md:sr-only" : ""}>
-              프로젝트
+            {expandedWritingNav ? (
+              <PanelLeftClose aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <PanelLeft aria-hidden="true" className="h-4 w-4" />
+            )}
+            <span className="sr-only">
+              {expandedWritingNav ? "메뉴 접기" : "메뉴 펼치기"}
             </span>
-          </Link>
+          </button>
 
           <div
             className={clsx(
-              "mt-5 border-b border-[var(--line)] pb-4",
+              "border-b border-[var(--line)] pb-4 md:mt-3",
               !expandedWritingNav && "md:hidden",
             )}
           >
@@ -231,8 +254,30 @@ export function ProjectShell({
           <div className="mt-3 md:hidden">
             <WorkspaceNav projectId={projectId} />
           </div>
-          <div className="mt-3 hidden md:block">
+          <div className="mt-3 hidden md:block md:min-h-0 md:flex-1 md:overflow-y-auto">
             <WorkspaceNav compact={!expandedWritingNav} projectId={projectId} />
+          </div>
+
+          {/* 대시보드 복귀 — 네비 맨 아래(전역 설정 밑)로 이동 */}
+          <div
+            className={clsx(
+              "mt-4 border-t border-[var(--line)] pt-2 md:mt-auto",
+              !expandedWritingNav && "md:flex md:justify-center",
+            )}
+          >
+            <Link
+              className={clsx(
+                "inline-flex h-10 items-center gap-2 rounded-md text-sm font-semibold text-[#58615c] transition hover:bg-white hover:text-[#25302b]",
+                expandedWritingNav ? "px-2" : "md:w-10 md:justify-center",
+              )}
+              href="/dashboard"
+              title="프로젝트 목록으로"
+            >
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+              <span className={!expandedWritingNav ? "md:sr-only" : ""}>
+                프로젝트
+              </span>
+            </Link>
           </div>
 
           <div
