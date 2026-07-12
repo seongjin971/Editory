@@ -171,7 +171,7 @@ const companionLabels: Record<CompanionView, string> = {
   insight: "AI 인사이트",
   settings: "문서 설정",
   memo: "메모",
-  history: "버전 기록",
+  history: "저장",
   image: "이미지 참고",
   assistant: "문장 점검",
   voice: "음성 입력",
@@ -2285,7 +2285,7 @@ function CompanionTabs({
       views: [
         { label: "메모", value: "memo" },
         { label: "문장 점검", value: "assistant" },
-        { label: "버전 기록", value: "history" },
+        { label: "저장", value: "history" },
         { label: "설정", value: "settings" },
       ],
     },
@@ -3190,7 +3190,6 @@ const versionKindLabels: Record<string, string> = {
 
 // "저장 파일" 섹션에 들어가는 종류 — 나머지는 "임시 저장" 섹션.
 const autoVersionKinds = new Set(["auto", "legacy_catchup"]);
-const deletableVersionKinds = new Set(["manual", "version_restore"]);
 
 function VersionHistoryPanel({
   busy,
@@ -3461,22 +3460,20 @@ function VersionHistoryPanel({
                                   )}
                                   {restoringId === version.id ? "복원 중…" : "복원"}
                                 </button>
-                                {deletableVersionKinds.has(version.kind) ? (
-                                  <button
-                                    aria-label="저장 파일 삭제"
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--muted)] shadow-sm transition hover:border-[#efcaca] hover:bg-[#fff7f7] hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
-                                    disabled={busy !== null || restoringId !== null || deletingId !== null}
-                                    onClick={() => void handleDeleteClick(version)}
-                                    title="저장 파일 삭제"
-                                    type="button"
-                                  >
-                                    {deletingId === version.id ? (
-                                      <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                                    )}
-                                  </button>
-                                ) : null}
+                                <button
+                                  aria-label="저장 기록 삭제"
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--muted)] shadow-sm transition hover:border-[#efcaca] hover:bg-[#fff7f7] hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                  disabled={busy !== null || restoringId !== null || deletingId !== null}
+                                  onClick={() => void handleDeleteClick(version)}
+                                  title="저장 기록 삭제"
+                                  type="button"
+                                >
+                                  {deletingId === version.id ? (
+                                    <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
                               </span>
                             )}
                           </div>

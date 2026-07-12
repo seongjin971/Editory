@@ -433,7 +433,7 @@ export async function listWritingManuscriptVersions(input: unknown): Promise<
 }
 
 export async function deleteWritingManuscriptVersion(input: unknown): Promise<
-  | { error: "current-version" | "not-deletable" | "not-found"; ok: false }
+  | { error: "current-version" | "not-found"; ok: false }
   | { error: "session-expired"; ok: false }
   | { ok: true }
 > {
@@ -470,11 +470,6 @@ export async function deleteWritingManuscriptVersion(input: unknown): Promise<
 
   if (version.revision === manuscript.revision) {
     return { error: "current-version", ok: false };
-  }
-
-  const kind = versionKind(version);
-  if (kind !== "manual" && kind !== "version_restore") {
-    return { error: "not-deletable", ok: false };
   }
 
   const deleted = await prisma.manuscriptVersion.deleteMany({
