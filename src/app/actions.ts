@@ -57,6 +57,9 @@ const ListManuscriptVersionsSchema = z.object({
   manuscriptId: IdSchema,
   projectId: IdSchema,
 });
+const DeleteManuscriptVersionSchema = ListManuscriptVersionsSchema.extend({
+  versionId: IdSchema,
+});
 const RestoreManuscriptVersionSchema = z.object({
   expectedRevision: z.number().int().positive(),
   manuscriptId: IdSchema,
@@ -399,10 +402,25 @@ export async function listWritingManuscriptVersions(input: unknown): Promise<
     manuscriptId: data.manuscriptId,
     projectId: data.projectId,
   });
+  const prunableIds = selectPrunableVersionIds(versions);
+
+  if (prunableIds.length > 0) {
+    await prisma.manuscriptVersion.deleteMany({
+      where: {
+        id: { in: prunableIds },
+        manuscriptId: data.manuscriptId,
+        projectId: data.projectId,
+      },
+    });
+  }
+
+  const visibleVersions = prunableIds.length > 0
+    ? versions.filter((version) => !prunableIds.includes(version.id))
+    : versions;
 
   return {
     ok: true,
-    versions: versions.map((version) => ({
+    versions: visibleVersions.map((version) => ({
       bodyPreview: version.body.replace(/\s+/g, " ").trim().slice(0, 80),
       characterCount: countCharacters(version.body),
       createdAt: version.createdAt.toISOString(),
@@ -412,6 +430,68 @@ export async function listWritingManuscriptVersions(input: unknown): Promise<
       title: version.title,
     })),
   };
+}
+
+export async function deleteWritingManuscriptVersion(input: unknown): Promise<
+  | { error: "current-version" | "not-deletable" | "not-found"; ok: false }
+  | { error: "session-expired"; ok: false }
+  | { ok: true }
+> {
+  const session = await getCurrentSession();
+
+  if (!session) {
+    return { error: "session-expired", ok: false };
+  }
+
+  const data = DeleteManuscriptVersionSchema.parse(input);
+  const [manuscript, version] = await Promise.all([
+    prisma.manuscript.findFirst({
+      where: {
+        id: data.manuscriptId,
+        projectId: data.projectId,
+        project: { ownerId: session.sub },
+      },
+      select: { revision: true },
+    }),
+    prisma.manuscriptVersion.findFirst({
+      where: {
+        id: data.versionId,
+        manuscriptId: data.manuscriptId,
+        projectId: data.projectId,
+        project: { ownerId: session.sub },
+      },
+      select: { id: true, requestId: true, revision: true, source: true },
+    }),
+  ]);
+
+  if (!manuscript || !version) {
+    return { error: "not-found", ok: false };
+  }
+
+  if (version.revision === manuscript.revision) {
+    return { error: "current-version", ok: false };
+  }
+
+  const kind = versionKind(version);
+  if (kind !== "manual" && kind !== "version_restore") {
+    return { error: "not-deletable", ok: false };
+  }
+
+  const deleted = await prisma.manuscriptVersion.deleteMany({
+    where: {
+      id: version.id,
+      manuscriptId: data.manuscriptId,
+      projectId: data.projectId,
+      revision: { not: manuscript.revision },
+    },
+  });
+
+  if (deleted.count === 0) {
+    return { error: "not-found", ok: false };
+  }
+
+  revalidateWritingScope(data.projectId, { includeWorkspace: false });
+  return { ok: true };
 }
 
 export async function restoreWritingManuscriptVersion(input: unknown): Promise<

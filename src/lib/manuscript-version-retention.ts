@@ -1,8 +1,7 @@
 // 버전 기록 보존 정책.
 //
 // - 수동 저장(Ctrl+S·저장 버튼)과 복원본은 "저장 파일"로 최신 MANUAL_KEEP개 보관
-// - 자동 저장은 "임시 저장"으로 최신 AUTO_KEEP개 + 최근 AUTO_DAILY_KEEP_DAYS일 동안
-//   하루 마지막 1개를 추가로 보관 (Ctrl+S를 쓰지 않는 사용자도 며칠 전으로 돌아갈 수 있게)
+// - 자동 저장은 "임시 저장"으로 최신 AUTO_KEEP개만 보관
 // - 첫 리비전, 최신 버전(헤드), 생성/삭제/복구 마커는 항상 보관
 //
 // 수동/자동 구분은 requestId 접두사로 한다. 저장 트랜잭션(manuscript-persistence.ts)의
@@ -11,12 +10,7 @@
 
 export const MANUAL_SAVE_REQUEST_PREFIX = "manual-";
 export const MANUAL_KEEP = 15;
-export const AUTO_KEEP = 2;
-export const AUTO_DAILY_KEEP_DAYS = 7;
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-const KST_OFFSET_MS = 9 * HOUR_MS;
+export const AUTO_KEEP = 1;
 
 export type RetentionVersion = {
   createdAt: Date;
@@ -42,7 +36,7 @@ export function versionKind(version: { requestId: string; source: string }) {
 /** 보존 정책에 따라 삭제해도 되는 버전 id 목록을 돌려준다. */
 export function selectPrunableVersionIds(
   versions: RetentionVersion[],
-  now: Date = new Date(),
+  _now: Date = new Date(),
 ): string[] {
   if (versions.length === 0) {
     return [];
@@ -50,6 +44,7 @@ export function selectPrunableVersionIds(
 
   const sorted = [...versions].sort((a, b) => b.revision - a.revision);
   const headId = sorted[0].id;
+  const headKind = versionKind(sorted[0]);
   const manualPool: RetentionVersion[] = [];
   const autoPool: RetentionVersion[] = [];
 
@@ -72,29 +67,16 @@ export function selectPrunableVersionIds(
     .slice(MANUAL_KEEP)
     .map((version) => version.id);
 
-  // 개수 보관분이 차지한 날짜를 먼저 등록해, 같은 날 버전을 이중으로 남기지 않는다.
-  const dailyCutoff = now.getTime() - AUTO_DAILY_KEEP_DAYS * DAY_MS;
-  const keptDays = new Set<number>();
+  // 헤드가 자동 저장이면 그 자체가 최신 임시 저장 1개다. 수동 저장이 헤드일 때만
+  // 가장 최근 자동 저장 1개를 별도로 남긴다.
+  const remainingAutoSlots =
+    headKind === "auto" || headKind === "legacy_catchup"
+      ? Math.max(0, AUTO_KEEP - 1)
+      : AUTO_KEEP;
 
-  for (const version of autoPool.slice(0, AUTO_KEEP)) {
-    keptDays.add(kstDayNumber(version.createdAt));
-  }
-
-  for (const version of autoPool.slice(AUTO_KEEP)) {
-    const day = kstDayNumber(version.createdAt);
-
-    // 최신순 순회이므로 각 날짜에서 처음 만나는 버전이 그날의 마지막 저장본이다.
-    if (version.createdAt.getTime() >= dailyCutoff && !keptDays.has(day)) {
-      keptDays.add(day);
-      continue;
-    }
-
-    prunableIds.push(version.id);
-  }
+  prunableIds.push(
+    ...autoPool.slice(remainingAutoSlots).map((version) => version.id),
+  );
 
   return prunableIds;
-}
-
-function kstDayNumber(value: Date) {
-  return Math.floor((value.getTime() + KST_OFFSET_MS) / DAY_MS);
 }

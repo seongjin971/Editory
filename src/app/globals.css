@@ -199,11 +199,6 @@ textarea {
   pointer-events: none;
 }
 
-.story-typewriter-mode .story-editor-shell .ProseMirror {
-  padding-top: 30vh;
-  padding-bottom: 35vh;
-}
-
 .theme-toggle {
   position: fixed;
   right: 18px;

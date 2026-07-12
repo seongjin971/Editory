@@ -21,6 +21,7 @@ import {
   Pin,
   Save,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -44,6 +45,7 @@ import {
   analyzeChapterFromWorkspace,
   analyzeProjectFromWorkspace,
   createBlankManuscript,
+  deleteWritingManuscriptVersion,
   importWordManuscript,
   listWritingManuscriptVersions,
   loadWritingManuscript,
@@ -81,11 +83,12 @@ import {
   type RecoverableDraft,
 } from "@/lib/manuscript-draft-recovery";
 import {
-  AUTO_DAILY_KEEP_DAYS,
   AUTO_KEEP,
   MANUAL_KEEP,
   MANUAL_SAVE_REQUEST_PREFIX,
 } from "@/lib/manuscript-version-retention";
+
+const AUTO_SAVE_INTERVAL_MS = 3 * 60 * 1000;
 
 type WritingManuscriptSummary = {
   characterCount: number;
@@ -218,6 +221,7 @@ export function WritingWorkspace({
   );
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<BusyState>(null);
+  const busyStateRef = useRef<BusyState>(busy);
   const [editor, setEditor] = useState<Editor | null>(null);
   const editorRef = useRef<Editor | null>(null);
   const editorSnapshotRef = useRef<RichEditorSnapshot | null>(null);
@@ -234,6 +238,8 @@ export function WritingWorkspace({
     requestId: string;
     sequence: number;
   } | null>(null);
+  const autoSaveDraftRef = useRef<(() => Promise<string>) | null>(null);
+  const autoSaveBusyRef = useRef(false);
   const [focusMode, setFocusMode] = useState(false);
   const [layoutMode, setLayoutModeState] = useState<LayoutMode>(
     WRITE_REDESIGN ? "splitRight" : "drawer",
@@ -286,6 +292,8 @@ export function WritingWorkspace({
   const imageStorageKey = `editory:image-reference:${projectId}`;
   const draftBackupKey = makeDraftBackupKey(projectId, draft.manuscriptId);
   const initialContent = editorSeed.content;
+
+  busyStateRef.current = busy;
 
   useEffect(() => {
     // Server refreshes replace the local chapter cache after create/import actions.
@@ -975,6 +983,8 @@ export function WritingWorkspace({
     settings,
   ]);
 
+  autoSaveDraftRef.current = () => persistDraft("auto");
+
   async function handleSave() {
     try {
       setBusy("save");
@@ -1278,25 +1288,37 @@ export function WritingWorkspace({
   }, [dirty, getCurrentDraftSnapshot, saveConflict, saveDraftBackup]);
 
   useEffect(() => {
-    if (!dirty || busy !== null || saveError) {
+    if (!dirty || saveError) {
       return;
     }
 
-    const timer = window.setTimeout(() => {
+    const timer = window.setInterval(() => {
       void (async () => {
+        if (
+          autoSaveBusyRef.current ||
+          busyStateRef.current !== null ||
+          !autoSaveDraftRef.current
+        ) {
+          return;
+        }
+
         try {
+          autoSaveBusyRef.current = true;
+          busyStateRef.current = "save";
           setBusy("save");
-          await persistDraft();
+          await autoSaveDraftRef.current();
         } catch {
           // persistDraft가 저장 상태 배지와 localStorage 백업을 처리합니다.
         } finally {
+          autoSaveBusyRef.current = false;
+          busyStateRef.current = null;
           setBusy(null);
         }
       })();
-    }, 1800);
+    }, AUTO_SAVE_INTERVAL_MS);
 
-    return () => window.clearTimeout(timer);
-  }, [busy, dirty, draft, persistDraft, saveError, settings]);
+    return () => window.clearInterval(timer);
+  }, [dirty, saveError]);
 
   useEffect(() => {
     if (!WRITE_REDESIGN) {
@@ -1594,7 +1616,7 @@ export function WritingWorkspace({
   );
 
   const manuscriptEditor = (
-    <div className={settings.typewriterMode ? "story-typewriter-mode" : ""}>
+    <div>
       <RichManuscriptEditor
         bubbleToolbar={WRITE_REDESIGN}
         fillViewport={WRITE_REDESIGN && focusMode}
@@ -3166,13 +3188,8 @@ const versionKindLabels: Record<string, string> = {
 };
 
 // "저장 파일" 섹션에 들어가는 종류 — 나머지는 "임시 저장" 섹션.
-const manualVersionKinds = new Set([
-  "create",
-  "legacy_baseline",
-  "manual",
-  "undelete",
-  "version_restore",
-]);
+const autoVersionKinds = new Set(["auto", "legacy_catchup"]);
+const deletableVersionKinds = new Set(["manual", "version_restore"]);
 
 function VersionHistoryPanel({
   busy,
@@ -3197,6 +3214,7 @@ function VersionHistoryPanel({
   const [loading, setLoading] = useState(() => Boolean(manuscriptId));
   const [error, setError] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [collapsedSections, setCollapsedSections] = useState<
     Record<string, boolean>
@@ -3259,6 +3277,40 @@ function VersionHistoryPanel({
     }
   }
 
+  async function handleDeleteClick(version: WritingManuscriptVersionSummary) {
+    if (!window.confirm("이 저장 파일을 삭제할까요? 삭제한 파일은 복원할 수 없습니다.")) {
+      return;
+    }
+
+    setDeletingId(version.id);
+    setError(null);
+
+    try {
+      const result = await deleteWritingManuscriptVersion({
+        manuscriptId,
+        projectId,
+        versionId: version.id,
+      });
+
+      if (!result.ok) {
+        setError(
+          result.error === "current-version"
+            ? "현재 버전은 삭제할 수 없습니다."
+            : result.error === "session-expired"
+              ? SESSION_EXPIRED_SAVE_MESSAGE
+              : "저장 파일을 삭제하지 못했습니다. 목록을 새로고침해 주세요.",
+        );
+        return;
+      }
+
+      setVersions((current) => current.filter((item) => item.id !== version.id));
+    } catch {
+      setError("저장 파일을 삭제하지 못했습니다. 연결 상태를 확인해 주세요.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   if (!manuscriptId) {
     return (
       <p className="text-sm leading-6 text-[var(--muted)]">
@@ -3271,14 +3323,14 @@ function VersionHistoryPanel({
     {
       description: `저장 버튼·Ctrl+S로 저장한 시점 — 최대 ${MANUAL_KEEP}개 보관`,
       empty: "저장 버튼이나 Ctrl+S로 저장하면 여기에 보관됩니다.",
-      items: versions.filter((version) => manualVersionKinds.has(version.kind)),
+      items: versions.filter((version) => !autoVersionKinds.has(version.kind)),
       title: "저장 파일",
     },
     {
-      description: `자동 저장 — 최근 ${AUTO_KEEP}개와 지난 ${AUTO_DAILY_KEEP_DAYS}일의 하루 마지막 저장만 보관`,
+      description: `3분마다 갱신되는 최신 자동 저장 ${AUTO_KEEP}개만 보관`,
       empty: "아직 자동 저장 기록이 없습니다.",
       items: versions.filter(
-        (version) => !manualVersionKinds.has(version.kind),
+        (version) => autoVersionKinds.has(version.kind),
       ),
       title: "임시 저장",
     },
@@ -3392,14 +3444,28 @@ function VersionHistoryPanel({
                                 현재 버전
                               </span>
                             ) : (
-                              <button
-                                className="shrink-0 rounded-md px-2 py-1 text-xs font-bold text-[var(--accent)] transition hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50"
-                                disabled={busy !== null || restoringId !== null}
-                                onClick={() => void handleRestoreClick(version)}
-                                type="button"
-                              >
-                                {restoringId === version.id ? "복원 중…" : "복원"}
-                              </button>
+                              <span className="flex shrink-0 items-center gap-1">
+                                <button
+                                  className="rounded-md px-2 py-1 text-xs font-bold text-[var(--accent)] transition hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50"
+                                  disabled={busy !== null || restoringId !== null || deletingId !== null}
+                                  onClick={() => void handleRestoreClick(version)}
+                                  type="button"
+                                >
+                                  {restoringId === version.id ? "복원 중…" : "복원"}
+                                </button>
+                                {deletableVersionKinds.has(version.kind) ? (
+                                  <button
+                                    aria-label="저장 파일 삭제"
+                                    className="rounded-md p-1 text-[var(--muted)] transition hover:bg-[#fff1f1] hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                    disabled={busy !== null || restoringId !== null || deletingId !== null}
+                                    onClick={() => void handleDeleteClick(version)}
+                                    title="저장 파일 삭제"
+                                    type="button"
+                                  >
+                                    <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                  </button>
+                                ) : null}
+                              </span>
                             )}
                           </div>
                           {version.bodyPreview ? (

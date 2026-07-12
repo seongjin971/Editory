@@ -71,16 +71,6 @@ export function EditorSettingsPanel({
         value={settings.paragraphSpacing}
       />
       <SettingToggle
-        checked={settings.smartQuotes}
-        label="스마트 따옴표"
-        onChange={(smartQuotes) => update({ smartQuotes })}
-      />
-      <SettingToggle
-        checked={settings.typewriterMode}
-        label="타이프리더 모드"
-        onChange={(typewriterMode) => update({ typewriterMode })}
-      />
-      <SettingToggle
         checked={settings.showCharacterCount}
         label="글자 수 표시"
         onChange={(showCharacterCount) => update({ showCharacterCount })}

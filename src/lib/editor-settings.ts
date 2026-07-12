@@ -6,8 +6,6 @@ export const EditorSettingsSchema = z.object({
   lineHeight: z.number().min(1.4).max(2.2).default(1.8),
   paragraphSpacing: z.number().min(0).max(28).default(12),
   documentWidth: z.number().min(620).max(920).default(760),
-  smartQuotes: z.boolean().default(true),
-  typewriterMode: z.boolean().default(false),
   showCharacterCount: z.boolean().default(true),
   showWritingStats: z.boolean().default(true),
 });
@@ -20,8 +18,6 @@ export const defaultEditorSettings: EditorSettings = {
   lineHeight: 1.8,
   paragraphSpacing: 12,
   documentWidth: 760,
-  smartQuotes: true,
-  typewriterMode: false,
   showCharacterCount: true,
   showWritingStats: true,
 };
