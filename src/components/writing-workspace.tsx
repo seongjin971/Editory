@@ -3440,10 +3440,11 @@ function VersionHistoryPanel({
                             ) : (
                               <span className="flex shrink-0 items-center gap-1">
                                 <button
-                                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 text-[11px] font-bold text-[var(--accent)] shadow-sm transition hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50"
+                                  aria-label={restoringId === version.id ? "복원 중" : "복원"}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--accent)] shadow-sm transition hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50"
                                   disabled={busy !== null || restoringId !== null || deletingId !== null}
                                   onClick={() => void handleRestoreClick(version)}
-                                  style={{ fontSize: 11, fontWeight: 700 }}
+                                  title={restoringId === version.id ? "복원 중" : "복원"}
                                   type="button"
                                 >
                                   {restoringId === version.id ? (
@@ -3451,7 +3452,6 @@ function VersionHistoryPanel({
                                   ) : (
                                     <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
                                   )}
-                                  {restoringId === version.id ? "복원 중…" : "복원"}
                                 </button>
                                 <button
                                   aria-label="저장 기록 삭제"
