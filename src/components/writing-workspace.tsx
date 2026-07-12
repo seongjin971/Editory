@@ -19,6 +19,7 @@ import {
   PanelRight,
   PanelTopOpen,
   Pin,
+  RotateCcw,
   Save,
   Sparkles,
   Trash2,
@@ -3440,29 +3441,40 @@ function VersionHistoryPanel({
                               </span>
                             </span>
                             {isHead ? (
-                              <span className="shrink-0 text-[11px] font-bold text-[var(--accent)]">
+                              <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[color-mix(in_srgb,var(--accent)_28%,transparent)] bg-[color-mix(in_srgb,var(--accent)_9%,white)] px-2.5 text-[11px] font-bold text-[var(--accent)]">
+                                <Check aria-hidden="true" className="h-3.5 w-3.5" />
                                 현재 버전
                               </span>
                             ) : (
                               <span className="flex shrink-0 items-center gap-1">
                                 <button
-                                  className="rounded-md px-2 py-1 text-xs font-bold text-[var(--accent)] transition hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 text-[11px] font-bold text-[var(--accent)] shadow-sm transition hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50"
                                   disabled={busy !== null || restoringId !== null || deletingId !== null}
                                   onClick={() => void handleRestoreClick(version)}
+                                  style={{ fontSize: 11, fontWeight: 700 }}
                                   type="button"
                                 >
+                                  {restoringId === version.id ? (
+                                    <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                                  )}
                                   {restoringId === version.id ? "복원 중…" : "복원"}
                                 </button>
                                 {deletableVersionKinds.has(version.kind) ? (
                                   <button
                                     aria-label="저장 파일 삭제"
-                                    className="rounded-md p-1 text-[var(--muted)] transition hover:bg-[#fff1f1] hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--muted)] shadow-sm transition hover:border-[#efcaca] hover:bg-[#fff7f7] hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
                                     disabled={busy !== null || restoringId !== null || deletingId !== null}
                                     onClick={() => void handleDeleteClick(version)}
                                     title="저장 파일 삭제"
                                     type="button"
                                   >
-                                    <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                    {deletingId === version.id ? (
+                                      <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                    )}
                                   </button>
                                 ) : null}
                               </span>
