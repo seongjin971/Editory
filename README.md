@@ -6,6 +6,7 @@ AI Story Structure Analyzer + Writing Workspace MVP입니다. 원고를 저장�
 
 - 에이전트(Codex/Claude) 작업 규칙: [AGENTS.md](./AGENTS.md)
 - 현재 작업 상태·다음 우선순위: [handoff.md](./handoff.md)
+- 법무·오픈소스·폰트·개인정보 사전 감사: [docs/LEGAL_COMPLIANCE_AUDIT.md](./docs/LEGAL_COMPLIANCE_AUDIT.md)
 - 운영·배포·롤백 런북: [docs/OPERATIONS_RUNBOOK.md](./docs/OPERATIONS_RUNBOOK.md)
 - Cafe24 배포 절차: [DEPLOY_CAFE24.md](./DEPLOY_CAFE24.md)
 - 테스터 QA 체크리스트: [TESTER_QA.md](./TESTER_QA.md)
